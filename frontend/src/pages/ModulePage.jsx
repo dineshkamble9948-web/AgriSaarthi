@@ -2640,6 +2640,24 @@ const normalizeMarketRecord = (record) => ({
   dataPoints: marketNumber(record.dataPoints)
 });
 
+const getCropEmoji = (commodity = "") => {
+  const c = String(commodity).toLowerCase();
+  if (c.includes("cotton")) return "🧶";
+  if (c.includes("rice") || c.includes("paddy")) return "🌾";
+  if (c.includes("maize") || c.includes("corn")) return "🌽";
+  if (c.includes("tur") || c.includes("pigeonpea")) return "🥣";
+  if (c.includes("chickpea") || c.includes("gram")) return "🫘";
+  if (c.includes("groundnut")) return "🥜";
+  if (c.includes("sunflower")) return "🌻";
+  if (c.includes("soybean")) return "🌱";
+  if (c.includes("sorghum") || c.includes("jowar")) return "🌾";
+  if (c.includes("ragi") || c.includes("millet")) return "🌾";
+  if (c.includes("onion")) return "🧅";
+  if (c.includes("tomato")) return "🍅";
+  if (c.includes("chilli")) return "🌶️";
+  return "🌿";
+};
+
 const marketErrorMessage = (requestError, fallback) => {
   const message = requestError?.response?.data?.message;
   if (typeof message === "string" && message.trim()) return message;
@@ -2759,8 +2777,9 @@ function MarketPanel({ farm }) {
 
   useEffect(() => {
     let cancelled = false;
+    const effectiveState = draftFilters.state || "Karnataka";
     api.get("/market/options", {
-      params: draftFilters.state ? { state: draftFilters.state } : {}
+      params: { state: effectiveState }
     })
       .then((response) => {
         if (cancelled) return;
@@ -2770,22 +2789,16 @@ function MarketPanel({ farm }) {
         }
         setOptionsError(typeof payload.optionsWarning === "string" ? payload.optionsWarning : "");
 
-        if (draftFilters.state) {
-          if (!Array.isArray(payload.districts) || !Array.isArray(payload.markets)) {
-            throw new Error("District and mandi filters were returned in an invalid format.");
-          }
+        if (Array.isArray(payload.districts)) {
           setDistricts(payload.districts.filter((district) => typeof district === "string"));
+        }
+        if (Array.isArray(payload.markets)) {
           setMarkets(payload.markets
             .filter((market) => market && typeof market.market === "string")
             .map((market) => ({
               market: market.market,
               district: typeof market.district === "string" ? market.district : ""
             })));
-        } else {
-          if (!Array.isArray(payload.states)) {
-            throw new Error("State filters were returned in an invalid format.");
-          }
-          setStates(payload.states.filter((state) => typeof state === "string"));
         }
       })
       .catch((requestError) => {
@@ -2796,6 +2809,15 @@ function MarketPanel({ farm }) {
         if (!cancelled) setOptionsLoading(false);
       });
 
+    api.get("/market/options")
+      .then((response) => {
+        if (cancelled) return;
+        if (Array.isArray(response.data?.states)) {
+          setStates(response.data.states.filter((state) => typeof state === "string"));
+        }
+      })
+      .catch(() => {});
+
     return () => {
       cancelled = true;
     };
@@ -2805,7 +2827,8 @@ function MarketPanel({ farm }) {
     let cancelled = false;
 
     const loadHistory = async () => {
-      if (!activeFilters.state || !activeFilters.commodity) {
+      const queryState = activeFilters.state || "Karnataka";
+      if (!activeFilters.commodity) {
         setHistoryRecords([]);
         setHistoryError("");
         setHistoryWarning("");
@@ -2826,7 +2849,7 @@ function MarketPanel({ farm }) {
       try {
         const response = await api.get("/market/prices/history", {
           params: {
-            state: activeFilters.state,
+            state: queryState,
             commodity: activeFilters.commodity,
             district: activeFilters.district,
             market: activeFilters.market
@@ -2897,6 +2920,9 @@ function MarketPanel({ farm }) {
       setHistoryWarning("");
       setError("Enter a crop or select a state before searching.");
       return;
+    }
+    if (!nextFilters.state && (nextFilters.district || nextFilters.market)) {
+      nextFilters.state = "Karnataka";
     }
 
     setActiveFilters(nextFilters);
@@ -3042,43 +3068,53 @@ function MarketPanel({ farm }) {
         {tickerLoading ? (
           <div className="status-pill">Streaming live APMC market prices...</div>
         ) : liveTickers.length > 0 ? (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "10px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: "12px" }}>
             {liveTickers.slice(0, 8).map((t) => (
               <div
                 key={t.id}
                 style={{
-                  background: "#f8fafc",
-                  border: t.isAboveMsp ? "1px solid #bbf7d0" : "1px solid #fecaca",
-                  borderRadius: "8px",
-                  padding: "10px 12px"
+                  background: "#ffffff",
+                  border: t.isAboveMsp ? "1.5px solid #86efac" : "1.5px solid #fca5a5",
+                  boxShadow: "0 1px 4px rgba(0,0,0,0.05)",
+                  borderRadius: "10px",
+                  padding: "12px 14px"
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "4px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "6px" }}>
                   <div>
-                    <strong style={{ fontSize: "13px", color: "#0f172a", display: "block" }}>{t.commodity}</strong>
-                    <span style={{ fontSize: "11px", color: "#64748b" }}>{t.market}</span>
+                    <strong style={{ fontSize: "14px", color: "#0f172a", display: "flex", alignItems: "center", gap: "6px" }}>
+                      <span>{getCropEmoji(t.commodity)}</span> {t.commodity}
+                    </strong>
+                    <div style={{ fontSize: "11px", color: "#64748b", marginTop: "2px" }}>
+                      <span>{t.market}</span> • <span style={{ color: "#047857", fontWeight: "600" }}>{t.variety}</span>
+                    </div>
                   </div>
                   <span style={{
                     fontSize: "10px",
                     fontWeight: "700",
-                    padding: "2px 6px",
+                    padding: "3px 8px",
                     borderRadius: "10px",
                     background: t.isAboveMsp ? "#dcfce7" : "#fee2e2",
-                    color: t.isAboveMsp ? "#166534" : "#991b1b"
+                    color: t.isAboveMsp ? "#166534" : "#991b1b",
+                    whiteSpace: "nowrap"
                   }}>
                     {t.isAboveMsp ? `+₹${t.priceVsMspDiff} vs MSP` : `-₹${Math.abs(t.priceVsMspDiff)} vs MSP`}
                   </span>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: "6px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: "8px" }}>
                   <div>
-                    <span style={{ fontSize: "17px", fontWeight: "800", color: "#0f172a" }}>₹{t.modalPrice.toLocaleString()}</span>
+                    <span style={{ fontSize: "18px", fontWeight: "800", color: "#0f172a" }}>₹{t.modalPrice.toLocaleString("en-IN")}</span>
                     <span style={{ fontSize: "11px", color: "#64748b" }}> / Q</span>
                   </div>
                   <span style={{ fontSize: "11px", color: "#475569" }}>Arrivals: <strong>{t.arrivalsTonnes} t</strong></span>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", color: "#64748b", marginTop: "4px", borderTop: "1px dashed #e2e8f0", paddingTop: "4px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10.5px", color: "#64748b", marginTop: "6px", borderTop: "1px dashed #e2e8f0", paddingTop: "6px" }}>
                   <span>Range: ₹{t.minPrice} - ₹{t.maxPrice}</span>
                   <span style={{ fontWeight: "600", color: t.isAboveMsp ? "#166534" : "#b45309" }}>{t.trend}</span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", color: "#94a3b8", marginTop: "4px" }}>
+                  <span>Arrival: <strong>{t.arrivalDate}</strong></span>
+                  <span style={{ color: "#166534", fontWeight: "500" }}>{t.grade || "FAQ"}</span>
                 </div>
               </div>
             ))}
@@ -3187,7 +3223,7 @@ function MarketPanel({ farm }) {
               name="district"
               value={draftFilters.district}
               onChange={updateFilter}
-              disabled={!draftFilters.state || optionsLoading}
+              disabled={optionsLoading}
             >
               <option value="">All districts</option>
               {districts.map((district) => <option key={district} value={district}>{district}</option>)}
@@ -3200,10 +3236,10 @@ function MarketPanel({ farm }) {
               list="market-commodity-suggestions"
               value={draftFilters.commodity}
               onChange={updateFilter}
-              placeholder="e.g. Rice, Tomato, Onion"
+              placeholder="e.g. Rice, Tomato, Onion, Cotton"
             />
             <datalist id="market-commodity-suggestions">
-              {["Rice", "Wheat", "Tomato", "Onion", "Cotton", "Maize"].map((commodity) => (
+              {["Rice", "Cotton", "Maize", "Tur / Pigeonpea", "Bengal Gram", "Groundnut", "Sunflower", "Tomato", "Onion"].map((commodity) => (
                 <option key={commodity} value={commodity} />
               ))}
             </datalist>
@@ -3214,7 +3250,7 @@ function MarketPanel({ farm }) {
               name="market"
               value={draftFilters.market}
               onChange={updateFilter}
-              disabled={!draftFilters.state || optionsLoading}
+              disabled={optionsLoading}
             >
               <option value="">All mandis</option>
               {filteredMarkets.map((market) => (
