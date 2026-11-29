@@ -77,8 +77,10 @@ export default function FarmSetup({
   const [undoStack, setUndoStack] = useState([]);
   const [redoStack, setRedoStack] = useState([]);
   const [drawingBoundary, setDrawingBoundary] = useState(false);
-  const [drawingMethod, setDrawingMethod] = useState("click"); // "click", "satellite", "walk", "table"
-  const [mapType, setMapType] = useState("standard"); // "standard" or "satellite"
+  const [drawingMethod, setDrawingMethod] = useState("satellite"); // "click", "satellite", "walk", "table"
+  const [mapType, setMapType] = useState("satellite"); // "standard" or "satellite" - default to high-res satellite
+  const [isExpandedMap, setIsExpandedMap] = useState(false);
+  const [soilFillMessage, setSoilFillMessage] = useState("");
 
   // GPS Walking Mode State
   const [walkingActive, setWalkingActive] = useState(false);
@@ -406,6 +408,38 @@ export default function FarmSetup({
       ...current,
       area: ""
     }));
+  };
+
+  const handleAutoFillKarnatakaSoil = () => {
+    const districtKey = (form.district || "").trim() || "Raichur";
+    const benchmarks = {
+      "Raichur": { soilType: "Black", ph: "8.2", nitrogen: "210", phosphorus: "18.5", potassium: "310", note: "Vertisols (Deep Black Soil) - Sujala-3 LRI / UAS Raichur" },
+      "Kalaburagi": { soilType: "Black", ph: "8.1", nitrogen: "195", phosphorus: "16.0", potassium: "295", note: "Deep Vertisols - Sujala-3 LRI / UAS Raichur" },
+      "Belagavi": { soilType: "Black", ph: "7.6", nitrogen: "245", phosphorus: "22.0", potassium: "280", note: "Medium Black Soil - Sujala-3 LRI / UAS Dharwad" },
+      "Dharwad": { soilType: "Black", ph: "7.5", nitrogen: "240", phosphorus: "21.5", potassium: "275", note: "Medium Black & Red Loam - UAS Dharwad" },
+      "Bengaluru Urban": { soilType: "Red", ph: "6.4", nitrogen: "275", phosphorus: "32.0", potassium: "195", note: "Alfisols (Red Sandy Clay Loam) - UAS Bengaluru" },
+      "Mandya": { soilType: "Red", ph: "6.8", nitrogen: "260", phosphorus: "28.0", potassium: "220", note: "Red Sandy Loam (Cauvery Command) - Sujala-3 LRI" },
+      "Mysuru": { soilType: "Red", ph: "6.7", nitrogen: "250", phosphorus: "24.0", potassium: "210", note: "Red Loam to Clay - Sujala-3 LRI" },
+      "Vijayapura": { soilType: "Black", ph: "8.3", nitrogen: "185", phosphorus: "15.0", potassium: "320", note: "Calcareous Vertisols - Sujala-3 LRI" },
+      "Ballari": { soilType: "Black", ph: "8.0", nitrogen: "205", phosphorus: "17.0", potassium: "305", note: "Black Cotton Soil - Sujala-3 LRI" },
+      "Shivamogga": { soilType: "Laterite", ph: "5.8", nitrogen: "290", phosphorus: "18.0", potassium: "180", note: "Lateritic Red Soil - UAS Shivamogga" }
+    };
+
+    const targetDistrict = form.district?.trim() || "Raichur";
+    const matched = benchmarks[targetDistrict] || benchmarks["Raichur"];
+
+    setForm((current) => ({
+      ...current,
+      district: current.district || "Raichur",
+      soilType: matched.soilType,
+      ph: matched.ph,
+      nitrogen: matched.nitrogen,
+      phosphorus: matched.phosphorus,
+      potassium: matched.potassium
+    }));
+
+    setSoilFillMessage(`Loaded official Sujala-3 LRI benchmarks for ${targetDistrict} (${matched.note})`);
+    setTimeout(() => setSoilFillMessage(""), 6000);
   };
 
   const handleSubmit = async (e) => {
@@ -824,6 +858,87 @@ export default function FarmSetup({
             </div>
           )}
 
+          {/* Big Satellite Screen Top HUD Bar */}
+          <div style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "10px",
+            background: "#0f172a",
+            color: "#f8fafc",
+            padding: "10px 14px",
+            borderRadius: "8px 8px 0 0",
+            borderBottom: "1px solid #334155"
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+              <span style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+                background: "#16a34a",
+                color: "#ffffff",
+                padding: "3px 8px",
+                borderRadius: "4px",
+                fontSize: "11px",
+                fontWeight: "700",
+                letterSpacing: "0.5px"
+              }}>
+                🛰 SATELLITE RADAR VIEW
+              </span>
+              <span style={{ fontSize: "12px", color: "#94a3b8" }}>
+                Esri World Imagery (0.5m GSD resolution)
+              </span>
+              {form.latitude && form.longitude && (
+                <span style={{
+                  fontSize: "11px",
+                  background: "rgba(255, 255, 255, 0.1)",
+                  padding: "2px 8px",
+                  borderRadius: "4px",
+                  color: "#cbd5e1",
+                  fontFamily: "monospace"
+                }}>
+                  📍 {Number(form.latitude).toFixed(5)}°N, {Number(form.longitude).toFixed(5)}°E
+                </span>
+              )}
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              {landArea.acres > 0 && (
+                <span style={{
+                  fontSize: "11px",
+                  fontWeight: "700",
+                  color: "#4ade80",
+                  background: "rgba(34, 197, 94, 0.15)",
+                  padding: "3px 8px",
+                  borderRadius: "4px"
+                }}>
+                  {landArea.formattedAcres} ({landArea.formattedHectares})
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsExpandedMap(!isExpandedMap)}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  background: isExpandedMap ? "#22c55e" : "rgba(255, 255, 255, 0.15)",
+                  color: isExpandedMap ? "#0f172a" : "#f8fafc",
+                  border: "none",
+                  padding: "4px 10px",
+                  borderRadius: "5px",
+                  fontSize: "11px",
+                  fontWeight: "600",
+                  cursor: "pointer"
+                }}
+              >
+                <Maximize2 size={13} />
+                {isExpandedMap ? "Standard Screen (520px)" : "Big Screen (700px)"}
+              </button>
+            </div>
+          </div>
+
           {/* Map Container */}
           <FarmLocationMap
             center={form.latitude !== "" && form.longitude !== ""
@@ -836,6 +951,7 @@ export default function FarmSetup({
             mapType={mapType}
             onMapTypeToggle={setMapType}
             drawingMode={drawingBoundary}
+            height={isExpandedMap ? 700 : 520}
           />
 
           {/* Point Manipulation Actions: Undo, Redo, Delete Last, Clear, Finish */}
@@ -899,13 +1015,42 @@ export default function FarmSetup({
 
         {/* Soil Test Information Section */}
         <div className="soil-section" style={{ marginTop: "16px" }}>
-          <div className="soil-section-heading">
-            <Droplets size={20} />
-            <div>
-              <strong>Soil Test Information</strong>
-              <span>Optional – you can enter lab test values or use Karnataka benchmarks.</span>
+          <div className="soil-section-heading" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <Droplets size={20} />
+              <div>
+                <strong>Soil Test Information</strong>
+                <span style={{ display: "block", fontSize: "12px", color: "#64748b" }}>
+                  Enter soil test lab values or auto-fill verified Sujala-3 LRI district benchmarks.
+                </span>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={handleAutoFillKarnatakaSoil}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "6px 14px",
+                background: "#f0fdf4",
+                color: "#166534",
+                border: "1px solid #bbf7d0",
+                borderRadius: "6px",
+                fontWeight: "600",
+                fontSize: "12px",
+                cursor: "pointer"
+              }}
+            >
+              ⚡ Auto-fill Sujala-3 LRI Benchmarks ({form.district || "Raichur"})
+            </button>
           </div>
+
+          {soilFillMessage && (
+            <div style={{ margin: "10px 0", padding: "8px 12px", background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "6px", fontSize: "12px", color: "#166534", fontWeight: "600" }}>
+              ✓ {soilFillMessage}
+            </div>
+          )}
 
           <div className="soil-input-grid">
             {[

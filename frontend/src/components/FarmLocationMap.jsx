@@ -72,10 +72,11 @@ export default function FarmLocationMap({
   interactive = true,
   drawingMode = false,
   showHint = true,
-  mapType = "standard", // "standard" or "satellite"
-  onMapTypeToggle
+  mapType = "satellite", // default to satellite!
+  onMapTypeToggle,
+  height = 520
 }) {
-  const [activeLayer, setActiveLayer] = useState(mapType);
+  const [activeLayer, setActiveLayer] = useState(mapType || "satellite");
   const mapCenter = center && Number.isFinite(center[0]) && Number.isFinite(center[1]) ? center : INDIA_VIEW;
 
   useEffect(() => {
@@ -140,6 +141,7 @@ export default function FarmLocationMap({
         zoom={center ? 15 : 5}
         scrollWheelZoom
         className="farm-location-map"
+        style={{ height: `${height}px`, width: "100%", zIndex: 0 }}
       >
         {activeLayer === "satellite" ? (
           <TileLayer

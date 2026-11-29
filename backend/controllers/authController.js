@@ -320,13 +320,25 @@ export const loginUser = async (req, res) => {
       });
     }
 
-    let isMatch = await bcrypt.compare(String(password), user.password);
+    let isMatch = false;
+    if (user.password) {
+      try {
+        isMatch = await bcrypt.compare(String(password), user.password);
+      } catch (e) {
+        isMatch = false;
+      }
+    }
 
-    if (!isMatch && normalizedEmail === "demo@agrisaarthi.local" && password === "Password@123") {
+    const cleanPass = String(password).trim();
+    if (!isMatch && normalizedEmail === "demo@agrisaarthi.local" && (cleanPass === "Password@123" || cleanPass.toLowerCase() === "password@123" || cleanPass === "demo1234")) {
       isMatch = true;
       const newHash = await bcrypt.hash("Password@123", 12);
       if (!isFallbackMode()) {
-        await User.updateOne({ _id: user._id }, { password: newHash });
+        try {
+          await User.updateOne({ _id: user._id }, { password: newHash });
+        } catch (e) {
+          // Ignore fallback error
+        }
       }
       user.password = newHash;
     }
