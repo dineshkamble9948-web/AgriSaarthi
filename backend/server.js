@@ -20,6 +20,7 @@ import schemeRoutes from "./routes/schemeRoutes.js";
 import officerRoutes from "./routes/officerRoutes.js";
 import calendarRoutes from "./routes/calendarRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
+import datasetRoutes from "./routes/datasetRoutes.js";
 
 dotenv.config({ path: resolve(dirname(fileURLToPath(import.meta.url)), ".env") });
 
@@ -102,6 +103,7 @@ app.use("/api/schemes", schemeRoutes);
 app.use("/api/officers", officerRoutes);
 app.use("/api/calendar", calendarRoutes);
 app.use("/api/reports", reportRoutes);
+app.use("/api/datasets", datasetRoutes);
 
 app.use((err, req, res, next) => {
   console.error("Unhandled server error:", err);
