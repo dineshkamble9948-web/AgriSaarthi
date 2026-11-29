@@ -4,7 +4,11 @@ import multer from "multer";
 import {
   analyzeDisease,
   getDiseaseCatalogList,
-  getDiseaseHistory
+  getDiseaseHistory,
+  diagnoseBySymptoms,
+  govScanImage,
+  getIcarCatalog,
+  searchDiseaseDatabase
 } from "../controllers/diseaseController.js";
 import protect from "../middleware/authMiddleware.js";
 
@@ -43,6 +47,10 @@ const handleUpload = (req, res, next) => {
 router.use(protect);
 router.get("/history", getDiseaseHistory);
 router.get("/catalog", getDiseaseCatalogList);
+router.get("/gov-catalog", getIcarCatalog);
+router.get("/search", searchDiseaseDatabase);
 router.post("/analyze", handleUpload, analyzeDisease);
+router.post("/gov-scan", handleUpload, govScanImage);
+router.post("/diagnose-symptoms", diagnoseBySymptoms);
 
 export default router;

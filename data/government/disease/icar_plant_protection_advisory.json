@@ -6,93 +6,225 @@
     "last_reviewed": "2026-11-20"
   },
   "diseases": {
+    "Rice Blast (Pyricularia oryzae)": {
+      "pathogen": "Magnaporthe oryzae (Pyricularia oryzae)",
+      "crop": "Rice (Paddy)",
+      "affected_part": "Leaf, Collar, Neck, Panicle",
+      "symptoms": "Spindle-shaped or diamond-shaped lesions with grayish-white centers and brownish-red margins. In severe cases, lesions coalesce causing leaf drying. Neck blast causes blackening at the base of the panicle resulting in chaffy, empty grains.",
+      "cultural_management": "Avoid excessive nitrogenous fertilizer application. Apply nitrogen in 3 split doses (50% basal, 25% tillering, 25% panicle initiation). Adopt recommended plant spacing (20x15 cm). Destroy crop residue and weed hosts on bunds.",
+      "biological_control": "Foliar spray of Pseudomonas fluorescens @ 10g/L or Trichoderma viride @ 5g/L at boot leaf stage.",
+      "chemical_control": "Spray Tricyclazole 75% WP @ 0.6 g/L or Isoprothiolane 40% EC @ 1.5 ml/L or Azoxystrobin 18.2% + Difenoconazole 11.4% SC @ 1 ml/L. Safe waiting period: 21 days.",
+      "official_source": "ICAR-NRRI (National Rice Research Institute) Cuttack & UAS Raichur",
+      "severity_levels": ["Mild (isolated leaf spots)", "Moderate (lesions coalescing on 20% leaves)", "Severe (neck blast observed, crop lodging)"]
+    },
+    "Rice Sheath Blight (Rhizoctonia solani)": {
+      "pathogen": "Rhizoctonia solani (Fungus)",
+      "crop": "Rice (Paddy)",
+      "affected_part": "Sheath, Leaf Blade",
+      "symptoms": "Oval or oblong water-soaked greenish-gray spots with distinct brown or reddish-brown borders developing on the leaf sheath near the water line. Spots enlarge and coalesce, spreading upward to upper sheaths and flag leaf.",
+      "cultural_management": "Drain excess water from the field for 3-4 days. Avoid dense planting. Keep field bunds free of weed hosts (Echinochloa, Cyperus).",
+      "biological_control": "Seedling dip and foliar spray of Pseudomonas fluorescens @ 10g/L.",
+      "chemical_control": "Spray Hexaconazole 5% EC @ 2 ml/L or Validamycin 3% L @ 2.5 ml/L or Thifluzamide 24% SC @ 0.75 ml/L. Safe waiting period: 15 days.",
+      "official_source": "ICAR-NRRI Cuttack & Directorate of Plant Protection, Quarantine and Storage (DPPQS)",
+      "severity_levels": ["Mild (lesions restricted to lower sheaths)", "Moderate (spreading to flag leaf)", "Severe (whole plant withering)"]
+    },
+    "Rice Brown Plant Hopper (Nilaparvata lugens)": {
+      "pathogen": "Nilaparvata lugens (Insect Pest - Delphacidae)",
+      "crop": "Rice (Paddy)",
+      "affected_part": "Stem base, Tillers",
+      "symptoms": "Both nymphs and adults suck sap from the base of the plant stem. Feeding leads to circular yellowing patches across the field known as 'hopperburn'. Plants dry up, turn brown, and lodge.",
+      "cultural_management": "Provide 'alleyways' (path of 30 cm) after every 2-3 meters of planting to allow aeration and sunlight. Avoid continuous submergence; alternate wetting and drying suppresses nymph populations. Avoid excessive use of synthetic pyrethroids.",
+      "biological_control": "Conserve natural predators: Mirid bugs (Cyrtorhinus lividipennis), wolf spiders (Lycosa pseudoannulata), and damselflies.",
+      "chemical_control": "Spray Triflumezopyrim 10% SC @ 0.5 ml/L or Pymetrozine 50% WG @ 0.6 g/L or Buprofezin 25% SC @ 1.5 ml/L directing spray towards the base of the plants.",
+      "official_source": "ICAR-IIRR Hyderabad & CIBRC Approved Insecticides",
+      "severity_levels": ["Mild (<5 hoppers/hill)", "Moderate (10-15 hoppers/hill - Economic Threshold)", "Severe (Hopperburn patches appearing)"]
+    },
+    "Cotton Bollworm (Helicoverpa armigera)": {
+      "pathogen": "Helicoverpa armigera (Insect Pest - Noctuidae)",
+      "crop": "Bt Cotton",
+      "affected_part": "Squares, Flowers, Bolls",
+      "symptoms": "Defoliation of tender leaves, flared squares (bracts open outward), circular bore holes on green bolls with caterpillars feeding with half their body inside and granular frass visible outside.",
+      "cultural_management": "Intercrop with pigeonpea, maize, or cowpea (1:10 ratio) as trap crops. Hand-pick and destroy early instar larvae. Deep summer plowing to expose pupae to birds and sunlight.",
+      "biological_control": "Install pheromone traps @ 5 traps/acre for pest monitoring. Release Trichogramma chilonis egg parasitoids @ 60,000/acre. Spray HaNPV (Helicoverpa Nuclear Polyhedrosis Virus) @ 250 LE/acre with 0.1% jaggery in evening hours.",
+      "chemical_control": "Spray Chlorantraniliprole 18.5% SC @ 0.3 ml/L or Spinosad 45% SC @ 0.3 ml/L or Emamectin Benzoate 5% SG @ 0.4 g/L. Safe waiting period: 14 days.",
+      "official_source": "ICAR-CICR (Central Institute for Cotton Research) Nagpur & UAS Raichur",
+      "severity_levels": ["Mild (flared squares < 5%)", "Moderate (1 larva/plant or 10% damaged squares)", "Severe (heavy boll damage and shedding)"]
+    },
+    "Cotton Fusarium Wilt (Fusarium oxysporum f.sp. vasinfectum)": {
+      "pathogen": "Fusarium oxysporum f.sp. vasinfectum (Fungus)",
+      "crop": "Bt Cotton",
+      "affected_part": "Roots, Vascular System, Stem",
+      "symptoms": "Yellowing and wilting of leaves beginning from lower leaves and progressing upwards. Petioles droop. Dark brown to black vascular discoloration seen as a continuous ring when the stem or taproot is split longitudinally.",
+      "cultural_management": "Grow wilt-tolerant cultivars. Rotate with non-host crops like sorghum or pearl millet for 2-3 years. Avoid flood irrigation from infested fields into healthy fields.",
+      "biological_control": "Seed treatment with Trichoderma viride @ 10g/kg seed. Soil application of Trichoderma @ 2 kg enriched in 100 kg Farm Yard Manure (FYM) per acre at the time of sowing.",
+      "chemical_control": "Soil drenching around plant root zone with Carbendazim 50% WP @ 2 g/L or Copper Oxychloride 50% WP @ 3 g/L.",
+      "official_source": "ICAR-CICR Nagpur & UAS Dharwad Department of Plant Pathology",
+      "severity_levels": ["Mild (isolated yellowing plants)", "Moderate (patches of wilting across 10% field)", "Severe (widespread plant mortality)"]
+    },
+    "Cotton Whitefly & Leaf Curl Virus": {
+      "pathogen": "Cotton Leaf Curl Virus (CLCuV - Begomovirus) transmitted by Whitefly (Bemisia tabaci)",
+      "crop": "Bt Cotton",
+      "affected_part": "Leaves, Veins, Terminal Shoots",
+      "symptoms": "Upward or downward leaf curling, thickening of primary and secondary veins on underside of leaves, and enation (leaf-like outgrowths) on leaf undersides. Stunted bushy growth.",
+      "cultural_management": "Install yellow sticky traps (15-20 traps/acre). Destroy weed hosts (Abutilon indicum, Sida cordifolia). Avoid staggered sowing. Avoid excess application of nitrogenous fertilizers.",
+      "biological_control": "Foliar spray of Neem oil (1500 ppm) @ 3-5 ml/L or Verticillium lecanii @ 5 g/L to suppress whitefly nymphs.",
+      "chemical_control": "Spray Diafenthiuron 50% WP @ 1.2 g/L or Pyriproxyfen 10% EC @ 2 ml/L or Afidopyropen 50 g/L @ 2 ml/L to control whitefly vector.",
+      "official_source": "ICAR-CICR Nagpur & UAS Raichur Integrated Pest Management Bulletin",
+      "severity_levels": ["Mild (scattered whitefly nymphs, trace vein clearing)", "Moderate (visible leaf curling on 15% plants)", "Severe (heavy enation, no boll development)"]
+    },
+    "Maize Fall Army Worm (Spodoptera frugiperda)": {
+      "pathogen": "Spodoptera frugiperda (Insect Pest - Noctuidae)",
+      "crop": "Maize (Corn)",
+      "affected_part": "Central Whorl, Leaves, Cobs",
+      "symptoms": "Elongated pinholes and 'window pane' feeding on young leaves, ragged shot-hole appearance as leaves unfurl, heavy granular sawdust-like frass accumulated in the central whorl. Larvae have an inverted 'Y' shaped suture on head and 4 dark spots on 8th abdominal segment.",
+      "cultural_management": "Deep summer plowing. Early synchronous sowing across village clusters. Intercrop with cowpea or pigeonpea. Place fine sand mixed with wood ash (9:1) into whorls of young plants at 15-20 days after emergence.",
+      "biological_control": "Release Telenomus remus egg parasitoids @ 50,000/acre. Spray Bacillus thuringiensis (Bt) kurstaki @ 2 g/L or Metarhizium rileyi @ 5 g/L in evening hours.",
+      "chemical_control": "Spray Chlorantraniliprole 18.5% SC @ 0.4 ml/L or Spinetoram 11.7% SC @ 0.5 ml/L or Emamectin Benzoate 5% SG @ 0.4 g/L directing nozzle straight into whorls.",
+      "official_source": "ICAR-IIMR (Indian Institute of Maize Research) & DPPQS Government of India",
+      "severity_levels": ["Mild (windowing on < 10% seedlings)", "Moderate (frass visible in whorls, 15-20% plants)", "Severe (extensive whorl destruction and tassel damage)"]
+    },
+    "Maize Downy Mildew (Peronosclerospora sorghi)": {
+      "pathogen": "Peronosclerospora sorghi (Oomycete)",
+      "crop": "Maize (Corn)",
+      "affected_part": "Leaves, Cobs",
+      "symptoms": "Chlorotic streaks parallel to veins on leaves. Downy white growth on lower leaf surface under high humidity. Infected plants become stunted, pale, and produce deformed cobs ('crazy top').",
+      "cultural_management": "Use certified hybrid seed treated with fungicides. Rogue out and bury infected plants immediately. Avoid planting near infected sorghum fields.",
+      "biological_control": "Seed treatment with Trichoderma viride @ 10g/kg seed.",
+      "chemical_control": "Seed treatment with Metalaxyl-M 31.8% ES @ 2.4 ml/kg seed. Foliar spray of Metalaxyl 8% + Mancozeb 64% WP @ 2.5 g/L at 20 and 35 days after sowing.",
+      "official_source": "ICAR-IIMR Ludhiana & UAS Dharwad Plant Pathology",
+      "severity_levels": ["Mild (trace chlorotic striping)", "Moderate (crazy top malformation on 10% plants)", "Severe (systemic infection, total cob failure)"]
+    },
+    "Pigeonpea Fusarium Wilt (Fusarium udum)": {
+      "pathogen": "Fusarium udum (Fungus)",
+      "crop": "Pigeonpea (Tur)",
+      "affected_part": "Roots, Vascular System, Stem",
+      "symptoms": "Gradual wilting, drooping, and drying of leaves while retaining green color. When the stem base or taproot is cut longitudinally, a distinct dark brown or purple vascular streak is visible in the xylem tissue.",
+      "cultural_management": "Plant wilt-resistant cultivars (ICPL-87119 / Asha, BSMR-736, GRG-811). Rotate with sorghum, tobacco, or pearl millet for 3 years. Intercrop with sorghum (1:2 ratio) which secretes inhibitory hydrocyanic acid.",
+      "biological_control": "Seed treatment with Trichoderma viride @ 10g/kg seed + soil application of Trichoderma enriched in farmyard manure (2 kg in 100 kg FYM per acre).",
+      "chemical_control": "Seed treatment with Carbendazim 50% WP @ 2 g/kg seed or Carboxin 37.5% + Thiram 37.5% DS @ 3 g/kg seed.",
+      "official_source": "ICAR-ICRISAT & UAS Raichur Kalaburagi Pulse Research Station",
+      "severity_levels": ["Mild (isolated wilted plants)", "Moderate (wilting patches across 10-15% field)", "Severe (widespread vascular collapse)"]
+    },
+    "Pigeonpea Pod Borer (Maruca vitrata & Helicoverpa)": {
+      "pathogen": "Maruca vitrata & Helicoverpa armigera (Insect Pests)",
+      "crop": "Pigeonpea (Tur)",
+      "affected_part": "Flowers, Pods, Seeds",
+      "symptoms": "Webbing of flowers, leaves, and young pods with silken threads. Caterpillars feed concealed within webs on buds, flowers, and bore neat circular or irregular holes into developing green pods, consuming seeds.",
+      "cultural_management": "Grow early maturing varieties to escape peak pest incidence. Shake plants manually over sheets to dislodge larvae. Shake border plants to dislodge Maruca caterpillars.",
+      "biological_control": "Install Helicoverpa pheromone traps @ 5/acre. Spray HaNPV @ 250 LE/acre with 0.1% jaggery. Release egg parasitoids Trichogramma chilonis @ 40,000/acre.",
+      "chemical_control": "Spray Chlorantraniliprole 18.5% SC @ 0.3 ml/L or Flubendiamide 39.35% SC @ 0.2 ml/L or Indoxacarb 14.5% SC @ 1 ml/L at 50% flowering stage.",
+      "official_source": "ICAR-ICRISAT Patancheru & UAS Raichur Pulses Division",
+      "severity_levels": ["Mild (flower drop < 5%)", "Moderate (10-15% webbed flowers, 1 larva/meter row)", "Severe (extensive pod boring, seed loss > 40%)"]
+    },
+    "Chickpea Helicoverpa Pod Borer": {
+      "pathogen": "Helicoverpa armigera (Gram Pod Borer)",
+      "crop": "Chickpea (Bengal Gram)",
+      "affected_part": "Foliage, Flowers, Pods",
+      "symptoms": "Young larvae feed on tender leaves making ragged holes. As pods develop, larvae bore circular holes and feed on seeds with anterior half of body inside the pod. Empty, perforated pods.",
+      "cultural_management": "Plant coriander, mustard, or marigold as trap/border crops. Install 'T' shaped bird perches @ 20/acre to encourage predatory birds (black drongo, myna). Early sowing escapes peak infestation.",
+      "biological_control": "Install pheromone traps @ 5/acre. Spray HaNPV @ 250 LE/acre + 0.5% jaggery. Foliar spray of Neem Seed Kernel Extract (NSKE 5%) at pod initiation.",
+      "chemical_control": "Spray Emamectin Benzoate 5% SG @ 0.4 g/L or Chlorantraniliprole 18.5% SC @ 0.3 ml/L or Indoxacarb 14.5% SC @ 1 ml/L. Safe waiting period: 14 days.",
+      "official_source": "ICAR-IIPR (Indian Institute of Pulses Research) Kanpur & UAS Raichur",
+      "severity_levels": ["Mild (1 larva per meter row)", "Moderate (2-3 larvae per meter row - Economic Threshold)", "Severe (> 5 larvae per meter row, heavy pod damage)"]
+    },
+    "Chickpea Botrytis Grey Mould": {
+      "pathogen": "Botrytis cinerea (Fungus)",
+      "crop": "Chickpea (Bengal Gram)",
+      "affected_part": "Flowers, Branches, Pods",
+      "symptoms": "Water-soaked lesions on stems, leaves, and flowers that rapidly turn greyish-brown and become covered with a dense carpet of grey velvety fungal mould. Infected flowers rot and drop prematurely. Blank, shriveled pods.",
+      "cultural_management": "Adopt wider row spacing (45x10 cm) to facilitate canopy aeration. Avoid excessive irrigation that maintains high field humidity. Sow erect/open-canopy cultivars.",
+      "biological_control": "Seed treatment with Trichoderma viride @ 10g/kg seed.",
+      "chemical_control": "Spray Carbendazim 50% WP @ 1.5 g/L or Captan 50% WP @ 2.5 g/L or Azoxystrobin 23% SC @ 1 ml/L at first appearance of flower rot.",
+      "official_source": "ICAR-ICRISAT & UAS Dharwad Pulses Advisory",
+      "severity_levels": ["Mild (isolated grey lesions on lower foliage)", "Moderate (flower drop across 15% crop)", "Severe (dense grey mould, complete pod failure)"]
+    },
+    "Groundnut Tikka Leaf Spot (Cercospora)": {
+      "pathogen": "Phaeoisariopsis personata (Late Leaf Spot) & Cercospora arachidicola (Early Leaf Spot)",
+      "crop": "Groundnut",
+      "affected_part": "Leaves, Petioles, Stems",
+      "symptoms": "Early leaf spot produces circular brown lesions surrounded by a prominent yellow halo on upper leaf surface. Late leaf spot produces smaller, nearly circular dark black spots without distinct halos, with black spore cushions on the underside. Severe defoliation.",
+      "cultural_management": "Destroy previous crop haulms and volunteer groundnut plants. Deep summer plowing. Crop rotation with non-legumes like sorghum, pearl millet, or maize.",
+      "biological_control": "Foliar spray of Pseudomonas fluorescens @ 10g/L or Trichoderma viride @ 5g/L at 35 and 50 days after sowing.",
+      "chemical_control": "Spray Tebuconazole 25.9% EC @ 1 ml/L or Hexaconazole 5% EC @ 2 ml/L or Chlorothalonil 75% WP @ 2 g/L. Safe waiting period: 20 days.",
+      "official_source": "ICAR-DGR (Directorate of Groundnut Research) Junagadh & UAS Raichur",
+      "severity_levels": ["Mild (scattered spots on lower leaves)", "Moderate (spots spreading to mid canopy, 20% defoliation)", "Severe (complete defoliation, naked stems)"]
+    },
+    "Sugarcane Red Rot (Colletotrichum falcatum)": {
+      "pathogen": "Colletotrichum falcatum (Fungus)",
+      "crop": "Sugarcane",
+      "affected_part": "Stem Internodes, Leaf Midribs",
+      "symptoms": "Yellowing and withering of third or fourth leaves from top, spreading downward. Longitudinal splitting of the cane reveals deep red discoloration of internal pith interspersed with distinctive white transverse bands. Alcoholic, sour odor.",
+      "cultural_management": "Use certified disease-free setts from registered nurseries. Adopt moist hot-air treatment of seed setts (54°C for 2.5 hours). Grow resistant cultivars (Co 86032, Co 0238). Burn infected cane residues immediately after harvest. Avoid ratoon cropping in infected fields.",
+      "biological_control": "Sett dip treatment in Trichoderma harzianum suspension @ 10g/L for 30 minutes before planting.",
+      "chemical_control": "Sett dip treatment in Carbendazim 50% WP @ 1 g/L or Thiophanate Methyl 70% WP @ 1.5 g/L for 15 minutes before planting.",
+      "official_source": "ICAR-SBI (Sugarcane Breeding Institute) Coimbatore & UAS Dharwad",
+      "severity_levels": ["Mild (isolated leaf midrib lesions)", "Moderate (wilting shoots in patches, sour smell)", "Severe (entire stool drying, cane collapse)"]
+    },
+    "Finger Millet (Ragi) Blast (Magnaporthe grisea)": {
+      "pathogen": "Magnaporthe grisea (Fungus)",
+      "crop": "Finger Millet (Ragi)",
+      "affected_part": "Leaves, Neck, Earhead Fingers",
+      "symptoms": "Spindle-shaped spots on leaves with greyish center and dark brown margins. Neck blast causes a black ring-like lesion below the earhead, causing the head to break and topple over. Finger blast causes blackening and shriveling of individual fingers with poor grain filling.",
+      "cultural_management": "Use blast-resistant varieties (GPU-28, ML-365, MR-6, KMR-301). Treat seeds before sowing. Avoid excessive application of urea. Keep field bunds weed-free.",
+      "biological_control": "Seed treatment with Pseudomonas fluorescens @ 10g/kg seed + foliar spray @ 5g/L at tillering.",
+      "chemical_control": "Spray Tricyclazole 75% WP @ 0.6 g/L or Kitazin 48% EC @ 2 ml/L or Azoxystrobin 23% SC @ 1 ml/L at earhead emergence stage.",
+      "official_source": "ICAR-IIMR & UAS Bangalore AICRP on Small Millets",
+      "severity_levels": ["Mild (scattered leaf spots)", "Moderate (leaf blast spreading, early neck discoloration)", "Severe (neck breakage, earhead sterility)"]
+    },
+    "Onion Purple Blotch (Alternaria porri)": {
+      "pathogen": "Alternaria porri (Fungus)",
+      "crop": "Onion",
+      "affected_part": "Leaves, Seed Stalks",
+      "symptoms": "Small, sunken, water-soaked lesions that rapidly expand and develop a distinctive purple or purplish-brown center surrounded by a yellow chlorotic zone with concentric rings. Lesions girdle leaves and seed stalks causing them to fall over.",
+      "cultural_management": "Ensure good field drainage. Avoid sprinkler irrigation during sunny afternoons. Practice 3-year crop rotation with non-allium crops. Destroy all crop residues.",
+      "biological_control": "Foliar spray of Trichoderma harzianum @ 5g/L or Pseudomonas fluorescens @ 10g/L.",
+      "chemical_control": "Spray Mancozeb 75% WP @ 2.5 g/L or Propiconazole 25% EC @ 1 ml/L or Difenoconazole 25% EC @ 1 ml/L at 10-day intervals upon first symptom appearance.",
+      "official_source": "ICAR-DOGR (Directorate of Onion and Garlic Research) Pune & UAS Raichur",
+      "severity_levels": ["Mild (few small purple lesions)", "Moderate (lesions coalescing, leaf tips withering)", "Severe (widespread stalk breakage, bulb rot)"]
+    },
     "Tomato with Early Blight": {
       "pathogen": "Alternaria solani (Fungus)",
-      "crop": "Tomato / Solanaceae",
+      "crop": "Tomato",
+      "affected_part": "Leaves, Stem, Fruit",
       "symptoms": "Concentric dark brown rings ('target board' spots) on older leaves starting from base, leaf yellowing, stem lesions and fruit rot.",
       "cultural_management": "Remove and burn lower infected leaves; stake plants to improve aeration; maintain 2-year crop rotation with non-solanaceous crops.",
       "biological_control": "Foliar spray of Trichoderma harzianum @ 5g/L or Pseudomonas fluorescens @ 10g/L at early onset.",
       "chemical_control": "Spray Mancozeb 75% WP @ 2.5 g/L or Chlorothalonil 75% WP @ 2 g/L; in severe cases, Azoxystrobin 23% SC @ 1 ml/L (Wait period: 3 days).",
-      "official_source": "ICAR-IIHR Bangalore IPM Bulletin & CIBRC Approved Label Claims"
+      "official_source": "ICAR-IIHR Bangalore IPM Bulletin & CIBRC Approved Label Claims",
+      "severity_levels": ["Mild (few lower leaf spots)", "Moderate (spots reaching mid-canopy)", "Severe (heavy defoliation and fruit rot)"]
     },
     "Tomato with Late Blight": {
       "pathogen": "Phytophthora infestans (Oomycete)",
-      "crop": "Tomato & Potato",
+      "crop": "Tomato",
+      "affected_part": "Foliage, Stems, Fruit",
       "symptoms": "Water-soaked irregular pale green lesions on leaves turning purplish-brown rapidly, white fungal mold on underside during high humidity, rapid blighting of entire plant.",
       "cultural_management": "Avoid overhead sprinkler irrigation; ensure wide spacing and clean bund drainage; destroy infected haulms immediately.",
       "biological_control": "Prophylactic application of bio-formulation Trichoderma viride.",
       "chemical_control": "Prophylactic: Mancozeb 75% WP @ 2.5 g/L. Curative: Cymoxanil 8% + Mancozeb 64% WP @ 3 g/L or Metalaxyl 8% + Mancozeb 64% WP @ 2.5 g/L.",
-      "official_source": "ICAR-CPRI Shimla & UAS Dharwad Plant Pathology Guidelines"
+      "official_source": "ICAR-CPRI Shimla & UAS Dharwad Plant Pathology Guidelines",
+      "severity_levels": ["Mild (scattered water-soaked spots)", "Moderate (rapid blighting of 20% foliage)", "Severe (stem collapse, complete crop loss)"]
     },
     "Tomato Yellow Leaf Curl Virus": {
       "pathogen": "Tomato Yellow Leaf Curl Virus (TYLCV - Begomovirus) transmitted by Whitefly (Bemisia tabaci)",
       "crop": "Tomato",
+      "affected_part": "Leaves, Shoots, Flowers",
       "symptoms": "Upward curling and cupping of leaflet margins, severe stunting of plants, yellowing between veins, flower drop with no fruit set.",
       "cultural_management": "Erect yellow sticky traps (15-20 traps/acre) to monitor and mass-trap whiteflies; remove and destroy symptomatic early infected plants; plant border rows of maize or sorghum (3-4 rows) as physical barrier.",
       "biological_control": "Spray Neem oil 1500 ppm @ 3-5 ml/L or Lecanicillium lecanii @ 5 g/L to suppress whitefly nymphs.",
       "chemical_control": "Spray Diafenthiuron 50% WP @ 1.2 g/L or Imidacloprid 17.8% SL @ 0.4 ml/L to control vector whiteflies.",
-      "official_source": "ICAR-IIHR Bangalore Vector Management Advisory"
+      "official_source": "ICAR-IIHR Bangalore Vector Management Advisory",
+      "severity_levels": ["Mild (isolated curled shoots)", "Moderate (stunting in 15% plants)", "Severe (bushy stunting, zero fruit set)"]
     },
     "Tomato with Bacterial Spot": {
       "pathogen": "Xanthomonas perforans / euvesicatoria (Bacteria)",
-      "crop": "Tomato & Bell Pepper",
+      "crop": "Tomato",
+      "affected_part": "Leaves, Stems, Fruit",
       "symptoms": "Small (2-3 mm) dark brown, water-soaked circular to angular lesions on leaves, often surrounded by yellow halos, causing defoliation and blister-like scab fruit spots.",
       "cultural_management": "Use certified disease-free seeds; treat seeds with hot water (50°C for 25 min); avoid handling wet foliage.",
       "biological_control": "Seed treatment with Pseudomonas fluorescens @ 10g/kg seed + foliar spray @ 5g/L.",
       "chemical_control": "Spray Copper Oxychloride 50% WP @ 2.5 g/L mixed with Streptocycline @ 0.1 g/L (1 g in 10 liters water) at 10-12 day intervals.",
-      "official_source": "ICAR-IARI Bacteriology Division & DPPQS Guidelines"
-    },
-    "Corn (Maize) with Common Rust": {
-      "pathogen": "Puccinia sorghi (Fungus)",
-      "crop": "Corn (Maize)",
-      "symptoms": "Golden-brown to cinnamon-brown powdery pustules (uredinia) scattered on both upper and lower leaf surfaces, becoming brownish-black as plant matures.",
-      "cultural_management": "Plant rust-resistant hybrids; destroy volunteer maize plants in surrounding fields.",
-      "biological_control": "Foliar spray with Bacillus subtilis @ 5g/L.",
-      "chemical_control": "Spray Mancozeb 75% WP @ 2.5 g/L or Azoxystrobin 18.2% + Difenoconazole 11.4% SC @ 1 ml/L at first appearance of pustules.",
-      "official_source": "ICAR-IIMR Ludhiana (Indian Institute of Maize Research)"
-    },
-    "Corn (Maize) with Northern Leaf Blight": {
-      "pathogen": "Exserohilum turcicum (Fungus)",
-      "crop": "Corn (Maize)",
-      "symptoms": "Long, elliptical, grayish-green or tan lesions (3 to 15 cm long) with distinctive cigar-shaped borders running parallel to leaf veins.",
-      "cultural_management": "Deep summer plowing to bury crop residues; rotate with non-host crops like pulses or cotton.",
-      "biological_control": "Seed treatment with Trichoderma asperellum @ 6g/kg seed.",
-      "chemical_control": "Spray Propiconazole 25% EC @ 1 ml/L or Mancozeb 75% WP @ 2.5 g/L at knee-high and tasseling stages.",
-      "official_source": "ICAR-IIMR & UAS Raichur Maize Pathology Advisory"
-    },
-    "Potato with Early Blight": {
-      "pathogen": "Alternaria solani (Fungus)",
-      "crop": "Potato",
-      "symptoms": "Dark brown circular spots with concentric rings on lower leaves, spread upward; leaves wither and dry like parchment.",
-      "cultural_management": "Maintain balanced nitrogen fertilization (excess or deficiency aggravates disease); avoid sprinkler irrigation in evenings.",
-      "biological_control": "Foliar spray of Trichoderma harzianum @ 5g/L.",
-      "chemical_control": "Spray Mancozeb 75% WP @ 2.5 g/L or Fenamidone 10% + Mancozeb 50% WG @ 2.5 g/L.",
-      "official_source": "ICAR-Central Potato Research Institute (CPRI)"
-    },
-    "Potato with Late Blight": {
-      "pathogen": "Phytophthora infestans (Oomycete)",
-      "crop": "Potato",
-      "symptoms": "Water-soaked lesions expanding rapidly into black blighted patches with white downy growth on undersides during cool, cloudy, humid weather.",
-      "cultural_management": "Plant certified seed tubers; dehaulm crop 10-12 days before harvesting to prevent tuber infection.",
-      "biological_control": "Trichoderma viride seed treatment @ 4g/kg seed.",
-      "chemical_control": "Prophylactic: Mancozeb 75% WP @ 2.5 g/L. Contact + Systemic: Dimethomorph 50% WP @ 1 g/L + Mancozeb 2 g/L.",
-      "official_source": "ICAR-CPRI Shimla National Late Blight Advisory"
-    },
-    "Apple Scab": {
-      "pathogen": "Venturia inaequalis (Fungus)",
-      "crop": "Apple",
-      "symptoms": "Olive-green, velvety, circular spots with feathery margins on leaves and fruits, later becoming dark brown and corky.",
-      "cultural_management": "Rake and destroy fallen leaves in autumn; apply 5% Urea spray on orchard floor before leaf fall to accelerate decomposition of overwintering perithecia.",
-      "chemical_control": "Pre-bloom spray of Dodine 65% WP @ 0.75 g/L; post-bloom spray of Difenoconazole 25% EC @ 0.3 ml/L or Captan 50% WP @ 2 g/L.",
-      "official_source": "ICAR-CITH Srinagar (Central Institute of Temperate Horticulture)"
-    },
-    "Grape with Black Rot": {
-      "pathogen": "Guignardia bidwellii (Fungus)",
-      "crop": "Grape",
-      "symptoms": "Reddish-brown circular spots on leaves; berries shrivel into hard, black, wrinkled mummies covered with tiny black pycnidia.",
-      "cultural_management": "Prune and destroy infected mummified berries and canes during winter; maintain open canopy for sun exposure and ventilation.",
-      "chemical_control": "Spray Mancozeb 75% WP @ 2.5 g/L or Azoxystrobin 23% SC @ 1 ml/L or Kresoxim-methyl 44.3% SC @ 0.7 ml/L.",
-      "official_source": "ICAR-NRC Grapes Pune (National Research Centre for Grapes)"
+      "official_source": "ICAR-IARI Bacteriology Division & DPPQS Guidelines",
+      "severity_levels": ["Mild (few leaf speckles)", "Moderate (defoliation beginning)", "Severe (scabby unmarketable fruits)"]
     }
   }
 }
