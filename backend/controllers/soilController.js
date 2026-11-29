@@ -185,7 +185,14 @@ export const getFertilizerRecommendations = async (req, res) => {
     landArea,
     areaUnit,
     isActualSoilTest,
-    district
+    district,
+    targetYield = null,
+    soilEC = null,
+    organicCarbon = null,
+    sulphur = null,
+    zinc = null,
+    boron = null,
+    iron = null
   } = req.body;
   let scope;
   try {
@@ -210,7 +217,14 @@ export const getFertilizerRecommendations = async (req, res) => {
     landArea: Number(effectiveArea),
     areaUnit: effectiveUnit,
     isActualSoilTest: isActualSoilTest !== false,
-    district: effectiveDistrict
+    district: effectiveDistrict,
+    targetYield,
+    soilEC,
+    organicCarbon,
+    sulphur,
+    zinc,
+    boron,
+    iron
   });
   const reportFields = {
     location: { latitude, longitude },

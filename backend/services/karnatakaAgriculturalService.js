@@ -298,6 +298,47 @@ const AGRONOMIC_CROP_PROFILES = {
   "jute": { name: "Jute", seasons: ["Kharif"], n: [65, 95], p: [35, 60], k: [30, 50], ph: [6.0, 7.4], rain: [1200, 1900], desc: "Bast fiber crop requiring humid conditions and plenty of water." }
 };
 
+export const KARNATAKA_AGRO_CLIMATIC_ZONES = [
+  { id: 1, name: "North Eastern Transition Zone", districts: ["Bidar", "Kalaburagi"], rainfall_mm: "830-890", soil_type: "Black Soils (Deep & Medium) and Lateritic", major_crops: ["Pigeonpea (Tur)", "Blackgram", "Sugarcane", "Sorghum", "Soybean"] },
+  { id: 2, name: "North Eastern Dry Zone", districts: ["Raichur", "Kalaburagi", "Yadgir"], rainfall_mm: "630-800", soil_type: "Deep Black Soils (Vertisols) and Saline/Alkaline Patches", major_crops: ["Bt Cotton", "Pigeonpea", "Paddy (Rice)", "Sunflower", "Bajra"] },
+  { id: 3, name: "Northern Dry Zone", districts: ["Vijayapura", "Bagalkote", "Koppal", "Gadag", "Ballari"], rainfall_mm: "500-600", soil_type: "Deep Black & Red Loam", major_crops: ["Chickpea (Bengal Gram)", "Maize", "Cotton", "Jowar", "Pomegranate", "Onion"] },
+  { id: 4, name: "Central Dry Zone", districts: ["Chitradurga", "Davanagere", "Tumakuru"], rainfall_mm: "550-700", soil_type: "Red Sandy Loam & Shallow Black", major_crops: ["Groundnut", "Finger Millet (Ragi)", "Maize", "Arecanut", "Pomegranate"] },
+  { id: 5, name: "Eastern Dry Zone", districts: ["Bengaluru Urban", "Bengaluru Rural", "Kolar", "Chikkaballapura", "Ramanagara"], rainfall_mm: "700-850", soil_type: "Red Loam & Clay Loam", major_crops: ["Finger Millet (Ragi)", "Tomato", "Vegetables", "Mulberry (Sericulture)", "Mango"] },
+  { id: 6, name: "Southern Dry Zone", districts: ["Mandya", "Mysuru", "Chamarajanagar"], rainfall_mm: "670-800", soil_type: "Red Sandy Loam & Alluvial Riverbed", major_crops: ["Sugarcane", "Paddy (Rice)", "Finger Millet (Ragi)", "Banana", "Pulses"] },
+  { id: 7, name: "Southern Transition Zone", districts: ["Hassan", "Shivamogga"], rainfall_mm: "800-1100", soil_type: "Red Sandy Clay & Lateritic Gravelly", major_crops: ["Paddy (Rice)", "Maize", "Tobacco", "Potato", "Arecanut"] },
+  { id: 8, name: "Northern Transition Zone", districts: ["Dharwad", "Belagavi", "Haveri"], rainfall_mm: "750-1000", soil_type: "Medium Black & Red Loam", major_crops: ["Soybean", "Bt Cotton", "Maize", "Wheat", "Byadgi Chilli"] },
+  { id: 9, name: "Hilly Zone", districts: ["Kodagu", "Chikkamagaluru", "Uttara Kannada"], rainfall_mm: "1800-3500", soil_type: "Acidic Laterite & Forest Loam", major_crops: ["Coffee (Arabica/Robusta)", "Black Pepper", "Cardamom", "Paddy", "Ginger"] },
+  { id: 10, name: "Coastal Zone", districts: ["Dakshina Kannada", "Udupi", "Uttara Kannada"], rainfall_mm: "3000-4000", soil_type: "Deep Lateritic Coastal Sandy Loam", major_crops: ["Paddy (Rice)", "Coconut", "Arecanut", "Cashew", "Vegetables"] }
+];
+
+export const OFFICIAL_CROP_ECONOMICS = {
+  rice: { avgYieldQAcre: 18.5, mspPerQ: 2320, costPerAcre: 23500, popPotentialQAcre: 25.0, depth: "Deep (>75cm)", waterNeed: "High (1200-1400mm)" },
+  paddy: { avgYieldQAcre: 18.5, mspPerQ: 2320, costPerAcre: 23500, popPotentialQAcre: 25.0, depth: "Deep (>75cm)", waterNeed: "High (1200-1400mm)" },
+  cotton: { avgYieldQAcre: 8.5, mspPerQ: 7521, costPerAcre: 22000, popPotentialQAcre: 15.0, depth: "Deep Black (>90cm)", waterNeed: "Medium (700-900mm)" },
+  maize: { avgYieldQAcre: 14.5, mspPerQ: 2225, costPerAcre: 16500, popPotentialQAcre: 22.0, depth: "Moderately Deep (50-75cm)", waterNeed: "Medium (500-750mm)" },
+  chickpea: { avgYieldQAcre: 5.5, mspPerQ: 5440, costPerAcre: 12500, popPotentialQAcre: 9.0, depth: "Deep Clay/Black (>60cm)", waterNeed: "Low Drought-Hardy (350-500mm)" },
+  pigeonpeas: { avgYieldQAcre: 6.0, mspPerQ: 7550, costPerAcre: 14000, popPotentialQAcre: 10.0, depth: "Deep Loam/Clay (>75cm)", waterNeed: "Medium-Low (550-750mm)" },
+  groundnut: { avgYieldQAcre: 7.5, mspPerQ: 6783, costPerAcre: 18500, popPotentialQAcre: 12.0, depth: "Well-drained Sandy Loam (40-60cm)", waterNeed: "Medium (500-650mm)" },
+  sugarcane: { avgYieldQAcre: 380.0, mspPerQ: 340, costPerAcre: 58000, popPotentialQAcre: 480.0, depth: "Very Deep (>100cm)", waterNeed: "Very High (1800-2500mm)" },
+  sunflower: { avgYieldQAcre: 4.8, mspPerQ: 7280, costPerAcre: 13000, popPotentialQAcre: 7.5, depth: "Medium to Deep (50-80cm)", waterNeed: "Low-Medium (400-600mm)" },
+  blackgram: { avgYieldQAcre: 4.5, mspPerQ: 7400, costPerAcre: 11000, popPotentialQAcre: 7.0, depth: "Medium (45-60cm)", waterNeed: "Low (350-500mm)" },
+  mungbean: { avgYieldQAcre: 4.0, mspPerQ: 8682, costPerAcre: 10500, popPotentialQAcre: 6.5, depth: "Medium (40-60cm)", waterNeed: "Low (350-450mm)" },
+  banana: { avgYieldQAcre: 160.0, mspPerQ: 1400, costPerAcre: 75000, popPotentialQAcre: 220.0, depth: "Deep Friable Loam (>100cm)", waterNeed: "High (1500-2000mm)" },
+  pomegranate: { avgYieldQAcre: 45.0, mspPerQ: 5500, costPerAcre: 65000, popPotentialQAcre: 65.0, depth: "Light to Medium (>60cm)", waterNeed: "Low-Drip (500-700mm)" },
+  mango: { avgYieldQAcre: 40.0, mspPerQ: 3200, costPerAcre: 35000, popPotentialQAcre: 60.0, depth: "Deep Red Loam (>150cm)", waterNeed: "Medium (750-1000mm)" },
+  grapes: { avgYieldQAcre: 90.0, mspPerQ: 4200, costPerAcre: 110000, popPotentialQAcre: 130.0, depth: "Well-drained Gravelly (>90cm)", waterNeed: "Medium-Drip (600-800mm)" },
+  watermelon: { avgYieldQAcre: 120.0, mspPerQ: 950, costPerAcre: 32000, popPotentialQAcre: 160.0, depth: "Sandy Loam (>50cm)", waterNeed: "Medium (450-600mm)" },
+  muskmelon: { avgYieldQAcre: 95.0, mspPerQ: 1100, costPerAcre: 30000, popPotentialQAcre: 130.0, depth: "Sandy Loam (>50cm)", waterNeed: "Medium (400-550mm)" },
+  orange: { avgYieldQAcre: 65.0, mspPerQ: 2800, costPerAcre: 45000, popPotentialQAcre: 85.0, depth: "Deep Well-drained (>100cm)", waterNeed: "High (900-1200mm)" },
+  papaya: { avgYieldQAcre: 220.0, mspPerQ: 1200, costPerAcre: 65000, popPotentialQAcre: 300.0, depth: "Rich Well-drained (>75cm)", waterNeed: "High (1000-1400mm)" },
+  coconut: { avgYieldQAcre: 55.0, mspPerQ: 3200, costPerAcre: 38000, popPotentialQAcre: 75.0, depth: "Deep Sandy/Alluvial (>150cm)", waterNeed: "High (1200-2000mm)" },
+  lentil: { avgYieldQAcre: 4.2, mspPerQ: 6425, costPerAcre: 11500, popPotentialQAcre: 6.5, depth: "Medium (45-65cm)", waterNeed: "Low (350-450mm)" },
+  kidneybeans: { avgYieldQAcre: 4.8, mspPerQ: 6800, costPerAcre: 13500, popPotentialQAcre: 7.5, depth: "Friable Loam (>60cm)", waterNeed: "Medium (500-700mm)" },
+  mothbeans: { avgYieldQAcre: 3.2, mspPerQ: 6200, costPerAcre: 9000, popPotentialQAcre: 5.0, depth: "Light Sandy (>35cm)", waterNeed: "Very Low Drought-Hardy (250-400mm)" },
+  coffee: { avgYieldQAcre: 4.5, mspPerQ: 18500, costPerAcre: 48000, popPotentialQAcre: 7.0, depth: "Deep Friable Acidic Loam (>120cm)", waterNeed: "High (1500-2500mm)" },
+  jute: { avgYieldQAcre: 12.0, mspPerQ: 5335, costPerAcre: 21000, popPotentialQAcre: 16.0, depth: "Rich Alluvial Loam (>80cm)", waterNeed: "High (1200-1800mm)" }
+};
+
 export const enhanceCropRecommendations = (mlRecommendations, options = {}) => {
   const {
     district = "Raichur",
@@ -417,7 +458,22 @@ export const enhanceCropRecommendations = (mlRecommendations, options = {}) => {
           ? "Moderate - Supplemental Irrigation Advised"
           : "High Moisture - Ensure Field Drainage",
       crop_description: profile.desc,
-      explanation: reasons.join(" ")
+      explanation: reasons.join(" "),
+      sujala3_soil_classification: {
+        suitability_class: compositeScore >= 80 ? "S1 (Highly Suitable)" : compositeScore >= 65 ? "S2 (Moderately Suitable)" : compositeScore >= 50 ? "S3 (Marginally Suitable)" : "N (Currently Not Suitable)",
+        soil_depth_requirement: (OFFICIAL_CROP_ECONOMICS[cropKey] || {}).depth || "Medium (>50cm)",
+        water_requirement_index: (OFFICIAL_CROP_ECONOMICS[cropKey] || {}).waterNeed || "Medium",
+        land_capability_class: compositeScore >= 75 ? "Class II (Prime Agricultural Land)" : "Class III (Moderately Good Land)"
+      },
+      economics: {
+        avg_yield_quintals_acre: (OFFICIAL_CROP_ECONOMICS[cropKey] || {}).avgYieldQAcre || 10.0,
+        pop_potential_quintals_acre: (OFFICIAL_CROP_ECONOMICS[cropKey] || {}).popPotentialQAcre || 15.0,
+        msp_per_quintal_inr: (OFFICIAL_CROP_ECONOMICS[cropKey] || {}).mspPerQ || 2500,
+        cost_of_cultivation_acre_inr: (OFFICIAL_CROP_ECONOMICS[cropKey] || {}).costPerAcre || 15000,
+        estimated_gross_revenue_acre_inr: Math.round(((OFFICIAL_CROP_ECONOMICS[cropKey] || {}).avgYieldQAcre || 10.0) * ((OFFICIAL_CROP_ECONOMICS[cropKey] || {}).mspPerQ || 2500)),
+        estimated_net_profit_acre_inr: Math.round((((OFFICIAL_CROP_ECONOMICS[cropKey] || {}).avgYieldQAcre || 10.0) * ((OFFICIAL_CROP_ECONOMICS[cropKey] || {}).mspPerQ || 2500)) - ((OFFICIAL_CROP_ECONOMICS[cropKey] || {}).costPerAcre || 15000)),
+        source: "CACP GoI MSP & Directorate of Economics and Statistics (DES) Karnataka"
+      }
     };
   });
 

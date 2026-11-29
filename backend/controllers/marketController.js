@@ -2,6 +2,9 @@ import {
   getMandiOptions,
   getMandiPriceHistory,
   getMandiPrices,
+  getLiveApmcTicker,
+  getMspBenchmarks,
+  getSellingAdvisory,
   MandiApiError
 } from "../services/marketPriceService.js";
 
@@ -114,5 +117,46 @@ export const getMarketPriceHistory = async (req, res) => {
     });
   } catch (error) {
     return sendServiceError(res, error, "Market price history request");
+  }
+};
+
+/**
+ * Live APMC Ticker endpoint
+ */
+export const getLiveTicker = async (req, res) => {
+  try {
+    const { district, commodity } = req.query;
+    const ticker = await getLiveApmcTicker({ district, commodity });
+    return res.status(200).json(ticker);
+  } catch (error) {
+    console.error("Live ticker error:", error);
+    return res.status(500).json({ success: false, message: "Could not load live APMC ticker." });
+  }
+};
+
+/**
+ * Official GoI Minimum Support Prices (MSP) endpoint
+ */
+export const getMsp = (req, res) => {
+  try {
+    const msp = getMspBenchmarks();
+    return res.status(200).json(msp);
+  } catch (error) {
+    console.error("MSP query error:", error);
+    return res.status(500).json({ success: false, message: "Could not load MSP benchmarks." });
+  }
+};
+
+/**
+ * Algorithmic Selling Advisory endpoint
+ */
+export const getAdvisory = (req, res) => {
+  try {
+    const { commodity, modalPrice, district } = req.query;
+    const advisory = getSellingAdvisory({ commodity, modalPrice, district });
+    return res.status(200).json(advisory);
+  } catch (error) {
+    console.error("Selling advisory error:", error);
+    return res.status(500).json({ success: false, message: "Could not generate selling advisory." });
   }
 };

@@ -95,6 +95,10 @@ export default function SoilIntelligence({ farm = null }) {
     phosphorus: "unknown",
     potassium: "unknown"
   });
+  const [targetYield, setTargetYield] = useState("22");
+  const [soilEC, setSoilEC] = useState("0.45");
+  const [organicCarbon, setOrganicCarbon] = useState("0.55");
+  const [zinc, setZinc] = useState("0.55");
 
   useEffect(() => {
     let active = true;
@@ -180,6 +184,11 @@ export default function SoilIntelligence({ farm = null }) {
         assessmentId: assessment?._id,
         crop: crop === "Other" ? otherCrop : crop,
         soilPh: soilPh === "" ? null : Number(soilPh),
+        targetYield: targetYield === "" ? null : Number(targetYield),
+        soilEC: soilEC === "" ? null : Number(soilEC),
+        organicCarbon: organicCarbon === "" ? null : Number(organicCarbon),
+        zinc: zinc === "" ? null : Number(zinc),
+        district: farm?.district || "Raichur",
         laboratoryNPK: {
           unit: npkUnit,
           nitrogen: Number(npkValues.nitrogen),
@@ -494,6 +503,61 @@ export default function SoilIntelligence({ farm = null }) {
               </label>
             </div>
           ))}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "10px", margin: "12px 0", background: "#f8fafc", padding: "12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+            <label>
+              🎯 Target Yield (Q/Acre)
+              <input
+                type="number"
+                step="0.5"
+                min="1"
+                max="600"
+                value={targetYield}
+                onChange={(e) => setTargetYield(e.target.value)}
+                placeholder="e.g. 22"
+              />
+              <small style={{ fontSize: "10px", color: "#64748b" }}>Powers ICAR-IISS STCR Target Yield Model</small>
+            </label>
+            <label>
+              Organic Carbon (OC %)
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                max="5"
+                value={organicCarbon}
+                onChange={(e) => setOrganicCarbon(e.target.value)}
+                placeholder="e.g. 0.55"
+              />
+              <small style={{ fontSize: "10px", color: "#64748b" }}>Sujala-3 Benchmark: 0.45 - 0.75%</small>
+            </label>
+            <label>
+              Electrical Conductivity (EC dS/m)
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                max="10"
+                value={soilEC}
+                onChange={(e) => setSoilEC(e.target.value)}
+                placeholder="e.g. 0.45"
+              />
+              <small style={{ fontSize: "10px", color: "#64748b" }}>Normal limit &lt; 1.0 dS/m</small>
+            </label>
+            <label>
+              Available Zinc (Zn ppm)
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                max="20"
+                value={zinc}
+                onChange={(e) => setZinc(e.target.value)}
+                placeholder="e.g. 0.55"
+              />
+              <small style={{ fontSize: "10px", color: "#64748b" }}>Critical limit &gt; 0.60 ppm</small>
+            </label>
+          </div>
+
           <p className="soil-lab-note">
             Lab units and low/medium/adequate/high categories depend on the test method and region. Enter the report's own values and interpretation; this app does not infer deficiency from SoilGrids or prescribe a dose.
           </p>
@@ -584,6 +648,119 @@ export default function SoilIntelligence({ farm = null }) {
                 <p style={{ margin: "0.5rem 0 0", fontSize: "0.75rem", color: "#64748b", borderTop: "1px dashed #cbd5e1", paddingTop: "0.5rem" }}>
                   Note: Verified dosage applies to standard medium-fertility soils. For saline or highly alkaline soils, consult your local Raitha Samparka Kendra (RSK).
                 </p>
+              </div>
+            )}
+
+            {/* ICAR-IISS STCR Target Yield Guidance Card */}
+            {recommendation.stcrTargetYieldGuidance && (
+              <div style={{ marginTop: "1.25rem", padding: "1.25rem", background: "#f0f9ff", border: "1px solid #7dd3fc", borderRadius: "10px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.75rem" }}>
+                  <div>
+                    <h4 style={{ margin: "0 0 0.25rem", color: "#0369a1", fontSize: "1.05rem" }}>
+                      🎯 ICAR-IISS STCR Target Yield Fertilizer Formulation
+                    </h4>
+                    <span style={{ fontSize: "0.78rem", color: "#0284c7", fontWeight: "600" }}>
+                      Target Yield: {recommendation.stcrTargetYieldGuidance.targetYieldQuintalsAcre} Quintals / Acre • Model: {recommendation.stcrTargetYieldGuidance.model}
+                    </span>
+                  </div>
+                  <span style={{ fontSize: "0.75rem", background: "#e0f2fe", color: "#0284c7", padding: "0.2rem 0.6rem", borderRadius: "12px", fontWeight: "700" }}>
+                    SCIENTIFIC STCR EQUATION
+                  </span>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "0.75rem", marginBottom: "1rem" }}>
+                  <div style={{ background: "#ffffff", padding: "0.75rem", borderRadius: "8px", border: "1px solid #bae6fd" }}>
+                    <span style={{ fontSize: "0.8rem", color: "#64748b" }}>Target Pure N</span>
+                    <strong style={{ fontSize: "1.1rem", color: "#0369a1", display: "block" }}>{recommendation.stcrTargetYieldGuidance.calculatedNutrientDoseKgHa.N} kg/ha</strong>
+                    <small style={{ fontSize: "0.75rem", color: "#166534" }}>≈ {recommendation.stcrTargetYieldGuidance.commercialBagsPerAcre.ureaBags50Kg} bags Urea / acre</small>
+                  </div>
+                  <div style={{ background: "#ffffff", padding: "0.75rem", borderRadius: "8px", border: "1px solid #bae6fd" }}>
+                    <span style={{ fontSize: "0.8rem", color: "#64748b" }}>Target Pure P2O5</span>
+                    <strong style={{ fontSize: "1.1rem", color: "#0369a1", display: "block" }}>{recommendation.stcrTargetYieldGuidance.calculatedNutrientDoseKgHa.P2O5} kg/ha</strong>
+                    <small style={{ fontSize: "0.75rem", color: "#166534" }}>≈ {recommendation.stcrTargetYieldGuidance.commercialBagsPerAcre.dapBags50Kg} bags DAP / acre</small>
+                  </div>
+                  <div style={{ background: "#ffffff", padding: "0.75rem", borderRadius: "8px", border: "1px solid #bae6fd" }}>
+                    <span style={{ fontSize: "0.8rem", color: "#64748b" }}>Target Pure K2O</span>
+                    <strong style={{ fontSize: "1.1rem", color: "#0369a1", display: "block" }}>{recommendation.stcrTargetYieldGuidance.calculatedNutrientDoseKgHa.K2O} kg/ha</strong>
+                    <small style={{ fontSize: "0.75rem", color: "#166534" }}>≈ {recommendation.stcrTargetYieldGuidance.commercialBagsPerAcre.mopBags50Kg} bags MOP / acre</small>
+                  </div>
+                </div>
+                <small style={{ fontSize: "0.75rem", color: "#64748b", display: "block" }}>
+                  Citation: {recommendation.stcrTargetYieldGuidance.equationCitation}
+                </small>
+              </div>
+            )}
+
+            {/* Official 12-Parameter Soil Health Card View & SHI */}
+            {recommendation.soilHealthIndex && recommendation.soilHealthCard12Parameters && (
+              <div style={{ marginTop: "1.25rem", padding: "1.25rem", background: "#fefce8", border: "1px solid #fef08a", borderRadius: "10px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem", flexWrap: "wrap", gap: "0.5rem" }}>
+                  <div>
+                    <h4 style={{ margin: 0, color: "#854d0e", fontSize: "1.05rem" }}>
+                      🌿 Official Soil Health Card Diagnostic Grid (12 Parameters)
+                    </h4>
+                    <span style={{ fontSize: "0.78rem", color: "#a16207" }}>
+                      Graded under Department of Agriculture, Cooperation & Farmers Welfare (DAC&FW) Norms
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                    <span style={{ fontSize: "1.1rem", fontWeight: "800", color: "#854d0e" }}>
+                      SHI Score: {recommendation.soilHealthIndex.score} / 100
+                    </span>
+                    <span style={{ fontSize: "0.75rem", background: "#fef08a", color: "#854d0e", padding: "0.2rem 0.6rem", borderRadius: "12px", fontWeight: "700" }}>
+                      {recommendation.soilHealthIndex.grade}
+                    </span>
+                  </div>
+                </div>
+
+                {recommendation.soilHealthIndex.criticalAmendments?.length > 0 && (
+                  <div style={{ marginBottom: "0.75rem", background: "#ffffff", padding: "0.75rem", borderRadius: "8px", border: "1px solid #fef08a" }}>
+                    <strong style={{ fontSize: "0.82rem", color: "#854d0e", display: "block", marginBottom: "0.3rem" }}>
+                      ⚠️ Critical Reclamation & Soil Conditioning Actions:
+                    </strong>
+                    <ul style={{ margin: 0, paddingLeft: "1.2rem", fontSize: "0.8rem", color: "#713f12" }}>
+                      {recommendation.soilHealthIndex.criticalAmendments.map((a, idx) => (
+                        <li key={idx} style={{ marginBottom: "0.2rem" }}>{a}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", fontSize: "0.78rem", borderCollapse: "collapse", background: "#ffffff", borderRadius: "8px" }}>
+                    <thead>
+                      <tr style={{ background: "#fef9c3", color: "#854d0e", textAlign: "left" }}>
+                        <th style={{ padding: "6px 10px" }}>Parameter</th>
+                        <th style={{ padding: "6px 10px" }}>Test Value</th>
+                        <th style={{ padding: "6px 10px" }}>Unit</th>
+                        <th style={{ padding: "6px 10px" }}>Health Rating</th>
+                        <th style={{ padding: "6px 10px" }}>Standard Range</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recommendation.soilHealthCard12Parameters.map((p, idx) => (
+                        <tr key={idx} style={{ borderBottom: "1px solid #fef08a" }}>
+                          <td style={{ padding: "6px 10px", fontWeight: "600" }}>{p.parameter}</td>
+                          <td style={{ padding: "6px 10px" }}>{p.value}</td>
+                          <td style={{ padding: "6px 10px", color: "#64748b" }}>{p.unit}</td>
+                          <td style={{ padding: "6px 10px" }}>
+                            <span style={{
+                              padding: "2px 6px",
+                              borderRadius: "10px",
+                              fontWeight: "600",
+                              fontSize: "0.72rem",
+                              background: p.rating.includes("Acidic") || p.rating.includes("Alkaline") || p.rating.includes("Deficient") || p.rating.includes("Low") ? "#fee2e2" : "#dcfce7",
+                              color: p.rating.includes("Acidic") || p.rating.includes("Alkaline") || p.rating.includes("Deficient") || p.rating.includes("Low") ? "#991b1b" : "#166534"
+                            }}>
+                              {p.rating}
+                            </span>
+                          </td>
+                          <td style={{ padding: "6px 10px", color: "#64748b" }}>{p.normalRange}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
 

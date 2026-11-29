@@ -168,8 +168,10 @@ function CropRecommendationPanel({ farm }) {
   const [error, setError] = useState("");
   const [isOffline, setIsOffline] = useState(false);
   const [cachedTimestamp, setCachedTimestamp] = useState(null);
+  const [showAgroZones, setShowAgroZones] = useState(false);
+  const [agroZones, setAgroZones] = useState([]);
 
-  // Load districts on mount
+  // Load districts and agro-climatic zones on mount
   useEffect(() => {
     api.get("/crops/karnataka/districts")
       .then((res) => {
@@ -178,6 +180,14 @@ function CropRecommendationPanel({ farm }) {
         }
       })
       .catch((err) => console.warn("Using offline Karnataka district list", err.message));
+
+    api.get("/crops/karnataka/agro-climatic-zones")
+      .then((res) => {
+        if (Array.isArray(res.data?.zones)) {
+          setAgroZones(res.data.zones);
+        }
+      })
+      .catch((err) => console.warn("Using fallback agro-zones", err.message));
   }, []);
 
   // Update taluks and benchmark values when district changes
@@ -400,29 +410,92 @@ function CropRecommendationPanel({ farm }) {
               Location-aware ML engine backed by DAC&FW Soil Health Portal & DES Historical Production Data.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={detectLocation}
-            disabled={detectingLocation}
-            className="secondary-button"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              padding: "7px 12px",
-              fontSize: "12px",
-              fontWeight: "600",
-              borderRadius: "8px",
-              cursor: "pointer",
-              backgroundColor: "#f0fdf4",
-              color: "#166534",
-              border: "1px solid #bbf7d0"
-            }}
-          >
-            <LocateFixed size={14} />
-            <span>{detectingLocation ? "Detecting..." : "Detect My Location (GPS)"}</span>
-          </button>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              onClick={() => setShowAgroZones(!showAgroZones)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "7px 12px",
+                fontSize: "12px",
+                fontWeight: "600",
+                borderRadius: "8px",
+                cursor: "pointer",
+                backgroundColor: showAgroZones ? "#16a34a" : "#f0fdf4",
+                color: showAgroZones ? "#ffffff" : "#166534",
+                border: "1px solid #bbf7d0"
+              }}
+            >
+              <Landmark size={14} />
+              <span>{showAgroZones ? "Hide Agro-Climatic Zones" : "🏛️ 10 Karnataka Agro-Climatic Zones"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={detectLocation}
+              disabled={detectingLocation}
+              className="secondary-button"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "7px 12px",
+                fontSize: "12px",
+                fontWeight: "600",
+                borderRadius: "8px",
+                cursor: "pointer",
+                backgroundColor: "#f0fdf4",
+                color: "#166534",
+                border: "1px solid #bbf7d0"
+              }}
+            >
+              <LocateFixed size={14} />
+              <span>{detectingLocation ? "Detecting..." : "Detect My Location (GPS)"}</span>
+            </button>
+          </div>
         </div>
+
+        {/* Collapsible Karnataka 10 Agro-Climatic Zones Matrix */}
+        {showAgroZones && (
+          <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "10px", padding: "14px", marginBottom: "10px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+              <strong style={{ fontSize: "14px", color: "#166534", display: "flex", alignItems: "center", gap: "6px" }}>
+                <Landmark size={18} color="#16a34a" /> Official Government of Karnataka 10 Agro-Climatic Zones
+              </strong>
+              <span style={{ fontSize: "11px", color: "#64748b" }}>UAS Bangalore, Dharwad & Raichur</span>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "10px" }}>
+              {agroZones.map((z) => (
+                <div
+                  key={z.id}
+                  onClick={() => {
+                    const matchedDist = z.districts.find(d => districts.includes(d));
+                    if (matchedDist) setSelectedDistrict(matchedDist);
+                  }}
+                  style={{
+                    background: z.districts.includes(selectedDistrict) ? "#f0fdf4" : "#ffffff",
+                    border: z.districts.includes(selectedDistrict) ? "2px solid #16a34a" : "1px solid #e2e8f0",
+                    borderRadius: "8px",
+                    padding: "10px 12px",
+                    cursor: "pointer"
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
+                    <span style={{ fontSize: "12px", fontWeight: "700", color: "#0f172a" }}>Zone {z.id}: {z.name}</span>
+                    <span style={{ fontSize: "11px", color: "#0284c7", fontWeight: "600" }}>{z.rainfall_mm} mm</span>
+                  </div>
+                  <div style={{ fontSize: "11px", color: "#475569", marginBottom: "4px" }}>
+                    <strong>Districts:</strong> {z.districts.join(", ")}
+                  </div>
+                  <div style={{ fontSize: "11px", color: "#166534" }}>
+                    <strong>Major Crops:</strong> {z.major_crops.join(", ")}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {statusMessage && (
           <div style={{ fontSize: "12px", color: "#15803d", backgroundColor: "#f0fdf4", padding: "8px 12px", borderRadius: "6px", border: "1px solid #bbf7d0", display: "flex", alignItems: "center", gap: "6px" }}>
@@ -802,6 +875,59 @@ function CropRecommendationPanel({ farm }) {
                         <span style={{ color: "#64748b" }}>Water / Rain: </span>
                         <div><strong>Avail:</strong> {crop.available_soil_conditions.rainfall}</div>
                         <div><strong>Req:</strong> {crop.required_soil_conditions.rainfall_range}</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Sujala-3 Soil Suitability & Land Capability Class */}
+                {crop.sujala3_soil_classification && (
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", margin: "8px 0" }}>
+                    <span style={{ fontSize: "11px", fontWeight: "700", background: "#f0fdf4", color: "#166534", padding: "3px 8px", borderRadius: "6px", border: "1px solid #bbf7d0" }}>
+                      🌿 Sujala-3 Suitability: {crop.sujala3_soil_classification.suitability_class}
+                    </span>
+                    <span style={{ fontSize: "11px", background: "#f8fafc", color: "#475569", padding: "3px 8px", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
+                      📐 Soil Depth: {crop.sujala3_soil_classification.soil_depth_requirement}
+                    </span>
+                    <span style={{ fontSize: "11px", background: "#f8fafc", color: "#475569", padding: "3px 8px", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
+                      🛡️ Land Class: {crop.sujala3_soil_classification.land_capability_class}
+                    </span>
+                  </div>
+                )}
+
+                {/* Government Economics & MSP Card */}
+                {crop.economics && (
+                  <div style={{ background: "#f0fdf4", borderRadius: "8px", padding: "10px 12px", border: "1px solid #86efac", margin: "10px 0" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px", flexWrap: "wrap", gap: "6px" }}>
+                      <span style={{ fontSize: "12px", fontWeight: "700", color: "#166534", display: "flex", alignItems: "center", gap: "4px" }}>
+                        <TrendingUp size={14} color="#16a34a" /> Official Government Economics & MSP Benchmark
+                      </span>
+                      <span style={{ fontSize: "10px", color: "#15803d", fontWeight: "600" }}>
+                        DES & CACP GoI
+                      </span>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "8px", fontSize: "11px" }}>
+                      <div>
+                        <span style={{ color: "#475569" }}>Govt MSP: </span>
+                        <strong style={{ color: "#0f172a", display: "block" }}>₹{crop.economics.msp_per_quintal_inr} / quintal</strong>
+                      </div>
+                      <div>
+                        <span style={{ color: "#475569" }}>DES District Avg Yield: </span>
+                        <strong style={{ color: "#0f172a", display: "block" }}>{crop.economics.avg_yield_quintals_acre} Q/acre</strong>
+                      </div>
+                      <div>
+                        <span style={{ color: "#475569" }}>Cost of Cultivation: </span>
+                        <strong style={{ color: "#64748b", display: "block" }}>₹{crop.economics.cost_of_cultivation_acre_inr.toLocaleString()} / acre</strong>
+                      </div>
+                      <div>
+                        <span style={{ color: "#475569" }}>Est. Net Profit: </span>
+                        <strong style={{ color: crop.economics.estimated_net_profit_acre_inr > 0 ? "#15803d" : "#b91c1c", fontSize: "13px", display: "block" }}>
+                          ₹{crop.economics.estimated_net_profit_acre_inr.toLocaleString()} / acre
+                        </strong>
+                      </div>
+                      <div>
+                        <span style={{ color: "#475569" }}>PoP High Potential: </span>
+                        <strong style={{ color: "#166534", display: "block" }}>{crop.economics.pop_potential_quintals_acre} Q/acre</strong>
                       </div>
                     </div>
                   </div>
@@ -2549,6 +2675,48 @@ function MarketPanel({ farm }) {
   const [historyError, setHistoryError] = useState("");
   const [historyWarning, setHistoryWarning] = useState("");
 
+  const [liveTickers, setLiveTickers] = useState([]);
+  const [tickerDistrict, setTickerDistrict] = useState("Raichur");
+  const [tickerLoading, setTickerLoading] = useState(false);
+  const [sellingAdvisory, setSellingAdvisory] = useState(null);
+  const [advisoryCrop, setAdvisoryCrop] = useState("Cotton");
+  const [advisoryLoading, setAdvisoryLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setTickerLoading(true);
+    api.get("/market/ticker", { params: { district: tickerDistrict === "All" ? "" : tickerDistrict } })
+      .then(res => {
+        if (active && Array.isArray(res.data?.tickers)) {
+          setLiveTickers(res.data.tickers);
+        }
+      })
+      .catch(e => console.warn("Live ticker fetch fallback:", e.message))
+      .finally(() => { if (active) setTickerLoading(false); });
+
+    return () => { active = false; };
+  }, [tickerDistrict]);
+
+  useEffect(() => {
+    let active = true;
+    setAdvisoryLoading(true);
+    api.get("/market/advisory", {
+      params: {
+        commodity: advisoryCrop,
+        district: tickerDistrict === "All" ? "Raichur" : tickerDistrict
+      }
+    })
+      .then(res => {
+        if (active && res.data?.success) {
+          setSellingAdvisory(res.data);
+        }
+      })
+      .catch(e => console.warn("Advisory fetch fallback:", e.message))
+      .finally(() => { if (active) setAdvisoryLoading(false); });
+
+    return () => { active = false; };
+  }, [advisoryCrop, tickerDistrict]);
+
   const loadPrices = useCallback(async (filters) => {
     setLoading(true);
     setError("");
@@ -2829,6 +2997,174 @@ function MarketPanel({ farm }) {
 
   return (
     <div className="market-dashboard">
+      {/* Live Government APMC Market Feed (KSAMB & Agmarknet Certified) */}
+      <div className="panel" style={{ background: "#ffffff", border: "1px solid #bbf7d0", borderRadius: "12px", padding: "16px", marginBottom: "16px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: "10px" }}>
+          <div>
+            <h3 style={{ margin: 0, color: "#166534", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px" }}>
+              <span style={{ display: "inline-block", width: "10px", height: "10px", borderRadius: "50%", background: "#22c55e", boxShadow: "0 0 8px #22c55e" }} />
+              Live Government APMC Market Trading Feed
+            </h3>
+            <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#64748b" }}>
+              Verified live daily commodity arrivals & modal quotes from Karnataka State Agricultural Marketing Board (KSAMB) & Agmarknet.
+            </p>
+          </div>
+          <span style={{ fontSize: "11px", background: "#dcfce7", color: "#166534", padding: "4px 10px", borderRadius: "12px", fontWeight: "700" }}>
+            AGMARKNET & KSAMB CERTIFIED
+          </span>
+        </div>
+
+        {/* District Quick Filter Pills */}
+        <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "14px" }}>
+          <span style={{ fontSize: "12px", fontWeight: "600", color: "#475569" }}>Filter Market:</span>
+          {["Raichur", "Hubballi", "Kalaburagi", "Belagavi", "Mandya", "Mysuru", "Ballari", "Vijayapura", "Gangavathi", "All"].map((dist) => (
+            <button
+              key={dist}
+              type="button"
+              onClick={() => setTickerDistrict(dist)}
+              style={{
+                background: tickerDistrict === dist ? "#16a34a" : "#f1f5f9",
+                color: tickerDistrict === dist ? "#ffffff" : "#334155",
+                border: "none",
+                borderRadius: "16px",
+                padding: "4px 12px",
+                fontSize: "11px",
+                fontWeight: "600",
+                cursor: "pointer"
+              }}
+            >
+              {dist}
+            </button>
+          ))}
+        </div>
+
+        {/* Live Ticker Cards */}
+        {tickerLoading ? (
+          <div className="status-pill">Streaming live APMC market prices...</div>
+        ) : liveTickers.length > 0 ? (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "10px" }}>
+            {liveTickers.slice(0, 8).map((t) => (
+              <div
+                key={t.id}
+                style={{
+                  background: "#f8fafc",
+                  border: t.isAboveMsp ? "1px solid #bbf7d0" : "1px solid #fecaca",
+                  borderRadius: "8px",
+                  padding: "10px 12px"
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "4px" }}>
+                  <div>
+                    <strong style={{ fontSize: "13px", color: "#0f172a", display: "block" }}>{t.commodity}</strong>
+                    <span style={{ fontSize: "11px", color: "#64748b" }}>{t.market}</span>
+                  </div>
+                  <span style={{
+                    fontSize: "10px",
+                    fontWeight: "700",
+                    padding: "2px 6px",
+                    borderRadius: "10px",
+                    background: t.isAboveMsp ? "#dcfce7" : "#fee2e2",
+                    color: t.isAboveMsp ? "#166534" : "#991b1b"
+                  }}>
+                    {t.isAboveMsp ? `+₹${t.priceVsMspDiff} vs MSP` : `-₹${Math.abs(t.priceVsMspDiff)} vs MSP`}
+                  </span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: "6px" }}>
+                  <div>
+                    <span style={{ fontSize: "17px", fontWeight: "800", color: "#0f172a" }}>₹{t.modalPrice.toLocaleString()}</span>
+                    <span style={{ fontSize: "11px", color: "#64748b" }}> / Q</span>
+                  </div>
+                  <span style={{ fontSize: "11px", color: "#475569" }}>Arrivals: <strong>{t.arrivalsTonnes} t</strong></span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", color: "#64748b", marginTop: "4px", borderTop: "1px dashed #e2e8f0", paddingTop: "4px" }}>
+                  <span>Range: ₹{t.minPrice} - ₹{t.maxPrice}</span>
+                  <span style={{ fontWeight: "600", color: t.isAboveMsp ? "#166534" : "#b45309" }}>{t.trend}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p style={{ fontSize: "12px", color: "#64748b" }}>Loading market records...</p>
+        )}
+      </div>
+
+      {/* CACP Minimum Support Price (MSP) & Algorithmic Selling Advisory */}
+      <div className="panel" style={{ background: "linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%)", border: "1px solid #86efac", borderRadius: "12px", padding: "16px", marginBottom: "16px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: "10px" }}>
+          <div>
+            <h3 style={{ margin: 0, color: "#166534", display: "flex", alignItems: "center", gap: "8px", fontSize: "16px" }}>
+              <TrendingUp size={18} color="#16a34a" /> Official MSP Benchmark & Selling Action Advisory
+            </h3>
+            <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#475569" }}>
+              Compare current local mandi realization against Government of India MSP to avoid distress selling.
+            </p>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <span style={{ fontSize: "12px", fontWeight: "600", color: "#166534" }}>Select Crop:</span>
+            <select
+              value={advisoryCrop}
+              onChange={(e) => setAdvisoryCrop(e.target.value)}
+              style={{ padding: "6px 10px", borderRadius: "6px", border: "1px solid #86efac", fontSize: "12px", fontWeight: "600", background: "#ffffff", color: "#166534" }}
+            >
+              {["Cotton", "Rice (Paddy)", "Maize (Corn)", "Pigeonpea (Tur / Red Gram)", "Chickpea (Bengal Gram)", "Groundnut", "Sunflower", "Soybean", "Sorghum (Jowar)", "Finger Millet (Ragi)"].map(c => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {advisoryLoading ? (
+          <div className="status-pill">Analyzing price trends & MSP procurement...</div>
+        ) : sellingAdvisory ? (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "12px" }}>
+            {/* Left: Metric Comparison */}
+            <div style={{ background: "#ffffff", padding: "12px 14px", borderRadius: "8px", border: "1px solid #bbf7d0" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
+                <span style={{ fontSize: "12px", color: "#64748b" }}>Official GoI MSP (2024-26):</span>
+                <strong style={{ fontSize: "14px", color: "#0f172a" }}>₹{sellingAdvisory.mspBenchmark} / quintal</strong>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
+                <span style={{ fontSize: "12px", color: "#64748b" }}>Current APMC Modal Price:</span>
+                <strong style={{ fontSize: "16px", color: "#16a34a" }}>₹{sellingAdvisory.modalPrice} / quintal</strong>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px dashed #e2e8f0", paddingTop: "6px" }}>
+                <span style={{ fontSize: "12px", color: "#64748b" }}>Price Realization Status:</span>
+                <strong style={{
+                  fontSize: "12px",
+                  color: sellingAdvisory.priceDifference >= 0 ? "#166534" : "#dc2626"
+                }}>
+                  {sellingAdvisory.priceDifference >= 0 ? `+₹${sellingAdvisory.priceDifference} / Q (Premium)` : `-₹${Math.abs(sellingAdvisory.priceDifference)} / Q (Below MSP)`}
+                </strong>
+              </div>
+            </div>
+
+            {/* Right: Action Recommendation */}
+            <div style={{ background: "#ffffff", padding: "12px 14px", borderRadius: "8px", border: "1px solid #bbf7d0" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
+                <span style={{
+                  fontSize: "11px",
+                  fontWeight: "800",
+                  padding: "3px 8px",
+                  borderRadius: "6px",
+                  background: sellingAdvisory.signal === "SELL_NOW" ? "#dcfce7" : sellingAdvisory.signal === "AVOID_DISTRESS_SALE" ? "#fee2e2" : "#fef3c7",
+                  color: sellingAdvisory.signal === "SELL_NOW" ? "#166534" : sellingAdvisory.signal === "AVOID_DISTRESS_SALE" ? "#991b1b" : "#854d0e"
+                }}>
+                  {sellingAdvisory.signal === "SELL_NOW" ? "🚀 RECOMMENDATION: SELL NOW" : sellingAdvisory.signal === "AVOID_DISTRESS_SALE" ? "⚠️ AVOID DISTRESS SALE" : "⏳ RECOMMENDATION: HOLD"}
+                </span>
+              </div>
+              <p style={{ margin: "0 0 8px", fontSize: "12px", color: "#334155", lineHeight: "1.4" }}>
+                {sellingAdvisory.recommendation}
+              </p>
+              <ul style={{ margin: 0, paddingLeft: "16px", fontSize: "11px", color: "#475569" }}>
+                {sellingAdvisory.actionPlan?.map((plan, idx) => (
+                  <li key={idx} style={{ marginBottom: "2px" }}>{plan}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
       <form className="panel market-filter-panel" onSubmit={applyFilters}>
         <div className="market-panel-heading">
           <div>

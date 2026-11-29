@@ -6,7 +6,8 @@ import {
   getRegionalSoil,
   getRegionalRainfall,
   getRegionalCropYields,
-  getRegionalSoilMoisture
+  getRegionalSoilMoisture,
+  getAgroClimaticZones
 } from "../controllers/cropRecommendationController.js";
 import protect from "../middleware/authMiddleware.js";
 
@@ -19,6 +20,7 @@ router.get("/karnataka/soil", getRegionalSoil);
 router.get("/karnataka/rainfall", getRegionalRainfall);
 router.get("/karnataka/crop-yields", getRegionalCropYields);
 router.get("/karnataka/soil-moisture", getRegionalSoilMoisture);
+router.get("/karnataka/agro-climatic-zones", getAgroClimaticZones);
 
 // Recommendation endpoint protected by user authentication
 router.post("/recommend", protect, recommendCrops);

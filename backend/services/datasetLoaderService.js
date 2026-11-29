@@ -74,6 +74,7 @@ let _schemesCache  = null;
 let _officersCache = null;
 let _rainfallCache = null;
 let _cropProdCache = null;
+let _marketCache   = null;
 
 // ── Public Loaders ──────────────────────────────────────────────────────────
 
@@ -139,6 +140,37 @@ export function loadCropProductionRecords() {
     console.info(`[DatasetLoader] Crop production records loaded: ${_cropProdCache.length.toLocaleString()}`);
   }
   return _cropProdCache;
+}
+
+export function loadMarketRecords() {
+  if (!_marketCache) {
+    _marketCache = parseCSV(path.join(GOV_DIR, "market", "apmc_market_prices_karnataka_10k.csv"));
+    console.info(`[DatasetLoader] APMC Market records loaded: ${_marketCache.length.toLocaleString()}`);
+  }
+  return _marketCache;
+}
+
+/**
+ * Filter APMC market prices by district, commodity, or market.
+ */
+export function getMarketPricesFromDataset({ district, commodity, market, limit = 50 } = {}) {
+  const all = loadMarketRecords();
+  let filtered = all;
+
+  if (district) {
+    const d = district.trim().toLowerCase();
+    filtered = filtered.filter(r => (r.district || "").toLowerCase().includes(d));
+  }
+  if (commodity) {
+    const c = commodity.trim().toLowerCase();
+    filtered = filtered.filter(r => (r.commodity || "").toLowerCase().includes(c));
+  }
+  if (market) {
+    const m = market.trim().toLowerCase();
+    filtered = filtered.filter(r => (r.market_center || "").toLowerCase().includes(m));
+  }
+
+  return filtered.slice(0, Math.min(Number(limit) || 50, 200));
 }
 
 // ── Query Helpers ───────────────────────────────────────────────────────────
@@ -382,8 +414,9 @@ export function getDatasetSummary() {
     schemes_records: loadSchemesRecords().length,
     officers_records: loadOfficersRecords().length,
     rainfall_records: loadRainfallRecords().length,
+    market_price_records: loadMarketRecords().length,
     crop_production_records: loadCropProductionRecords().length,
-    source: "ICAR / DAC&FW / KSNDMC / Karnataka Dept of Agriculture / myScheme.gov.in / DES Karnataka",
+    source: "ICAR / DAC&FW / KSNDMC / Karnataka Dept of Agriculture / KSAMB & Agmarknet / myScheme.gov.in / DES Karnataka",
     last_generated: "2024-11-29",
   };
 }

@@ -9,7 +9,8 @@ import {
   getSchemesForDistrict,
   getOfficersForDistrict,
   getRainfallNormals,
-  getCropProductionStats
+  getCropProductionStats,
+  getMarketPricesFromDataset
 } from "../services/datasetLoaderService.js";
 
 const router = express.Router();
@@ -197,6 +198,26 @@ router.get("/crop-production", (req, res) => {
   } catch (error) {
     console.error("Crop production dataset query error:", error);
     return res.status(500).json({ success: false, message: "Error querying crop production dataset" });
+  }
+});
+
+/**
+ * GET /api/datasets/market
+ * Query Karnataka State Agricultural Marketing Board (KSAMB) & Agmarknet market prices (11,500 records).
+ */
+router.get("/market", (req, res) => {
+  try {
+    const { district, commodity, market, limit } = req.query;
+    const records = getMarketPricesFromDataset({ district, commodity, market, limit });
+    return res.status(200).json({
+      success: true,
+      filters: { district: district || "All", commodity: commodity || "All", market: market || "All" },
+      count: records.length,
+      data: records
+    });
+  } catch (error) {
+    console.error("Market dataset query error:", error);
+    return res.status(500).json({ success: false, message: "Error querying market dataset" });
   }
 });
 

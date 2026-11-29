@@ -5,7 +5,8 @@ import {
   getKarnatakaRainfallProfile,
   enhanceCropRecommendations,
   getDistrictCropYieldStatistics,
-  calculateSoilWaterBalance
+  calculateSoilWaterBalance,
+  KARNATAKA_AGRO_CLIMATIC_ZONES
 } from "../services/karnatakaAgriculturalService.js";
 
 const REQUEST_TIMEOUT_MS = 25000;
@@ -304,4 +305,19 @@ export const recommendCrops = async (req, res) => {
     recommendations: baseRecs,
     score_note: mlResponse?.score_note || "Recommendations calculated using verified agronomic baseline profiles while the primary ML service is connecting."
   });
+};
+
+/**
+ * Controller to fetch official Karnataka 10 Agro-Climatic Zones
+ */
+export const getAgroClimaticZones = (req, res) => {
+  try {
+    return res.status(200).json({
+      success: true,
+      state: "Karnataka",
+      zones: KARNATAKA_AGRO_CLIMATIC_ZONES
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
 };
