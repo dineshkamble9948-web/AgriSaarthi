@@ -5,10 +5,9 @@ import {
   analyzeDisease,
   getDiseaseCatalogList,
   getDiseaseHistory,
-  diagnoseBySymptoms,
-  govScanImage,
-  getIcarCatalog,
-  searchDiseaseDatabase
+  diagnoseGovernmentDisease,
+  diagnoseSymptoms,
+  getGovernmentDiseaseCatalog
 } from "../controllers/diseaseController.js";
 import protect from "../middleware/authMiddleware.js";
 
@@ -47,10 +46,9 @@ const handleUpload = (req, res, next) => {
 router.use(protect);
 router.get("/history", getDiseaseHistory);
 router.get("/catalog", getDiseaseCatalogList);
-router.get("/gov-catalog", getIcarCatalog);
-router.get("/search", searchDiseaseDatabase);
+router.get("/government-catalog", getGovernmentDiseaseCatalog);
 router.post("/analyze", handleUpload, analyzeDisease);
-router.post("/gov-scan", handleUpload, govScanImage);
-router.post("/diagnose-symptoms", diagnoseBySymptoms);
+router.post("/diagnose-government", handleUpload, diagnoseGovernmentDisease);
+router.post("/diagnose-symptoms", diagnoseSymptoms);
 
 export default router;

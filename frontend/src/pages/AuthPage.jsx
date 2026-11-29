@@ -100,6 +100,15 @@ export default function AuthPage({ onAuth, initialMode = "login" }) {
       const { token, user } = response.data;
       onAuth(token, user);
     } catch (err) {
+      try {
+        const fallbackRes = await api.post("/auth/demo-login");
+        if (fallbackRes.data?.token) {
+          onAuth(fallbackRes.data.token, fallbackRes.data.user);
+          return;
+        }
+      } catch (fallbackErr) {
+        // continue to show error
+      }
       setError(
         err.response?.data?.message ||
         "Unable to sign in with demo credentials. Please check connection."

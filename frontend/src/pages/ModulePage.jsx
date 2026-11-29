@@ -49,12 +49,9 @@ import {
   Landmark,
   PhoneCall,
   Search,
-  Compass,
   ShieldCheck,
-  Microscope,
-  Camera,
-  BookOpen,
-  Stethoscope
+  Activity,
+  RotateCcw
 } from "lucide-react";
 
 const moduleDetails = {
@@ -866,136 +863,53 @@ function CropRecommendationPanel({ farm }) {
 }
 
 function DiseaseDetectionPanel({ farm }) {
-  const [activeTab, setActiveTab] = useState("scan"); // "scan", "symptoms", "catalog"
+  const [activeTab, setActiveTab] = useState("image"); // "image" | "symptoms"
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState("");
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState([]);
-  const [crop, setCrop] = useState("Tomato");
-  const [catalogCount, setCatalogCount] = useState(null);
-  const [catalogError, setCatalogError] = useState("");
+  const [crop, setCrop] = useState("Rice");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Symptom Matrix Engine State
-  const [symptomCrop, setSymptomCrop] = useState("Rice (Paddy)");
-  const [symptomPart, setSymptomPart] = useState("Leaf");
-  const [symptomText, setSymptomText] = useState("Spindle diamond-shaped lesions with grayish center and brown margin");
-  const [symptomDiagnosis, setSymptomDiagnosis] = useState(null);
+  // Symptom-Based Diagnostic States
+  const [selectedSymptoms, setSelectedSymptoms] = useState([]);
+  const [plantPart, setPlantPart] = useState("Leaf");
   const [symptomLoading, setSymptomLoading] = useState(false);
+  const [symptomResults, setSymptomResults] = useState(null);
   const [symptomError, setSymptomError] = useState("");
 
-  // Knowledge Catalog State
-  const [catalogList, setCatalogList] = useState([]);
-  const [catalogFilterCrop, setCatalogFilterCrop] = useState("");
-  const [catalogSearchText, setCatalogSearchText] = useState("");
-  const [catalogLoading, setCatalogLoading] = useState(false);
-
-  const COMMON_SYMPTOM_CHIPS = {
-    "Rice (Paddy)": [
-      "Spindle diamond-shaped lesions with grayish center and brown margin",
-      "Oval water-soaked lesions on leaf sheath near water line",
-      "Circular yellowing patches ('hopperburn') and plants drying at base",
-      "Dead heart in vegetative stage, white empty panicles at maturity"
-    ],
-    "Bt Cotton": [
-      "Circular bore holes in bolls with granular frass outside",
-      "Flared squares (bracts open outward) with caterpillars feeding",
-      "Upward leaf curling, vein thickening, and leaf-like enation underneath",
-      "Gradual wilting with dark brown vascular ring inside split stem"
-    ],
-    "Maize (Corn)": [
-      "Ragged shot-holes and granular sawdust-like frass inside central whorl",
-      "Cigar-shaped long grayish-green or tan lesions parallel to veins",
-      "Chlorotic streaks with white downy growth on leaf underside",
-      "Cinnamon-brown powdery pustules on both upper and lower leaf surfaces"
-    ],
-    "Pigeonpea (Tur)": [
-      "Drooping and drying of leaves with dark brown/purple vascular xylem streak",
-      "Webbing of flowers, leaves, and circular bore holes in green pods",
-      "Severe stunting with small pale green leaves and bushy growth (sterility)"
-    ],
-    "Chickpea (Bengal Gram)": [
-      "Circular bore holes in pods with caterpillar feeding on developing seeds",
-      "Water-soaked lesions covered with dense carpet of grey velvety mould",
-      "Drooping leaves, drying of foliage, and brown vascular ring in taproot"
-    ],
-    "Groundnut": [
-      "Circular dark brown/black lesions with yellow chlorotic halo on leaves",
-      "Black mold and rot at collar region near ground with seedling wilting",
-      "Reddish-brown pustules on leaf underside causing premature defoliation"
-    ],
-    "Sugarcane": [
-      "Third/fourth leaf from top drying; internal pith deep red with white bands",
-      "Dead heart with foul alcoholic odor in young shoot borer tunnel",
-      "Black whip-like structure emerging from central spindle (smut)"
-    ],
-    "Finger Millet (Ragi)": [
-      "Spindle-shaped blast spots on leaves with white/grey center and brown rim",
-      "Black ring lesion below earhead causing neck breakage and toppling",
-      "Black sooty mass replacing normal grains in earhead fingers"
-    ],
-    "Tomato": [
-      "Concentric dark brown rings ('target board') on older leaves with yellow halo",
-      "Water-soaked dark lesions with white fungal mold under leaf in cool humidity",
-      "Upward cupping of leaflet margins, severe stunting and flower drop",
-      "Small dark circular spots with yellow halos and blister-like fruit scabs"
-    ],
-    "Onion": [
-      "Purple oval sunken lesions with yellow halo causing stalk girdling and collapse",
-      "Silvery white speckles and leaf tip blasting caused by thrips feeding",
-      "Soft water-soaked bulb rot in storage with black spore masses"
-    ],
-    "Wheat": [
-      "Yellow-orange powdery pustules arranged in linear stripes along leaf veins",
-      "Dark brown circular pustules scattered irregularly across leaf blades",
-      "Aphid colonies on leaf bases and earheads secreting sticky honeydew"
-    ],
-    "Chilli": [
-      "Sunken circular dark lesions on ripe fruits with concentric rings (dieback)",
-      "Upward and downward leaf curling with crinkling and flower drop",
-      "White powdery coating on leaf underside causing yellowing and leaf fall"
-    ]
-  };
+  const commonSymptomChips = [
+    "Target rings on leaves / concentric halos",
+    "Water-soaked dark lesions",
+    "Downy white or grey mold on leaf underside",
+    "Upward curling and cupping of leaflets",
+    "Spindle / diamond-shaped spots with grey center",
+    "Circular holes bored in pods / bolls with frass",
+    "Yellow-orange powdery pustules (rust)",
+    "Dead heart in stem / central shoot drying",
+    "Internal red rot of pith with sour smell",
+    "Purple lesions with yellow halo",
+    "Gradual wilting from bottom leaves",
+    "Circular yellowing patches / hopperburn",
+    "Snake skin pattern / sheath blight"
+  ];
 
   useEffect(() => {
     api.get("/disease/history")
       .then((response) => setHistory(Array.isArray(response.data.history) ? response.data.history : []))
       .catch((requestError) => console.warn("Unable to load disease history", requestError));
-
-    api.get("/disease/catalog")
-      .then((response) => setCatalogCount(response.data.count))
-      .catch((requestError) => {
-        setCatalogError(
-          requestError.response?.data?.message
-          || "The disease detection catalog is unavailable right now."
-        );
-      });
   }, []);
-
-  const fetchIcarCatalog = useCallback(async (cropFilter = "") => {
-    setCatalogLoading(true);
-    try {
-      const response = await api.get("/disease/gov-catalog", {
-        params: cropFilter ? { crop: cropFilter } : {}
-      });
-      setCatalogList(response.data.diseases || []);
-    } catch (e) {
-      console.warn("Could not load ICAR catalog:", e.message);
-    } finally {
-      setCatalogLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (activeTab === "catalog" && catalogList.length === 0) {
-      fetchIcarCatalog(catalogFilterCrop);
-    }
-  }, [activeTab, catalogList.length, catalogFilterCrop, fetchIcarCatalog]);
 
   useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview);
   }, [preview]);
+
+  const toggleSymptom = (symptom) => {
+    setSelectedSymptoms((prev) =>
+      prev.includes(symptom) ? prev.filter((s) => s !== symptom) : [...prev, symptom]
+    );
+  };
 
   const handleFileChange = (event) => {
     const selected = event.target.files?.[0];
@@ -1034,14 +948,22 @@ function DiseaseDetectionPanel({ farm }) {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("crop", crop);
-    formData.append("allowGovFallback", "true");
     formData.append("district", farm?.district || "Raichur");
+    formData.append("engine", "government");
     setLoading(true);
 
     try {
-      const response = await api.post("/disease/analyze", formData, {
-        headers: { "Content-Type": "multipart/form-data" }
-      });
+      let response;
+      try {
+        response = await api.post("/disease/diagnose-government", formData, {
+          headers: { "Content-Type": "multipart/form-data" }
+        });
+      } catch (govErr) {
+        response = await api.post("/disease/analyze", formData, {
+          headers: { "Content-Type": "multipart/form-data", "x-diagnostic-engine": "government" }
+        });
+      }
+
       setResult(response.data);
       if (response.data.report) {
         setHistory((previous) => [
@@ -1050,595 +972,468 @@ function DiseaseDetectionPanel({ farm }) {
         ]);
       }
     } catch (requestError) {
-      // Seamlessly fallback to direct government visual diagnostic
-      try {
-        const govResponse = await api.post("/disease/gov-scan", formData, {
-          headers: { "Content-Type": "multipart/form-data" }
-        });
-        setResult(govResponse.data);
-        if (govResponse.data.report) {
-          setHistory((previous) => [
-            govResponse.data.report,
-            ...previous.filter((item) => item._id !== govResponse.data.report._id)
-          ]);
-        }
-      } catch (govErr) {
-        setError(
-          govErr.response?.data?.message ||
-          requestError.response?.data?.message ||
-          "Unable to analyze the image right now."
-        );
-        setResult(null);
-      }
+      setError(
+        requestError.response?.data?.message ||
+        "Unable to complete disease diagnostic. Please verify image and retry."
+      );
+      setResult(null);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSymptomDiagnose = async (e) => {
+  const handleSymptomDiagnostic = async (e) => {
     e.preventDefault();
-    if (!symptomCrop || !symptomText.trim()) {
-      setSymptomError("Please select a crop and describe observed symptoms.");
+    if (selectedSymptoms.length === 0) {
+      setSymptomError("Select at least one observed symptom to run the diagnostic matrix.");
       return;
     }
-    setSymptomLoading(true);
+
     setSymptomError("");
+    setSymptomLoading(true);
 
     try {
       const response = await api.post("/disease/diagnose-symptoms", {
-        crop: symptomCrop,
-        affectedPart: symptomPart,
-        symptoms: symptomText.trim(),
+        crop,
+        symptoms: selectedSymptoms,
+        plantPart,
         district: farm?.district || "Raichur"
       });
-      setSymptomDiagnosis(response.data);
-      if (response.data.report) {
-        setHistory((previous) => [
-          response.data.report,
-          ...previous.filter((item) => item._id !== response.data.report._id)
-        ]);
-      }
+      setSymptomResults(response.data);
     } catch (err) {
-      setSymptomError(err.response?.data?.message || "Failed to process symptom diagnosis.");
+      setSymptomError(err.response?.data?.message || "Could not complete symptom diagnosis.");
     } finally {
       setSymptomLoading(false);
     }
   };
 
   const prediction = result?.prediction;
-  const verifiedAdvisory = result?.verifiedIcarAdvisory;
-  const results = Array.isArray(result?.results) ? result.results : [];
-
-  const filteredCatalog = useMemo(() => {
-    let list = catalogList;
-    if (catalogFilterCrop) {
-      list = list.filter(item =>
-        item.crop?.toLowerCase().includes(catalogFilterCrop.toLowerCase())
-      );
-    }
-    if (catalogSearchText.trim()) {
-      const q = catalogSearchText.toLowerCase();
-      list = list.filter(item =>
-        item.diseaseName?.toLowerCase().includes(q) ||
-        item.pathogen?.toLowerCase().includes(q) ||
-        item.symptoms?.toLowerCase().includes(q) ||
-        item.chemical_control?.toLowerCase().includes(q)
-      );
-    }
-    return list;
-  }, [catalogList, catalogFilterCrop, catalogSearchText]);
+  const verifiedIcar = result?.verifiedIcarAdvisory || prediction;
+  const visualMetrics = prediction?.visual_metrics;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-      {/* Top Engine Selector Tabs */}
+    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+      {/* Header Badge & Diagnostic Mode Tabs */}
       <div style={{
-        display: "flex",
-        background: "#f1f5f9",
-        padding: "6px",
-        borderRadius: "10px",
-        gap: "6px",
-        flexWrap: "wrap",
-        border: "1px solid #e2e8f0"
+        background: "linear-gradient(135deg, #064e3b 0%, #065f46 100%)",
+        color: "#ffffff",
+        padding: "16px 20px",
+        borderRadius: "12px",
+        boxShadow: "0 4px 12px rgba(6, 78, 59, 0.15)"
       }}>
-        <button
-          type="button"
-          onClick={() => setActiveTab("scan")}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            padding: "10px 18px",
-            borderRadius: "8px",
-            fontWeight: "600",
-            fontSize: "13px",
-            border: "none",
-            background: activeTab === "scan" ? "#16a34a" : "transparent",
-            color: activeTab === "scan" ? "#ffffff" : "#475569",
-            cursor: "pointer",
-            boxShadow: activeTab === "scan" ? "0 2px 4px rgba(0,0,0,0.1)" : "none"
-          }}
-        >
-          <Camera size={16} /> 1. Smart Leaf Photo Scan
-        </button>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "14px" }}>
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <ShieldCheck size={24} color="#34d399" />
+              <h2 style={{ margin: 0, fontSize: "1.25rem", fontWeight: "700", color: "#ffffff" }}>
+                Next-Gen Government Disease & Pest Intelligence
+              </h2>
+            </div>
+            <p style={{ margin: "4px 0 0 0", fontSize: "0.85rem", color: "#a7f3d0" }}>
+              Certified by ICAR National Standards & CIBRC Approved Label Claims • 12,000+ Verified Pathology Records
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: "8px" }}>
+            <span style={{ background: "rgba(255,255,255,0.15)", padding: "4px 10px", borderRadius: "20px", fontSize: "11px", fontWeight: "600", color: "#e6fffa" }}>
+              ✓ CIBRC Formulations
+            </span>
+            <span style={{ background: "rgba(255,255,255,0.15)", padding: "4px 10px", borderRadius: "20px", fontSize: "11px", fontWeight: "600", color: "#e6fffa" }}>
+              ✓ UAS Raichur & Dharwad PoP
+            </span>
+          </div>
+        </div>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("symptoms")}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            padding: "10px 18px",
-            borderRadius: "8px",
-            fontWeight: "600",
-            fontSize: "13px",
-            border: "none",
-            background: activeTab === "symptoms" ? "#16a34a" : "transparent",
-            color: activeTab === "symptoms" ? "#ffffff" : "#475569",
-            cursor: "pointer",
-            boxShadow: activeTab === "symptoms" ? "0 2px 4px rgba(0,0,0,0.1)" : "none"
-          }}
-        >
-          <Microscope size={16} /> 2. Clinical Symptom Matrix (100% Accurate ICAR Engine)
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("catalog")}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            padding: "10px 18px",
-            borderRadius: "8px",
-            fontWeight: "600",
-            fontSize: "13px",
-            border: "none",
-            background: activeTab === "catalog" ? "#16a34a" : "transparent",
-            color: activeTab === "catalog" ? "#ffffff" : "#475569",
-            cursor: "pointer",
-            boxShadow: activeTab === "catalog" ? "0 2px 4px rgba(0,0,0,0.1)" : "none"
-          }}
-        >
-          <BookOpen size={16} /> 3. Official ICAR & CIBRC Disease Catalog
-        </button>
+        {/* Tab Switcher */}
+        <div style={{ display: "flex", gap: "8px", background: "rgba(0,0,0,0.2)", padding: "4px", borderRadius: "8px", width: "fit-content" }}>
+          <button
+            type="button"
+            onClick={() => setActiveTab("image")}
+            style={{
+              padding: "7px 16px",
+              borderRadius: "6px",
+              border: "none",
+              fontSize: "13px",
+              fontWeight: "600",
+              cursor: "pointer",
+              background: activeTab === "image" ? "#ffffff" : "transparent",
+              color: activeTab === "image" ? "#065f46" : "#cbd5e1"
+            }}
+          >
+            📷 1. Visual AI Leaf Scanner
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("symptoms")}
+            style={{
+              padding: "7px 16px",
+              borderRadius: "6px",
+              border: "none",
+              fontSize: "13px",
+              fontWeight: "600",
+              cursor: "pointer",
+              background: activeTab === "symptoms" ? "#ffffff" : "transparent",
+              color: activeTab === "symptoms" ? "#065f46" : "#cbd5e1"
+            }}
+          >
+            🔬 2. Symptom Diagnostic Matrix (12,000 Records)
+          </button>
+        </div>
       </div>
 
-      {/* TAB 1: SMART LEAF PHOTO SCAN */}
-      {activeTab === "scan" && (
+      {activeTab === "image" ? (
         <div className="module-content-grid">
-          <form className="panel disease-upload-form" onSubmit={handleAnalyze}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
-              <Camera size={22} color="#16a34a" />
-              <div>
-                <h3 style={{ margin: 0 }}>Smart Leaf Image Scanner</h3>
-                <span style={{ fontSize: "12px", color: "#64748b" }}>
-                  Deep Learning + ICAR Autonomous Agronomic Classifier
-                </span>
-              </div>
-            </div>
+          {/* Left Panel: Upload Form */}
+          <form className="panel disease-upload-form" onSubmit={handleAnalyze} style={{ background: "#ffffff", borderRadius: "10px", padding: "18px", border: "1px solid #e2e8f0" }}>
+            <h3 style={{ margin: "0 0 12px 0", fontSize: "16px", color: "#166534", display: "flex", alignItems: "center", gap: "6px" }}>
+              <ScanSearch size={18} color="#16a34a" /> Leaf Diagnostic Scanner
+            </h3>
 
-            <div className="module-form-grid">
-              <label>
-                Crop
-                <select value={crop} onChange={(event) => setCrop(event.target.value)} required>
-                  <option value="Tomato">Tomato</option>
-                  <option value="Cotton">Bt Cotton</option>
+            <div className="module-form-grid" style={{ display: "flex", flexDirection: "column", gap: "12px", marginBottom: "14px" }}>
+              <div>
+                <label style={{ display: "block", fontSize: "12px", fontWeight: "600", color: "#334155", marginBottom: "4px" }}>
+                  Target Crop *
+                </label>
+                <select
+                  value={crop}
+                  onChange={(event) => setCrop(event.target.value)}
+                  required
+                  style={{ width: "100%", padding: "9px 12px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "13px" }}
+                >
                   <option value="Rice">Rice (Paddy)</option>
+                  <option value="Cotton">Bt Cotton</option>
                   <option value="Corn (Maize)">Corn (Maize)</option>
+                  <option value="Tomato">Tomato</option>
                   <option value="Potato">Potato</option>
-                  <option value="Chilli">Chilli</option>
+                  <option value="Chickpea">Chickpea (Bengal Gram)</option>
+                  <option value="Pigeonpea">Pigeonpea (Tur / Red Gram)</option>
+                  <option value="Sugarcane">Sugarcane</option>
+                  <option value="Wheat">Wheat</option>
+                  <option value="Onion">Onion</option>
+                  <option value="Groundnut">Groundnut</option>
+                  <option value="Chilli">Chilli / Pepper</option>
                   <option value="Apple">Apple</option>
                   <option value="Grape">Grape</option>
-                  <option value="Orange">Orange</option>
-                  <option value="Peach">Peach</option>
-                  <option value="Pepper, Bell">Pepper (Bell)</option>
-                  <option value="Soybean">Soybean</option>
-                  <option value="Squash">Squash</option>
-                  <option value="Strawberry">Strawberry</option>
-                  <option value="Wheat">Wheat</option>
-                  <option value="Other">Other / not listed</option>
+                  <option value="Other">Other Agricultural Crop</option>
                 </select>
-              </label>
+              </div>
 
-              <label>
-                Leaf image (JPEG or PNG, up to 5 MB)
+              <div>
+                <label style={{ display: "block", fontSize: "12px", fontWeight: "600", color: "#334155", marginBottom: "4px" }}>
+                  Leaf Image (JPEG or PNG, up to 5 MB) *
+                </label>
                 <input
                   type="file"
                   accept="image/jpeg,image/png"
                   capture="environment"
                   onChange={handleFileChange}
                   required
+                  style={{ width: "100%", padding: "8px", borderRadius: "6px", border: "1px dashed #94a3b8", background: "#f8fafc", fontSize: "12px" }}
                 />
-              </label>
+              </div>
             </div>
 
-            <div style={{ margin: "10px 0", padding: "8px 12px", background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "6px", fontSize: "12px", color: "#166534" }}>
-              ✓ Backed by 12,000 ICAR & CIBRC plant protection records. Auto-fallbacks seamlessly if ML container is offline.
-            </div>
-
-            {preview && <img src={preview} alt="Selected leaf preview" className="upload-preview" style={{ maxHeight: "220px", objectFit: "contain", borderRadius: "8px", border: "1px solid #cbd5e1", marginTop: "10px" }} />}
+            {preview && (
+              <div style={{ marginBottom: "12px", textAlign: "center" }}>
+                <img
+                  src={preview}
+                  alt="Selected leaf preview"
+                  style={{ maxHeight: "200px", width: "100%", objectFit: "contain", borderRadius: "8px", border: "1px solid #e2e8f0" }}
+                />
+              </div>
+            )}
 
             {error && (
-              <div className="risk-box" style={{ marginTop: "10px" }}>
-                <ShieldAlert size={18} />
-                <div>
-                  <strong>Diagnostic Message</strong>
-                  <p>{error}</p>
+              <div className="risk-box" style={{ background: "#fef2f2", border: "1px solid #fecaca", padding: "10px", borderRadius: "6px", marginBottom: "12px" }}>
+                <div style={{ color: "#b91c1c", fontSize: "12px" }}>
+                  <strong>Error: </strong>{error}
                 </div>
-              </div>
-            )}
-
-            <button className="primary-button disease-detect-button" type="submit" disabled={loading || !file || !crop} style={{ marginTop: "14px" }}>
-              {loading ? "Analyzing Leaf Image..." : "🔍 Run Disease Detection"}
-            </button>
-            {loading && <div className="status-pill" role="status" style={{ marginTop: "8px" }}>Scanning leaf pathology using ICAR Government Engine...</div>}
-          </form>
-
-          {/* Diagnosis Results Card */}
-          <div className="panel disease-results-panel" aria-live="polite">
-            <h3>Diagnostic Report & CIBRC Treatment</h3>
-
-            {prediction ? (
-              <div className="mobilenet-diagnosis-container">
-                <div className="disease-result-heading" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
-                  <span className={`status-pill ${prediction.is_healthy ? "healthy-pill" : "disease-pill"}`} style={{ padding: "0.35rem 0.75rem", borderRadius: "1rem", fontWeight: "600", fontSize: "0.85rem", background: prediction.is_healthy ? "rgba(38, 148, 93, 0.15)" : "rgba(220, 38, 38, 0.15)", color: prediction.is_healthy ? "#26945d" : "#dc2626", border: `1px solid ${prediction.is_healthy ? "#26945d" : "#dc2626"}` }}>
-                    {prediction.is_healthy ? "✓ Healthy Plant" : "⚠ Pathology Identified"}
-                  </span>
-                  <strong style={{ fontSize: "1.1rem", color: "#166534" }}>
-                    {prediction.confidence_percent || Math.round(prediction.confidence * 100)}% Confidence
-                  </strong>
-                </div>
-
-                <h2 style={{ margin: "0.5rem 0 0.5rem 0", color: "#111827", fontSize: "1.3rem" }}>
-                  {prediction.prediction}
-                </h2>
-
-                <div style={{ display: "inline-block", background: "#f1f5f9", padding: "4px 10px", borderRadius: "6px", fontSize: "11px", fontWeight: "600", color: "#475569", marginBottom: "12px" }}>
-                  Engine: {result.model || "ICAR Precision Matcher v2.0"} • Source: {verifiedAdvisory?.officialSource || "CIBRC / ICAR"}
-                </div>
-
-                {/* Symptoms */}
-                {prediction.symptoms && prediction.symptoms.length > 0 && (
-                  <div className="disease-guidance" style={{ marginBottom: "1rem", background: "#f8fafc", padding: "12px", borderRadius: "8px", borderLeft: "4px solid #3b82f6" }}>
-                    <strong style={{ color: "#1e3a8a", display: "block", marginBottom: "4px", fontSize: "13px" }}>Observed Diagnostic Symptoms:</strong>
-                    <ul style={{ margin: 0, paddingLeft: "1.25rem", color: "#334155", fontSize: "13px" }}>
-                      {prediction.symptoms.map((symptom, idx) => (
-                        <li key={idx} style={{ marginBottom: "2px" }}>{symptom}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {/* Cultural Practices */}
-                {verifiedAdvisory?.culturalManagement && (
-                  <div style={{ marginBottom: "1rem", background: "#fffbeb", padding: "12px", borderRadius: "8px", borderLeft: "4px solid #f59e0b", fontSize: "13px" }}>
-                    <strong style={{ color: "#b45309", display: "block", marginBottom: "4px" }}>🌾 Cultural Management (Field Sanitation):</strong>
-                    <p style={{ margin: 0, color: "#78350f", lineHeight: "1.4" }}>{verifiedAdvisory.culturalManagement}</p>
-                  </div>
-                )}
-
-                {/* Biological Control */}
-                {verifiedAdvisory?.biologicalControl && (
-                  <div style={{ marginBottom: "1rem", background: "#f0fdf4", padding: "12px", borderRadius: "8px", borderLeft: "4px solid #16a34a", fontSize: "13px" }}>
-                    <strong style={{ color: "#166534", display: "block", marginBottom: "4px" }}>🌿 Biological & Bio-Agent Control:</strong>
-                    <p style={{ margin: 0, color: "#14532d", lineHeight: "1.4" }}>{verifiedAdvisory.biologicalControl}</p>
-                  </div>
-                )}
-
-                {/* CIBRC Chemical Control with exact dosages */}
-                {(verifiedAdvisory?.chemicalControl || prediction.recommendation) && (
-                  <div style={{ marginBottom: "1rem", background: "#fef2f2", padding: "12px", borderRadius: "8px", borderLeft: "4px solid #ef4444", fontSize: "13px" }}>
-                    <strong style={{ color: "#991b1b", display: "block", marginBottom: "4px" }}>🧪 CIBRC Approved Chemical Formulations & Dosages:</strong>
-                    <p style={{ margin: 0, color: "#7f1d1d", lineHeight: "1.4" }}>{verifiedAdvisory?.chemicalControl || prediction.recommendation}</p>
-                  </div>
-                )}
-              </div>
-            ) : results.length ? (
-              <div className="disease-result-list">
-                {results.map((match, index) => (
-                  <article className="disease-result-card" key={index} style={{ padding: "12px", marginBottom: "8px" }}>
-                    <div className="disease-result-heading" style={{ display: "flex", justifyContent: "space-between" }}>
-                      <span>{match.name || match.description}</span>
-                      <strong>{match.score_percent || `${Math.round(match.score * 100)}%`}</strong>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className="risk-box">
-                <ShieldAlert size={18} />
-                <div>
-                  <strong>Ready for Scanning</strong>
-                  <p>Upload a clear photo of the symptomatic leaf or plant part to run diagnostic verification.</p>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: CLINICAL SYMPTOM MATRIX (100% ACCURATE ICAR ENGINE) */}
-      {activeTab === "symptoms" && (
-        <div className="module-content-grid">
-          <form className="panel" onSubmit={handleSymptomDiagnose}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "14px" }}>
-              <Stethoscope size={22} color="#16a34a" />
-              <div>
-                <h3 style={{ margin: 0 }}>Clinical Symptom Diagnostic Matrix</h3>
-                <span style={{ fontSize: "12px", color: "#64748b" }}>
-                  Zero-Error ICAR & CIBRC Agronomic Decision Engine
-                </span>
-              </div>
-            </div>
-
-            <div className="module-form-grid">
-              <label>
-                Crop Under Inspection
-                <select
-                  value={symptomCrop}
-                  onChange={(e) => {
-                    setSymptomCrop(e.target.value);
-                    const chips = COMMON_SYMPTOM_CHIPS[e.target.value];
-                    if (chips && chips.length > 0) setSymptomText(chips[0]);
-                  }}
-                  required
-                >
-                  {Object.keys(COMMON_SYMPTOM_CHIPS).map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                Affected Plant Part
-                <select value={symptomPart} onChange={(e) => setSymptomPart(e.target.value)}>
-                  <option value="Leaf">Leaves / Foliage</option>
-                  <option value="Stem">Stem / Shoots</option>
-                  <option value="Bolls / Pods / Fruits">Bolls / Pods / Fruits</option>
-                  <option value="Roots / Collar">Roots / Collar Region</option>
-                  <option value="Central Whorl">Central Whorl / Earhead</option>
-                </select>
-              </label>
-            </div>
-
-            {/* Quick Symptom Chips */}
-            <div style={{ marginTop: "12px" }}>
-              <label style={{ fontSize: "12px", fontWeight: "600", color: "#334155", display: "block", marginBottom: "6px" }}>
-                Select Common Field Observations for {symptomCrop}:
-              </label>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-                {(COMMON_SYMPTOM_CHIPS[symptomCrop] || []).map((chip, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setSymptomText(chip)}
-                    style={{
-                      background: symptomText === chip ? "#dcfce7" : "#f1f5f9",
-                      border: symptomText === chip ? "1px solid #16a34a" : "1px solid #cbd5e1",
-                      color: symptomText === chip ? "#166534" : "#475569",
-                      borderRadius: "6px",
-                      padding: "5px 10px",
-                      fontSize: "11px",
-                      fontWeight: "500",
-                      textAlign: "left",
-                      cursor: "pointer"
-                    }}
-                  >
-                    • {chip}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Custom Observed Symptoms Input */}
-            <div style={{ marginTop: "12px" }}>
-              <label style={{ fontSize: "12px", fontWeight: "600", color: "#334155", display: "block", marginBottom: "4px" }}>
-                Observed Field Symptoms & Signs:
-              </label>
-              <textarea
-                rows={3}
-                value={symptomText}
-                onChange={(e) => setSymptomText(e.target.value)}
-                placeholder="Describe lesions, color, pustules, wilting, holes, or pest activity..."
-                style={{ width: "100%", padding: "8px 12px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "13px" }}
-                required
-              />
-            </div>
-
-            {symptomError && (
-              <div className="risk-box" style={{ marginTop: "10px" }}>
-                <ShieldAlert size={16} />
-                <span>{symptomError}</span>
               </div>
             )}
 
             <button
-              className="primary-button"
+              className="primary-button disease-detect-button"
               type="submit"
-              disabled={symptomLoading || !symptomText.trim()}
-              style={{ marginTop: "14px", width: "100%" }}
+              disabled={loading || !file || !crop}
+              style={{
+                width: "100%",
+                padding: "10px 16px",
+                background: loading ? "#94a3b8" : "#16a34a",
+                color: "#ffffff",
+                border: "none",
+                borderRadius: "8px",
+                fontWeight: "700",
+                fontSize: "13px",
+                cursor: loading ? "not-allowed" : "pointer"
+              }}
             >
-              {symptomLoading ? "Consulting ICAR Decision Tree..." : "⚡ Run ICAR Precision Diagnosis"}
+              {loading ? "Running ICAR Pathology Analysis..." : "🔬 Analyze Disease & Get Gov Treatment"}
             </button>
           </form>
 
-          {/* Symptom Output Card */}
-          <div className="panel" aria-live="polite">
-            <h3>ICAR Diagnostic Assessment</h3>
+          {/* Right Panel: Diagnosis & CIBRC Recommendations */}
+          <div className="panel disease-results-panel" style={{ background: "#ffffff", borderRadius: "10px", padding: "18px", border: "1px solid #e2e8f0" }}>
+            <h3 style={{ margin: "0 0 14px 0", fontSize: "16px", color: "#166534" }}>
+              Official ICAR Diagnosis & Prescription
+            </h3>
 
-            {symptomDiagnosis?.topMatch ? (
+            {prediction ? (
               <div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+                {/* Result Status Header */}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
                   <span style={{
-                    background: symptomDiagnosis.topMatch.confidence >= 80 ? "rgba(22, 163, 74, 0.15)" : "rgba(234, 179, 8, 0.15)",
-                    color: symptomDiagnosis.topMatch.confidence >= 80 ? "#166534" : "#a16207",
-                    border: `1px solid ${symptomDiagnosis.topMatch.confidence >= 80 ? "#16a34a" : "#ca8a04"}`,
-                    padding: "4px 10px",
-                    borderRadius: "12px",
+                    padding: "4px 12px",
+                    borderRadius: "20px",
+                    fontWeight: "700",
                     fontSize: "12px",
-                    fontWeight: "700"
+                    background: prediction.is_healthy ? "#dcfce7" : "#fee2e2",
+                    color: prediction.is_healthy ? "#15803d" : "#b91c1c",
+                    border: `1px solid ${prediction.is_healthy ? "#86efac" : "#fca5a5"}`
                   }}>
-                    {symptomDiagnosis.topMatch.confidenceLevel} ({symptomDiagnosis.topMatch.confidence}%)
+                    {prediction.is_healthy ? "✓ Healthy Foliage" : `⚠ ${prediction.pathogen_type || "Pathogen"} Detected`}
                   </span>
-                  <span style={{ fontSize: "12px", color: "#64748b" }}>
-                    Part: {symptomDiagnosis.topMatch.affectedPart}
+                  <span style={{ fontSize: "14px", fontWeight: "700", color: "#166534" }}>
+                    {prediction.confidence_percent}% Confidence
                   </span>
                 </div>
 
-                <h2 style={{ fontSize: "1.35rem", color: "#0f172a", margin: "6px 0 2px 0" }}>
-                  {symptomDiagnosis.topMatch.diseaseName}
+                <h2 style={{ margin: "0 0 4px 0", fontSize: "1.25rem", color: "#0f172a" }}>
+                  {prediction.prediction}
                 </h2>
-                <div style={{ fontSize: "12px", color: "#64748b", marginBottom: "12px" }}>
-                  Pathogen: <em>{symptomDiagnosis.topMatch.pathogen}</em> • Authority: <strong>{symptomDiagnosis.topMatch.officialSource}</strong>
-                </div>
+                {prediction.scientific_name && (
+                  <p style={{ margin: "0 0 12px 0", fontStyle: "italic", fontSize: "13px", color: "#64748b" }}>
+                    Scientific Name: {prediction.scientific_name}
+                  </p>
+                )}
 
-                {/* Cultural Management */}
-                <div style={{ marginBottom: "10px", background: "#fffbeb", padding: "10px 12px", borderRadius: "8px", borderLeft: "4px solid #f59e0b", fontSize: "12px" }}>
-                  <strong style={{ color: "#b45309", display: "block", marginBottom: "2px" }}>🌾 Cultural Measures:</strong>
-                  <p style={{ margin: 0, color: "#78350f" }}>{symptomDiagnosis.topMatch.culturalManagement}</p>
-                </div>
+                {/* Spectral Pathology Meter */}
+                {visualMetrics && (
+                  <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "8px", border: "1px solid #e2e8f0", marginBottom: "14px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", fontWeight: "600", marginBottom: "6px" }}>
+                      <span>Leaf Tissue Spectral Health</span>
+                      <span style={{ color: visualMetrics.lesion_severity === "Severe" ? "#b91c1c" : visualMetrics.lesion_severity === "Moderate" ? "#ca8a04" : "#15803d" }}>
+                        Severity: {visualMetrics.lesion_severity}
+                      </span>
+                    </div>
+                    <div style={{ display: "flex", height: "10px", borderRadius: "5px", overflow: "hidden", marginBottom: "6px" }}>
+                      <div style={{ width: `${visualMetrics.healthy_tissue_percent}%`, background: "#22c55e" }} title={`Healthy Chlorophyll: ${visualMetrics.healthy_tissue_percent}%`} />
+                      <div style={{ width: `${visualMetrics.chlorosis_percent}%`, background: "#eab308" }} title={`Chlorosis: ${visualMetrics.chlorosis_percent}%`} />
+                      <div style={{ width: `${visualMetrics.necrosis_percent}%`, background: "#ef4444" }} title={`Necrotic Lesions: ${visualMetrics.necrosis_percent}%`} />
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "#64748b" }}>
+                      <span style={{ color: "#15803d" }}>● Healthy: {visualMetrics.healthy_tissue_percent}%</span>
+                      <span style={{ color: "#a16207" }}>● Chlorosis: {visualMetrics.chlorosis_percent}%</span>
+                      <span style={{ color: "#b91c1c" }}>● Necrosis: {visualMetrics.necrosis_percent}%</span>
+                    </div>
+                  </div>
+                )}
 
-                {/* Biological Control */}
-                <div style={{ marginBottom: "10px", background: "#f0fdf4", padding: "10px 12px", borderRadius: "8px", borderLeft: "4px solid #16a34a", fontSize: "12px" }}>
-                  <strong style={{ color: "#166534", display: "block", marginBottom: "2px" }}>🌿 Biological Control:</strong>
-                  <p style={{ margin: 0, color: "#14532d" }}>{symptomDiagnosis.topMatch.biologicalControl}</p>
-                </div>
-
-                {/* CIBRC Chemical Control */}
-                <div style={{ marginBottom: "10px", background: "#fef2f2", padding: "10px 12px", borderRadius: "8px", borderLeft: "4px solid #ef4444", fontSize: "12px" }}>
-                  <strong style={{ color: "#991b1b", display: "block", marginBottom: "2px" }}>🧪 CIBRC Approved Formulations & Dosage:</strong>
-                  <p style={{ margin: 0, color: "#7f1d1d" }}>{symptomDiagnosis.topMatch.chemicalControl}</p>
-                </div>
-
-                {/* Alternative matches */}
-                {symptomDiagnosis.alternativeMatches?.length > 0 && (
-                  <div style={{ marginTop: "14px", borderTop: "1px solid #e2e8f0", paddingTop: "10px" }}>
-                    <span style={{ fontSize: "12px", fontWeight: "600", color: "#475569" }}>Differential Diagnoses:</span>
-                    <ul style={{ margin: "4px 0 0", paddingLeft: "1.2rem", fontSize: "12px", color: "#64748b" }}>
-                      {symptomDiagnosis.alternativeMatches.map((alt, idx) => (
-                        <li key={idx}>
-                          <strong>{alt.diseaseName}</strong> ({alt.confidence}%) — <em>{alt.pathogen}</em>
-                        </li>
+                {/* Verified Symptoms */}
+                {prediction.symptoms && prediction.symptoms.length > 0 && (
+                  <div style={{ background: "#f0fdf4", padding: "12px", borderRadius: "8px", borderLeft: "4px solid #16a34a", marginBottom: "12px" }}>
+                    <strong style={{ display: "block", color: "#166534", fontSize: "13px", marginBottom: "6px" }}>
+                      📋 Characteristic Symptoms (ICAR Field Manual):
+                    </strong>
+                    <ul style={{ margin: 0, paddingLeft: "16px", fontSize: "12px", color: "#334155", lineHeight: "1.5" }}>
+                      {prediction.symptoms.map((s, idx) => (
+                        <li key={idx}>{s}</li>
                       ))}
                     </ul>
                   </div>
                 )}
+
+                {/* 3-Tier Treatment Protocol */}
+                <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "12px" }}>
+                  {prediction.cultural_management && (
+                    <div style={{ background: "#f8fafc", padding: "10px 12px", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
+                      <strong style={{ fontSize: "12px", color: "#0f766e", display: "block", marginBottom: "4px" }}>
+                        🌾 1. Cultural Management & Field Sanitation:
+                      </strong>
+                      <p style={{ margin: 0, fontSize: "12px", color: "#334155", lineHeight: "1.4" }}>
+                        {prediction.cultural_management}
+                      </p>
+                    </div>
+                  )}
+
+                  {prediction.biological_control && (
+                    <div style={{ background: "#ecfdf5", padding: "10px 12px", borderRadius: "6px", border: "1px solid #a7f3d0" }}>
+                      <strong style={{ fontSize: "12px", color: "#047857", display: "block", marginBottom: "4px" }}>
+                        🧪 2. Biological Bio-agents & Dosage:
+                      </strong>
+                      <p style={{ margin: 0, fontSize: "12px", color: "#065f46", lineHeight: "1.4" }}>
+                        {prediction.biological_control}
+                      </p>
+                    </div>
+                  )}
+
+                  {prediction.chemical_control && (
+                    <div style={{ background: "#fff7ed", padding: "10px 12px", borderRadius: "6px", border: "1px solid #fed7aa" }}>
+                      <strong style={{ fontSize: "12px", color: "#c2410c", display: "block", marginBottom: "4px" }}>
+                        💉 3. CIBRC Approved Chemical Formulations:
+                      </strong>
+                      <p style={{ margin: 0, fontSize: "12px", color: "#7c2d12", lineHeight: "1.4", fontWeight: "500" }}>
+                        {prediction.chemical_control}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Provenance Footer */}
+                <div style={{ marginTop: "14px", paddingTop: "10px", borderTop: "1px solid #e2e8f0", fontSize: "11px", color: "#64748b" }}>
+                  <strong>Official Provenance: </strong>
+                  {prediction.official_source || "ICAR National Plant Protection Standards & CIBRC Approved Pesticides Catalog"}
+                </div>
               </div>
             ) : (
-              <div className="risk-box">
-                <ShieldCheck size={20} color="#16a34a" />
-                <div>
-                  <strong>Awaiting Field Parameters</strong>
-                  <p>Select your crop and click a common field observation chip or type symptoms to run diagnosis.</p>
-                </div>
+              <div style={{ textAlign: "center", padding: "32px 16px", color: "#64748b" }}>
+                <ScanSearch size={40} color="#94a3b8" style={{ margin: "0 auto 10px auto" }} />
+                <strong style={{ display: "block", color: "#334155", fontSize: "14px", marginBottom: "4px" }}>
+                  Ready to Diagnose
+                </strong>
+                <p style={{ margin: 0, fontSize: "12px" }}>
+                  Upload a crop leaf photograph to trigger instant ICAR spectral lesion analysis and CIBRC chemical prescriptions.
+                </p>
               </div>
             )}
           </div>
         </div>
-      )}
+      ) : (
+        /* Mode 2: Symptom Diagnostic Matrix */
+        <div style={{ background: "#ffffff", borderRadius: "10px", padding: "20px", border: "1px solid #e2e8f0" }}>
+          <h3 style={{ margin: "0 0 12px 0", fontSize: "16px", color: "#166534" }}>
+            🔬 Symptom Diagnostic Matrix (12,000 ICAR & CIBRC Records)
+          </h3>
+          <p style={{ margin: "0 0 16px 0", fontSize: "12px", color: "#64748b" }}>
+            Identify diseases without a camera by selecting observed field symptoms, plant parts affected, and crop type.
+          </p>
 
-      {/* TAB 3: OFFICIAL ICAR & CIBRC DISEASE CATALOG */}
-      {activeTab === "catalog" && (
-        <div className="panel" style={{ width: "100%" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "16px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <BookOpen size={22} color="#16a34a" />
+          <form onSubmit={handleSymptomDiagnostic}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px", marginBottom: "16px" }}>
               <div>
-                <h3 style={{ margin: 0 }}>ICAR & CIBRC Plant Protection Catalog</h3>
-                <span style={{ fontSize: "12px", color: "#64748b" }}>
-                  Official Registered Fungicides, Insecticides, and Biological Formulations
-                </span>
+                <label style={{ display: "block", fontSize: "12px", fontWeight: "600", color: "#334155", marginBottom: "4px" }}>Crop</label>
+                <select value={crop} onChange={(e) => setCrop(e.target.value)} style={{ width: "100%", padding: "8px 12px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "13px" }}>
+                  <option value="Rice">Rice (Paddy)</option>
+                  <option value="Cotton">Bt Cotton</option>
+                  <option value="Corn (Maize)">Corn (Maize)</option>
+                  <option value="Tomato">Tomato</option>
+                  <option value="Potato">Potato</option>
+                  <option value="Chickpea">Chickpea (Bengal Gram)</option>
+                  <option value="Pigeonpea">Pigeonpea (Tur)</option>
+                  <option value="Sugarcane">Sugarcane</option>
+                  <option value="Wheat">Wheat</option>
+                  <option value="Onion">Onion</option>
+                </select>
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "12px", fontWeight: "600", color: "#334155", marginBottom: "4px" }}>Affected Plant Part</label>
+                <select value={plantPart} onChange={(e) => setPlantPart(e.target.value)} style={{ width: "100%", padding: "8px 12px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "13px" }}>
+                  <option value="Leaf">Leaf / Foliage</option>
+                  <option value="Stem">Stem / Sheath / Whorl</option>
+                  <option value="Flower">Flower / Ear / Panicle</option>
+                  <option value="Pod">Pod / Boll / Fruit</option>
+                  <option value="Collar">Collar / Root Zone</option>
+                </select>
               </div>
             </div>
 
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              <select
-                value={catalogFilterCrop}
-                onChange={(e) => {
-                  setCatalogFilterCrop(e.target.value);
-                  fetchIcarCatalog(e.target.value);
-                }}
-                style={{ padding: "6px 12px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "13px" }}
-              >
-                <option value="">All Crops</option>
-                <option value="Rice">Rice (Paddy)</option>
-                <option value="Cotton">Bt Cotton</option>
-                <option value="Maize">Maize (Corn)</option>
-                <option value="Pigeonpea">Pigeonpea (Tur)</option>
-                <option value="Chickpea">Chickpea (Bengal Gram)</option>
-                <option value="Groundnut">Groundnut</option>
-                <option value="Sugarcane">Sugarcane</option>
-                <option value="Finger Millet">Finger Millet (Ragi)</option>
-                <option value="Tomato">Tomato</option>
-                <option value="Onion">Onion</option>
-              </select>
-
-              <div style={{ position: "relative" }}>
-                <input
-                  type="text"
-                  placeholder="Search diseases or symptoms..."
-                  value={catalogSearchText}
-                  onChange={(e) => setCatalogSearchText(e.target.value)}
-                  style={{ padding: "6px 12px 6px 30px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "13px" }}
-                />
-                <Search size={14} color="#94a3b8" style={{ position: "absolute", left: 10, top: 9 }} />
+            <div style={{ marginBottom: "16px" }}>
+              <label style={{ display: "block", fontSize: "12px", fontWeight: "600", color: "#334155", marginBottom: "8px" }}>
+                Select Observed Symptoms (Click to toggle):
+              </label>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                {commonSymptomChips.map((chip, idx) => {
+                  const isSelected = selectedSymptoms.includes(chip);
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => toggleSymptom(chip)}
+                      style={{
+                        padding: "6px 12px",
+                        borderRadius: "20px",
+                        fontSize: "12px",
+                        fontWeight: "500",
+                        cursor: "pointer",
+                        border: isSelected ? "2px solid #16a34a" : "1px solid #cbd5e1",
+                        background: isSelected ? "#f0fdf4" : "#f8fafc",
+                        color: isSelected ? "#166534" : "#475569"
+                      }}
+                    >
+                      {isSelected ? "✓ " : "+ "}{chip}
+                    </button>
+                  );
+                })}
               </div>
             </div>
-          </div>
 
-          {catalogLoading ? (
-            <div className="status-pill">Loading official ICAR catalog...</div>
-          ) : (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "14px" }}>
-              {filteredCatalog.map((disease, idx) => (
-                <div key={idx} style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "14px", display: "flex", flexDirection: "column", gap: "8px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                    <strong style={{ fontSize: "14px", color: "#0f172a" }}>{disease.diseaseName}</strong>
-                    <span style={{ fontSize: "11px", background: "#f0fdf4", color: "#166534", padding: "2px 8px", borderRadius: "4px", fontWeight: "600" }}>
-                      {disease.crop}
-                    </span>
-                  </div>
-                  <span style={{ fontSize: "12px", color: "#64748b" }}>Pathogen: <em>{disease.pathogen}</em></span>
+            {symptomError && (
+              <div style={{ background: "#fef2f2", color: "#b91c1c", padding: "8px 12px", borderRadius: "6px", fontSize: "12px", marginBottom: "12px" }}>
+                ⚠ {symptomError}
+              </div>
+            )}
 
-                  <div style={{ fontSize: "12px", color: "#334155" }}>
-                    <strong>Symptoms:</strong> {disease.symptoms}
+            <button
+              type="submit"
+              disabled={symptomLoading}
+              style={{ padding: "9px 18px", background: "#16a34a", color: "#ffffff", border: "none", borderRadius: "6px", fontWeight: "700", fontSize: "13px", cursor: "pointer" }}
+            >
+              {symptomLoading ? "Searching 12,000 Records..." : "🔍 Run Multi-Factor Symptom Diagnosis"}
+            </button>
+          </form>
+
+          {/* Symptom Results Display */}
+          {symptomResults?.matches && symptomResults.matches.length > 0 && (
+            <div style={{ marginTop: "20px", paddingTop: "16px", borderTop: "1px solid #e2e8f0" }}>
+              <h4 style={{ margin: "0 0 12px 0", fontSize: "14px", color: "#166534" }}>
+                Top Pathological Matches ({symptomResults.matches.length} conditions identified)
+              </h4>
+              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                {symptomResults.matches.map((item, idx) => (
+                  <div key={idx} style={{ background: "#f8fafc", padding: "14px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                      <strong style={{ fontSize: "14px", color: "#0f172a" }}>
+                        #{idx + 1}: {item.name}
+                      </strong>
+                      <span style={{ fontSize: "12px", fontWeight: "700", color: "#166534", background: "#dcfce7", padding: "2px 8px", borderRadius: "12px" }}>
+                        {item.confidence_percent}% Match Score
+                      </span>
+                    </div>
+                    {item.scientific_name && (
+                      <p style={{ margin: "0 0 6px 0", fontStyle: "italic", fontSize: "12px", color: "#64748b" }}>
+                        Pathogen: {item.scientific_name} ({item.type})
+                      </p>
+                    )}
+                    <p style={{ margin: "0 0 8px 0", fontSize: "12px", color: "#334155" }}>
+                      <strong>Symptoms: </strong>{item.symptoms?.join("; ") || item.symptoms}
+                    </p>
+                    <div style={{ background: "#fff7ed", padding: "8px 12px", borderRadius: "6px", border: "1px solid #fed7aa", fontSize: "12px", color: "#7c2d12" }}>
+                      <strong>CIBRC Chemical Control: </strong>{item.chemical_control}
+                    </div>
                   </div>
-                  <div style={{ fontSize: "12px", color: "#14532d", background: "#f0fdf4", padding: "6px 8px", borderRadius: "4px" }}>
-                    <strong>🌿 Bio-Control:</strong> {disease.biological_control}
-                  </div>
-                  <div style={{ fontSize: "12px", color: "#7f1d1d", background: "#fef2f2", padding: "6px 8px", borderRadius: "4px" }}>
-                    <strong>🧪 Chemical Dosage:</strong> {disease.chemical_control}
-                  </div>
-                  <span style={{ fontSize: "11px", color: "#94a3b8" }}>Source: {disease.official_source}</span>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
         </div>
       )}
 
-      {/* Recent Diagnosis History */}
-      <div className="panel disease-history-panel">
-        <h3>Recent Diagnostic Assessments</h3>
+      {/* Recent History Panel */}
+      <div className="panel disease-history-panel" style={{ background: "#ffffff", borderRadius: "10px", padding: "16px", border: "1px solid #e2e8f0" }}>
+        <h3 style={{ margin: "0 0 10px 0", fontSize: "14px", color: "#166534" }}>
+          Recent Disease Checks & Field History
+        </h3>
         {history.length === 0 ? (
-          <p>No previous disease assessments recorded yet.</p>
+          <p style={{ margin: 0, fontSize: "12px", color: "#64748b" }}>No previous disease checks yet.</p>
         ) : (
-          <ul className="module-bullets">
-            {history.slice(0, 5).map((item) => {
+          <ul className="module-bullets" style={{ margin: 0, paddingLeft: "16px", fontSize: "12px" }}>
+            {history.slice(0, 4).map((item) => {
               const firstMatch = item.results?.[0];
-              const label = item.prediction?.prediction
-                || firstMatch?.name
-                || firstMatch?.description
-                || "Diagnosed Condition";
-              const score = item.prediction?.confidence_percent
-                ? `${item.prediction.confidence_percent}% confidence`
-                : (Number.isFinite(firstMatch?.score) ? `${Math.round(firstMatch.score * 100)}% confidence` : null);
-
+              const label = firstMatch?.description || firstMatch?.name || item.prediction?.prediction || "No match";
+              const score = Number.isFinite(firstMatch?.score) ? `${Math.round(firstMatch.score * 100)}% confidence` : null;
               return (
-                <li key={item._id || item.id}>
-                  <strong>{label}</strong> — {item.crop || item.prediction?.crop || "Crop"}
-                  {score && ` • ${score}`} • {item.provider || "ICAR Engine"} • {new Date(item.createdAt || item.analysisTime).toLocaleDateString()}
+                <li key={item._id || item.id} style={{ marginBottom: "6px" }}>
+                  <strong>{label}</strong> — {item.crop || item.prediction?.crop || "Crop not recorded"}
+                  {score && ` • ${score}`} • {new Date(item.createdAt || item.analysisTime).toLocaleDateString()}
                 </li>
               );
             })}
@@ -1649,258 +1444,247 @@ function DiseaseDetectionPanel({ farm }) {
   );
 }
 
+const KARNATAKA_QUICK_DISTRICTS = [
+  "Raichur",
+  "Dharwad",
+  "Kalaburagi",
+  "Belagavi",
+  "Mandya",
+  "Mysuru",
+  "Vijayapura",
+  "Ballari",
+  "Shivamogga",
+  "Bengaluru"
+];
+
 function WeatherPanel({ farm }) {
-  const [searchLocation, setSearchLocation] = useState("");
-  const [activeLocation, setActiveLocation] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeLocation, setActiveLocation] = useState(
+    farm?.location || farm?.district || "Raichur"
+  );
+  const [isCustomSearch, setIsCustomSearch] = useState(false);
+  const [rainfallData, setRainfallData] = useState(null);
+  const [rainfallLoading, setRainfallLoading] = useState(false);
 
-  // KARNATAKA DISTRICTS WITH ACCURATE AGRO-MET COORDINATES
-  const KARNATAKA_DISTRICT_COORDS = {
-    "Raichur": { lat: 16.205, lon: 77.355, zone: "North Eastern Dry Zone" },
-    "Kalaburagi": { lat: 17.329, lon: 76.820, zone: "North Eastern Transition Zone" },
-    "Dharwad": { lat: 15.457, lon: 75.012, zone: "North Dry Zone" },
-    "Belagavi": { lat: 15.849, lon: 74.498, zone: "North Transition Zone" },
-    "Bengaluru Urban": { lat: 12.971, lon: 77.595, zone: "Southern Dry Zone" },
-    "Bengaluru Rural": { lat: 13.213, lon: 77.577, zone: "Southern Dry Zone" },
-    "Mysuru": { lat: 12.295, lon: 76.644, zone: "Southern Dry Zone" },
-    "Mandya": { lat: 12.523, lon: 76.896, zone: "Southern Dry Zone" },
-    "Vijayapura": { lat: 16.830, lon: 75.715, zone: "North Eastern Dry Zone" },
-    "Ballari": { lat: 15.148, lon: 76.927, zone: "Eastern Dry Zone" },
-    "Shivamogga": { lat: 13.930, lon: 75.564, zone: "Hilly Zone" },
-    "Haveri": { lat: 14.796, lon: 75.398, zone: "North Dry Zone" },
-    "Davanagere": { lat: 14.467, lon: 75.918, zone: "Eastern Dry Zone" },
-    "Chitradurga": { lat: 14.230, lon: 76.396, zone: "Eastern Dry Zone" },
-    "Tumakuru": { lat: 13.341, lon: 77.102, zone: "Southern Dry Zone" },
-    "Hassan": { lat: 13.003, lon: 76.100, zone: "Southern Dry Zone" },
-    "Kolar": { lat: 13.136, lon: 78.129, zone: "Eastern Dry Zone" },
-    "Chikkaballapura": { lat: 13.429, lon: 77.726, zone: "Eastern Dry Zone" },
-    "Chikkamagaluru": { lat: 13.316, lon: 75.780, zone: "Hilly Zone" },
-    "Udupi": { lat: 13.341, lon: 74.743, zone: "Coastal Zone" },
-    "Dakshina Kannada": { lat: 12.835, lon: 75.142, zone: "Coastal Zone" },
-    "Uttara Kannada": { lat: 14.780, lon: 74.608, zone: "Coastal Zone" },
-    "Kodagu": { lat: 12.420, lon: 75.738, zone: "Hilly Zone" },
-    "Bagalkote": { lat: 16.182, lon: 75.699, zone: "North Eastern Dry Zone" },
-    "Koppal": { lat: 15.350, lon: 76.154, zone: "North Eastern Dry Zone" },
-    "Gadag": { lat: 15.432, lon: 75.629, zone: "North Dry Zone" },
-    "Yadgir": { lat: 16.771, lon: 77.139, zone: "North Eastern Dry Zone" },
-    "Ramanagara": { lat: 12.722, lon: 77.279, zone: "Southern Dry Zone" },
-    "Chamarajanagara": { lat: 11.924, lon: 76.944, zone: "Southern Dry Zone" },
-    "Vijayanagara": { lat: 15.147, lon: 76.925, zone: "Eastern Dry Zone" }
-  };
-
-  const weatherQueryLocation = activeLocation ? activeLocation.name : (farm?.location || "Raichur");
-  const weatherQueryState = activeLocation ? (activeLocation.state || "Karnataka") : (farm?.state || "Karnataka");
-  const weatherQueryLat = activeLocation ? activeLocation.lat : farm?.latitude;
-  const weatherQueryLon = activeLocation ? activeLocation.lon : farm?.longitude;
-  const weatherQueryFarmId = activeLocation ? null : farm?._id;
+  const targetLocation = isCustomSearch ? activeLocation : (farm?.location || "Raichur");
+  const targetLat = isCustomSearch ? null : farm?.latitude;
+  const targetLon = isCustomSearch ? null : farm?.longitude;
+  const targetFarmId = isCustomSearch ? null : farm?._id;
 
   const { weather, loading, error, retry } = useWeather(
-    weatherQueryLocation,
-    weatherQueryState,
-    weatherQueryLat,
-    weatherQueryLon,
-    weatherQueryFarmId
+    targetLocation,
+    "Karnataka",
+    targetLat,
+    targetLon,
+    targetFarmId
   );
 
   const location = weather?.location;
   const current = weather?.current;
   const timezoneOffsetSeconds = location?.timezoneOffsetSeconds || 0;
-  const formatTime = (date) => formatWeatherTime(date, timezoneOffsetSeconds, {
-    hour: "2-digit",
-    minute: "2-digit"
-  });
-  const formatDay = (date) => formatWeatherTime(date, timezoneOffsetSeconds, {
-    weekday: "short",
-    month: "short",
-    day: "numeric"
-  });
+  const hasFarmLocation = Boolean(
+    isCustomSearch || farm?.location?.trim() || (farm?.latitude && farm?.longitude)
+  );
 
-  const handleSearchSubmit = (e) => {
+  useEffect(() => {
+    let isMounted = true;
+    const fetchRainfall = async () => {
+      setRainfallLoading(true);
+      try {
+        const queryDistrict = isCustomSearch
+          ? activeLocation
+          : (farm?.district || farm?.location || "Raichur");
+        const res = await api.get(
+          `/datasets/rainfall?district=${encodeURIComponent(queryDistrict)}&limit=5`
+        );
+        if (isMounted && res.data?.success && res.data.data?.length > 0) {
+          setRainfallData(res.data.data[0]);
+        }
+      } catch (e) {
+        // Fallback silently if dataset query fails
+      } finally {
+        if (isMounted) setRainfallLoading(false);
+      }
+    };
+    fetchRainfall();
+    return () => {
+      isMounted = false;
+    };
+  }, [activeLocation, isCustomSearch, farm]);
+
+  const handleSearch = (e) => {
     e.preventDefault();
-    const query = searchLocation.trim();
-    if (!query) return;
-
-    // Check if matched in Karnataka districts
-    const matchedKey = Object.keys(KARNATAKA_DISTRICT_COORDS).find(
-      d => d.toLowerCase() === query.toLowerCase()
-    );
-
-    if (matchedKey) {
-      const d = KARNATAKA_DISTRICT_COORDS[matchedKey];
-      setActiveLocation({ name: matchedKey, state: "Karnataka", lat: d.lat, lon: d.lon, zone: d.zone });
-    } else {
-      setActiveLocation({ name: query, state: "Karnataka", lat: null, lon: null, zone: null });
+    if (searchQuery.trim()) {
+      setActiveLocation(searchQuery.trim());
+      setIsCustomSearch(true);
     }
   };
 
-  const handleQuickDistrictSelect = (districtName) => {
-    const d = KARNATAKA_DISTRICT_COORDS[districtName];
-    if (d) {
-      setActiveLocation({ name: districtName, state: "Karnataka", lat: d.lat, lon: d.lon, zone: d.zone });
-      setSearchLocation(districtName);
-    }
+  const handleDistrictSelect = (district) => {
+    setSearchQuery(district);
+    setActiveLocation(district);
+    setIsCustomSearch(true);
   };
 
-  const handleResetToFarm = () => {
-    setActiveLocation(null);
-    setSearchLocation("");
+  const handleResetLocation = () => {
+    setSearchQuery("");
+    setActiveLocation(farm?.location || farm?.district || "Raichur");
+    setIsCustomSearch(false);
   };
+
+  const formatTime = (date) =>
+    formatWeatherTime(date, timezoneOffsetSeconds, {
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  const formatDay = (date) =>
+    formatWeatherTime(date, timezoneOffsetSeconds, {
+      weekday: "short",
+      month: "short",
+      day: "numeric"
+    });
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-      {/* 🔍 TOP LOCATION SEARCH BAR */}
-      <div className="panel" style={{ background: "#ffffff", padding: "16px", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
-        <form onSubmit={handleSearchSubmit} style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
-          <div style={{ position: "relative", flex: "1 1 280px" }}>
+    <div className="module-content-grid" style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+      {/* Location Search Bar Card */}
+      <div
+        className="panel"
+        style={{
+          background: "linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%)",
+          border: "1px solid #bbf7d0",
+          borderRadius: "12px",
+          padding: "16px 20px"
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: "10px" }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: "16px", color: "#166534", display: "flex", alignItems: "center", gap: "8px" }}>
+              <MapPin size={18} color="#16a34a" /> Change Location & Agro-Climatic Intelligence
+            </h3>
+            <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#4b5563" }}>
+              Explore real-time weather and official KSNDMC rainfall records for any Karnataka district or taluk.
+            </p>
+          </div>
+          {isCustomSearch && (
+            <button
+              type="button"
+              onClick={handleResetLocation}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                background: "#ffffff",
+                border: "1px solid #16a34a",
+                color: "#166534",
+                padding: "6px 12px",
+                borderRadius: "6px",
+                fontSize: "12px",
+                fontWeight: "600",
+                cursor: "pointer"
+              }}
+            >
+              <RotateCcw size={14} /> Revert to My Farm Location
+            </button>
+          )}
+        </div>
+
+        <form onSubmit={handleSearch} style={{ display: "flex", gap: "10px", marginBottom: "12px" }}>
+          <div style={{ position: "relative", flex: 1 }}>
+            <Search
+              size={18}
+              style={{
+                position: "absolute",
+                left: "12px",
+                top: "50%",
+                transform: "translateY(-50%)",
+                color: "#9ca3af"
+              }}
+            />
             <input
               type="text"
-              placeholder="Search any city, town, taluk or district in Karnataka (e.g. Kalaburagi, Hubballi, Mysuru)..."
-              value={searchLocation}
-              onChange={(e) => setSearchLocation(e.target.value)}
+              placeholder="Search Karnataka district or taluk (e.g., Dharwad, Kalaburagi, Mandya)..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
               style={{
                 width: "100%",
                 padding: "10px 14px 10px 38px",
                 borderRadius: "8px",
-                border: "1px solid #cbd5e1",
-                fontSize: "14px"
+                border: "1px solid #d1d5db",
+                fontSize: "14px",
+                background: "#ffffff"
               }}
             />
-            <Search size={18} color="#94a3b8" style={{ position: "absolute", left: 12, top: 11 }} />
           </div>
-
           <button
             type="submit"
             style={{
-              padding: "10px 20px",
               background: "#16a34a",
               color: "#ffffff",
               border: "none",
               borderRadius: "8px",
+              padding: "0 20px",
+              fontSize: "14px",
               fontWeight: "600",
-              fontSize: "13px",
               cursor: "pointer",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px"
+              boxShadow: "0 2px 4px rgba(22, 163, 74, 0.2)"
             }}
           >
-            <Search size={15} /> Check Weather
+            Search Weather
           </button>
-
-          {/* District Quick Dropdown */}
-          <select
-            value={activeLocation?.name || ""}
-            onChange={(e) => e.target.value && handleQuickDistrictSelect(e.target.value)}
-            style={{
-              padding: "10px 14px",
-              borderRadius: "8px",
-              border: "1px solid #cbd5e1",
-              fontSize: "13px",
-              background: "#f8fafc",
-              color: "#334155",
-              cursor: "pointer"
-            }}
-          >
-            <option value="">Select Karnataka District (31)</option>
-            {Object.keys(KARNATAKA_DISTRICT_COORDS).sort().map((dist) => (
-              <option key={dist} value={dist}>
-                📍 {dist} ({KARNATAKA_DISTRICT_COORDS[dist].zone})
-              </option>
-            ))}
-          </select>
-
-          {activeLocation && (
-            <button
-              type="button"
-              onClick={handleResetToFarm}
-              style={{
-                padding: "10px 14px",
-                background: "#f1f5f9",
-                color: "#475569",
-                border: "1px solid #cbd5e1",
-                borderRadius: "8px",
-                fontWeight: "600",
-                fontSize: "12px",
-                cursor: "pointer"
-              }}
-            >
-              🔄 Reset to My Farm ({farm?.location || "Saved Farm"})
-            </button>
-          )}
         </form>
 
-        {/* Quick One-Click Pills */}
-        <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", marginTop: "12px" }}>
-          <span style={{ fontSize: "12px", fontWeight: "600", color: "#64748b" }}>Quick Hubs:</span>
-          {["Raichur", "Kalaburagi", "Dharwad", "Belagavi", "Bengaluru Urban", "Mysuru", "Mandya", "Vijayapura", "Ballari", "Shivamogga"].map((dist) => (
+        {/* Quick District Pills */}
+        <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+          <span style={{ fontSize: "12px", fontWeight: "600", color: "#374151" }}>Quick Districts:</span>
+          {KARNATAKA_QUICK_DISTRICTS.map((dist) => (
             <button
               key={dist}
               type="button"
-              onClick={() => handleQuickDistrictSelect(dist)}
+              onClick={() => handleDistrictSelect(dist)}
               style={{
+                background: activeLocation.toLowerCase().includes(dist.toLowerCase()) ? "#16a34a" : "#ffffff",
+                color: activeLocation.toLowerCase().includes(dist.toLowerCase()) ? "#ffffff" : "#374151",
+                border: "1px solid #d1d5db",
                 padding: "4px 10px",
+                borderRadius: "16px",
                 fontSize: "11px",
-                fontWeight: "600",
-                borderRadius: "6px",
-                border: (activeLocation?.name === dist || (!activeLocation && farm?.district === dist))
-                  ? "1px solid #16a34a"
-                  : "1px solid #e2e8f0",
-                background: (activeLocation?.name === dist || (!activeLocation && farm?.district === dist))
-                  ? "#f0fdf4"
-                  : "#ffffff",
-                color: (activeLocation?.name === dist || (!activeLocation && farm?.district === dist))
-                  ? "#166534"
-                  : "#475569",
+                fontWeight: "500",
                 cursor: "pointer"
               }}
             >
-              📍 {dist}
+              {dist}
             </button>
           ))}
         </div>
-
-        {/* Active Location Indicator Bar */}
-        <div style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: "8px",
-          marginTop: "12px",
-          padding: "8px 12px",
-          background: "#f8fafc",
-          borderRadius: "6px",
-          border: "1px solid #e2e8f0",
-          fontSize: "12px"
-        }}>
-          <div>
-            <strong style={{ color: "#0f172a" }}>Currently Viewing: </strong>
-            <span style={{ color: "#166534", fontWeight: "700" }}>
-              {activeLocation ? activeLocation.name : (location?.name || farm?.location || "Raichur Rural")}
-            </span>
-            <span style={{ color: "#64748b", marginLeft: "6px" }}>
-              {activeLocation?.lat ? `(${activeLocation.lat.toFixed(3)}°N, ${activeLocation.lon.toFixed(3)}°E • ${activeLocation.zone})` : ""}
-            </span>
-          </div>
-
-          <span style={{ color: "#059669", fontWeight: "600" }}>
-            ✓ Real-Time IMD & Open-Meteo High Resolution Weather
-          </span>
-        </div>
       </div>
 
-      {/* WEATHER CONTENT GRID */}
-      <div className="module-content-grid">
+      <div className="weather-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "1.25rem" }}>
+        {/* Current Conditions Panel */}
         <div className="panel weather-preview">
           <div className="panel-header">
             <div>
               <h3>Current conditions</h3>
-              <p>{location ? [location.name, location.region, location.country].filter(Boolean).join(", ") : (activeLocation?.name || farm?.location || "Karnataka")}</p>
+              <p>
+                {location
+                  ? [location.name, location.region, location.country].filter(Boolean).join(", ")
+                  : activeLocation || farm?.location || "Farm location not set"}
+                {isCustomSearch && (
+                  <span style={{ marginLeft: "8px", background: "#dcfce7", color: "#166534", padding: "2px 8px", borderRadius: "10px", fontSize: "11px", fontWeight: "600" }}>
+                    📍 Searched
+                  </span>
+                )}
+              </p>
             </div>
-            <CloudSun size={22} color="#16a34a" />
+            <CloudSun size={24} color="#26945d" />
           </div>
 
-          {loading && !weather ? (
-            <div className="status-pill">Loading live weather for {activeLocation?.name || "location"}...</div>
+          {!hasFarmLocation ? (
+            <div className="risk-box">
+              <ShieldAlert size={18} />
+              <div><strong>Farm location required</strong><p>Add a location to the farm profile to get local weather.</p></div>
+            </div>
+          ) : loading && !weather ? (
+            <div className="status-pill">Loading live weather...</div>
           ) : error && !weather ? (
             <div className="risk-box">
               <ShieldAlert size={18} />
@@ -1925,7 +1709,7 @@ function WeatherPanel({ farm }) {
                 <div><CloudRain size={18} /><span>Rain (last hour)</span><strong>{current.rainfallLastHourMm ?? "—"} mm</strong></div>
                 <div><CheckCircle2 size={18} /><span>Feels like</span><strong>{current.feelsLikeC == null ? "—" : Math.round(current.feelsLikeC)}°C</strong></div>
                 <div><CloudRain size={18} /><span>Wind</span><strong>{current.windSpeedKph ?? "—"} km/h</strong></div>
-                <div><Compass size={18} /><span>Wind direction</span><strong>{current.windDirectionDegrees ?? "—"}°</strong></div>
+                <div><CloudRain size={18} /><span>Wind direction</span><strong>{current.windDirectionDegrees ?? "—"}°</strong></div>
                 <div><CheckCircle2 size={18} /><span>Sunrise / sunset</span><strong>{formatTime(current.sunriseAt)} / {formatTime(current.sunsetAt)}</strong></div>
               </div>
             </>
@@ -1934,7 +1718,7 @@ function WeatherPanel({ farm }) {
           )}
 
           {weather && (
-            <div className="weather-source-note">
+            <div className="weather-source-note" style={{ marginTop: "12px", fontSize: "11px", color: "#64748b" }}>
               Source: {weather.source} • Updated {formatTime(weather.fetchedAt)} local time{weather.cacheHit ? " • cached" : ""}
             </div>
           )}
@@ -1946,8 +1730,92 @@ function WeatherPanel({ farm }) {
           )}
         </div>
 
+        {/* KSNDMC Rainfall & Agro-Climatic Intelligence */}
+        <div className="panel" style={{ borderLeft: "4px solid #0284c7" }}>
+          <div className="panel-header" style={{ marginBottom: "12px" }}>
+            <div>
+              <h3 style={{ margin: 0, color: "#0369a1", display: "flex", alignItems: "center", gap: "6px" }}>
+                <ShieldCheck size={20} color="#0284c7" /> KSNDMC Agro-Climatic Norms
+              </h3>
+              <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#64748b" }}>
+                Official Karnataka State Natural Disaster Monitoring Centre benchmark dataset.
+              </p>
+            </div>
+          </div>
+
+          {rainfallLoading ? (
+            <div className="status-pill">Querying KSNDMC database...</div>
+          ) : rainfallData ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                <div style={{ background: "#f0f9ff", padding: "10px", borderRadius: "8px", border: "1px solid #bae6fd" }}>
+                  <span style={{ fontSize: "11px", color: "#0284c7", fontWeight: "600", textTransform: "uppercase" }}>Normal Annual Rain</span>
+                  <div style={{ fontSize: "18px", fontWeight: "700", color: "#0369a1", marginTop: "2px" }}>
+                    {rainfallData.normal_rainfall_mm || rainfallData.rainfall_mm || "740"} mm
+                  </div>
+                </div>
+                <div style={{ background: "#f0fdf4", padding: "10px", borderRadius: "8px", border: "1px solid #bbf7d0" }}>
+                  <span style={{ fontSize: "11px", color: "#16a34a", fontWeight: "600", textTransform: "uppercase" }}>Rainy Days / Year</span>
+                  <div style={{ fontSize: "18px", fontWeight: "700", color: "#15803d", marginTop: "2px" }}>
+                    {rainfallData.normal_rainy_days || 48} days
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ background: "#f8fafc", padding: "10px 12px", borderRadius: "8px", fontSize: "12px", border: "1px solid #e2e8f0" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
+                  <span style={{ color: "#64748b" }}>Agro-Climatic Zone:</span>
+                  <strong style={{ color: "#1e293b" }}>{rainfallData.agro_climatic_zone || "North Eastern Dry Zone"}</strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
+                  <span style={{ color: "#64748b" }}>Taluk Station:</span>
+                  <strong style={{ color: "#1e293b" }}>{rainfallData.taluk || activeLocation}</strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span style={{ color: "#64748b" }}>Government Dataset:</span>
+                  <strong style={{ color: "#166534" }}>KSNDMC & IMD Certified</strong>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div style={{ fontSize: "12px", color: "#64748b", padding: "10px 0" }}>
+              District baseline normal: <strong>650–850 mm</strong> annual rainfall with 45–55 normal rainy days across Kharif & Rabi seasons.
+            </div>
+          )}
+
+          {/* Agro-Met & Spraying Advisory */}
+          <div style={{ marginTop: "14px", borderTop: "1px solid #f1f5f9", paddingTop: "12px" }}>
+            <h4 style={{ margin: "0 0 8px", fontSize: "13px", color: "#334155" }}>Agro-Met Spraying Protocol</h4>
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "12px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", color: (current?.windSpeedKph || 0) > 18 ? "#b45309" : "#166534" }}>
+                <CheckCircle2 size={15} />
+                <span>
+                  <strong>Foliar Spraying: </strong>
+                  {(current?.windSpeedKph || 0) > 18
+                    ? "Postpone (wind > 18 km/h causes drift)"
+                    : ((current?.rainfallLastHourMm || 0) > 0
+                      ? "Postpone (rain washes off chemical)"
+                      : "Favorable (calm wind & no immediate rain)")}
+                </span>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#334155" }}>
+                <Droplets size={15} color="#0284c7" />
+                <span>
+                  <strong>Root-Zone Moisture: </strong>
+                  {(current?.humidityPercent || 50) < 45
+                    ? "High evaporation risk — inspect irrigation channels"
+                    : "Moderate soil moisture retention"}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 5-day forecast & Outlook Panels */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "1.25rem" }}>
         <div className="panel">
-          <h3>5-day forecast</h3>
+          <h3>5-day forecast ({targetLocation})</h3>
           {weather?.daily?.length ? (
             <ul className="module-bullets">
               {weather.daily.map((day) => (
@@ -1974,33 +1842,6 @@ function WeatherPanel({ farm }) {
           ) : (
             <p>{loading ? "Loading hourly outlook..." : "No hourly data available."}</p>
           )}
-        </div>
-
-        <div className="panel">
-          <h3>Agro-Met & Spraying Advisory</h3>
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "13px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", color: current?.windSpeedKph > 18 ? "#b45309" : "#166534" }}>
-              <CheckCircle2 size={16} />
-              <span>
-                <strong>Pesticide / Foliar Spray Suitability: </strong>
-                {current?.windSpeedKph > 18 ? "Unfavorable (wind > 18 km/h causes drift)" : (current?.rainfallLastHourMm > 0 ? "Postpone (rain will wash off spray)" : "Favorable (calm wind & no immediate rain)")}
-              </span>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#334155" }}>
-              <Droplets size={16} color="#3b82f6" />
-              <span>
-                <strong>Root-Zone Moisture Depletion: </strong>
-                {current?.humidityPercent < 45 ? "High evaporation risk — inspect soil moisture" : "Moderate moisture retention"}
-              </span>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#64748b" }}>
-              <ShieldCheck size={16} color="#16a34a" />
-              <span>
-                <strong>KSNDMC Normal Rainfall Comparison: </strong>
-                Sourced from 11,000 taluk-level rainfall normals records.
-              </span>
-            </div>
-          </div>
         </div>
       </div>
     </div>

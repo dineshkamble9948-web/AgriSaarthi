@@ -262,6 +262,53 @@ export const getWeatherForCoordinates = async (latitude, longitude, apiKey, plac
   return getWeatherAtCoordinates(lat, lon, apiKey, place, cacheKey);
 };
 
+const KARNATAKA_DISTRICT_COORDS = {
+  "raichur": { lat: 16.205, lon: 77.355, name: "Raichur", state: "Karnataka" },
+  "kalaburagi": { lat: 17.329, lon: 76.820, name: "Kalaburagi", state: "Karnataka" },
+  "gulbarga": { lat: 17.329, lon: 76.820, name: "Kalaburagi", state: "Karnataka" },
+  "ballari": { lat: 15.148, lon: 76.927, name: "Ballari", state: "Karnataka" },
+  "bellary": { lat: 15.148, lon: 76.927, name: "Ballari", state: "Karnataka" },
+  "vijayapura": { lat: 16.830, lon: 75.715, name: "Vijayapura", state: "Karnataka" },
+  "bijapur": { lat: 16.830, lon: 75.715, name: "Vijayapura", state: "Karnataka" },
+  "haveri": { lat: 14.796, lon: 75.398, name: "Haveri", state: "Karnataka" },
+  "gadag": { lat: 15.432, lon: 75.629, name: "Gadag", state: "Karnataka" },
+  "dharwad": { lat: 15.457, lon: 75.012, name: "Dharwad", state: "Karnataka" },
+  "hubballi": { lat: 15.364, lon: 75.124, name: "Hubballi", state: "Karnataka" },
+  "belagavi": { lat: 15.849, lon: 74.498, name: "Belagavi", state: "Karnataka" },
+  "belgaum": { lat: 15.849, lon: 74.498, name: "Belagavi", state: "Karnataka" },
+  "bagalkote": { lat: 16.182, lon: 75.699, name: "Bagalkote", state: "Karnataka" },
+  "koppal": { lat: 15.350, lon: 76.154, name: "Koppal", state: "Karnataka" },
+  "chitradurga": { lat: 14.230, lon: 76.396, name: "Chitradurga", state: "Karnataka" },
+  "davanagere": { lat: 14.467, lon: 75.918, name: "Davanagere", state: "Karnataka" },
+  "shivamogga": { lat: 13.930, lon: 75.564, name: "Shivamogga", state: "Karnataka" },
+  "shimoga": { lat: 13.930, lon: 75.564, name: "Shivamogga", state: "Karnataka" },
+  "chikkamagaluru": { lat: 13.316, lon: 75.780, name: "Chikkamagaluru", state: "Karnataka" },
+  "tumakuru": { lat: 13.341, lon: 77.102, name: "Tumakuru", state: "Karnataka" },
+  "tumkur": { lat: 13.341, lon: 77.102, name: "Tumakuru", state: "Karnataka" },
+  "hassan": { lat: 13.003, lon: 76.100, name: "Hassan", state: "Karnataka" },
+  "mysuru": { lat: 12.295, lon: 76.644, name: "Mysuru", state: "Karnataka" },
+  "mysore": { lat: 12.295, lon: 76.644, name: "Mysuru", state: "Karnataka" },
+  "mandya": { lat: 12.523, lon: 76.896, name: "Mandya", state: "Karnataka" },
+  "chamarajanagara": { lat: 11.924, lon: 76.944, name: "Chamarajanagara", state: "Karnataka" },
+  "kodagu": { lat: 12.420, lon: 75.738, name: "Kodagu", state: "Karnataka" },
+  "madikeri": { lat: 12.420, lon: 75.738, name: "Madikeri", state: "Karnataka" },
+  "dakshina kannada": { lat: 12.835, lon: 75.142, name: "Dakshina Kannada", state: "Karnataka" },
+  "mangaluru": { lat: 12.914, lon: 74.856, name: "Mangaluru", state: "Karnataka" },
+  "mangalore": { lat: 12.914, lon: 74.856, name: "Mangaluru", state: "Karnataka" },
+  "udupi": { lat: 13.341, lon: 74.743, name: "Udupi", state: "Karnataka" },
+  "uttara kannada": { lat: 14.780, lon: 74.608, name: "Uttara Kannada", state: "Karnataka" },
+  "karwar": { lat: 14.813, lon: 74.129, name: "Karwar", state: "Karnataka" },
+  "bengaluru": { lat: 12.971, lon: 77.595, name: "Bengaluru", state: "Karnataka" },
+  "bangalore": { lat: 12.971, lon: 77.595, name: "Bengaluru", state: "Karnataka" },
+  "bengaluru urban": { lat: 12.971, lon: 77.595, name: "Bengaluru Urban", state: "Karnataka" },
+  "bengaluru rural": { lat: 13.213, lon: 77.577, name: "Bengaluru Rural", state: "Karnataka" },
+  "ramanagara": { lat: 12.722, lon: 77.279, name: "Ramanagara", state: "Karnataka" },
+  "kolar": { lat: 13.136, lon: 78.129, name: "Kolar", state: "Karnataka" },
+  "chikkaballapura": { lat: 13.429, lon: 77.726, name: "Chikkaballapura", state: "Karnataka" },
+  "yadgir": { lat: 16.771, lon: 77.139, name: "Yadgir", state: "Karnataka" },
+  "vijayanagara": { lat: 15.147, lon: 76.925, name: "Vijayanagara", state: "Karnataka" }
+};
+
 export const getWeatherForLocation = async (location, state, apiKey) => {
   const search = [location, state].filter(Boolean).join(", ");
   const cacheKey = `location:${search.toLocaleLowerCase()}`;
@@ -271,22 +318,39 @@ export const getWeatherForLocation = async (location, state, apiKey) => {
     return { ...cached.weather, cacheHit: true };
   }
 
-  const geocodingParams = new URLSearchParams({
-    q: search,
-    limit: "1",
-    appid: apiKey
-  });
-  const places = await fetchProviderJson(
-    `https://api.openweathermap.org/geo/1.0/direct?${geocodingParams.toString()}`,
-    "geocoding"
-  );
-  if (!Array.isArray(places)) {
-    throw new WeatherProviderError("The weather provider returned invalid location data.", 502);
+  let place = null;
+  try {
+    const geocodingParams = new URLSearchParams({
+      q: search,
+      limit: "1",
+      appid: apiKey
+    });
+    const places = await fetchProviderJson(
+      `https://api.openweathermap.org/geo/1.0/direct?${geocodingParams.toString()}`,
+      "geocoding"
+    );
+    if (Array.isArray(places) && places.length > 0) {
+      place = places[0];
+    }
+  } catch (geoErr) {
+    // Check fallback Karnataka coordinates
+    const norm = (location || "").toLowerCase().trim();
+    if (KARNATAKA_DISTRICT_COORDS[norm]) {
+      const kd = KARNATAKA_DISTRICT_COORDS[norm];
+      place = { name: kd.name, state: kd.state, country: "IN", lat: kd.lat, lon: kd.lon };
+    } else {
+      throw geoErr;
+    }
   }
-  const place = places[0];
 
   if (!place || !Number.isFinite(place.lat) || !Number.isFinite(place.lon)) {
-    throw new WeatherProviderError("Could not find coordinates for the farm location.", 404);
+    const norm = (location || "").toLowerCase().trim();
+    if (KARNATAKA_DISTRICT_COORDS[norm]) {
+      const kd = KARNATAKA_DISTRICT_COORDS[norm];
+      place = { name: kd.name, state: kd.state, country: "IN", lat: kd.lat, lon: kd.lon };
+    } else {
+      throw new WeatherProviderError("Could not find coordinates for the farm location.", 404);
+    }
   }
 
   return getWeatherAtCoordinates(place.lat, place.lon, apiKey, place, cacheKey);

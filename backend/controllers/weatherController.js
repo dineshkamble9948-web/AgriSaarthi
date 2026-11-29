@@ -95,7 +95,9 @@ export const getWeather = async (req, res) => {
     }
 
     let weather;
-    if (plot && Number.isFinite(plot.latitude) && Number.isFinite(plot.longitude)) {
+    if (location && (!farm || location.toLowerCase() !== (farm.location || "").toLowerCase())) {
+      weather = await getWeatherForLocation(location, state || farm?.state || "Karnataka", apiKey);
+    } else if (plot && Number.isFinite(plot.latitude) && Number.isFinite(plot.longitude)) {
       weather = await getWeatherForCoordinates(
         plot.latitude,
         plot.longitude,
@@ -116,8 +118,8 @@ export const getWeather = async (req, res) => {
         apiKey
       );
     } else {
-      const weatherLocation = plot?.locationName || farm?.location || location;
-      const weatherState = farm?.state || state;
+      const weatherLocation = location || plot?.locationName || farm?.location;
+      const weatherState = state || farm?.state || "Karnataka";
       if (!weatherLocation) {
         return res.status(400).json({
           success: false,
