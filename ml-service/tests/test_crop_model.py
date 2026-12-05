@@ -16,11 +16,12 @@ class CropModelTests(unittest.TestCase):
         features, labels, summary = load_dataset(DATASET_PATH)
 
         self.assertEqual(list(features.columns), FEATURES)
-        self.assertEqual(summary["usable_rows"], 2200)
-        self.assertEqual(summary["crop_count"], 22)
+        self.assertEqual(summary["usable_rows"], 21960)
+        self.assertEqual(summary["crop_count"], 39)
+        self.assertEqual(summary["district_count"], 31)
         self.assertEqual(summary["duplicate_rows_removed"], 0)
         self.assertEqual(summary["missing_feature_values_imputed"], 0)
-        self.assertEqual(labels.nunique(), 22)
+        self.assertEqual(labels.nunique(), 39)
 
     def test_trained_model_returns_three_ranked_predictions_and_api_metadata(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -36,27 +37,24 @@ class CropModelTests(unittest.TestCase):
 
             bundle = load_model_bundle(model_path)
             sample = {
-                "N": 90,
+                "N": 210,
                 "P": 42,
-                "K": 43,
-                "temperature": 20.87974371,
-                "humidity": 82.00274423,
-                "ph": 6.502985292,
-                "rainfall": 202.9355362,
+                "K": 100,
+                "temperature": 27.5,
+                "humidity": 65.0,
+                "ph": 6.6,
+                "rainfall": 450.0,
+                "district": "Raichur",
+                "season": "Kharif",
             }
             predictions = predict_top_three(bundle, sample)
 
             self.assertEqual(len(predictions), 3)
             self.assertEqual(len({item["crop"] for item in predictions}), 3)
-            self.assertTrue(
-                all(0 <= item["score"] <= 1 for item in predictions)
-            )
-            self.assertGreaterEqual(
-                predictions[0]["score"],
-                predictions[1]["score"],
-            )
+            self.assertTrue(all(0 <= item["score"] <= 1 for item in predictions))
+            self.assertGreaterEqual(predictions[0]["score"], predictions[1]["score"])
             self.assertIn("accuracy", metadata["metrics"])
-            self.assertEqual(len(metadata["metrics"]["confusion_matrix"]), 22)
+            self.assertEqual(len(metadata["metrics"]["confusion_matrix"]), 39)
 
             import main
 
@@ -70,7 +68,7 @@ class CropModelTests(unittest.TestCase):
 
             self.assertTrue(api_result["success"])
             self.assertEqual(len(api_result["recommendations"]), 3)
-            self.assertEqual(info_result["supported_crops"], metadata["class_names"])
+            self.assertEqual(len(info_result["class_list"]), 39)
 
     def test_invalid_api_values_are_rejected(self):
         with self.assertRaises(ValueError):
@@ -91,8 +89,8 @@ class CropModelTests(unittest.TestCase):
             {"N": None, "P": 40, "K": 40, "temperature": 20, "humidity": 70, "ph": 6, "rainfall": 180, "label": "rice"},
             {"N": 20, "P": 50, "K": 10, "temperature": 18, "humidity": 60, "ph": 7, "rainfall": 80, "label": "maize"},
             {"N": 30, "P": 55, "K": 15, "temperature": 19, "humidity": 65, "ph": 6.8, "rainfall": 90, "label": "maize"},
-            {"N": 45, "P": 35, "K": 20, "temperature": 16, "humidity": 55, "ph": 6.7, "rainfall": 70, "label": "wheat"},
-            {"N": 50, "P": 38, "K": 22, "temperature": 17, "humidity": 58, "ph": 6.9, "rainfall": 75, "label": "wheat"},
+            {"N": 45, "P": 35, "K": 20, "temperature": 16, "humidity": 55, "ph": 6.7, "rainfall": 70, "label": "ragi"},
+            {"N": 50, "P": 38, "K": 22, "temperature": 17, "humidity": 58, "ph": 6.9, "rainfall": 75, "label": "ragi"},
             {"N": 25, "P": 52, "K": 12, "temperature": 18, "humidity": 62, "ph": 6.9, "rainfall": 85, "label": None},
         ]
 

@@ -54,7 +54,7 @@ MODEL_NAME = os.path.basename(MODEL_PATH) if MODEL_PATH else "No trained model c
 _crop_model_bundle: dict[str, Any] | None = None
 
 INPUT_RANGES = {
-    "N": {"minimum": 0, "maximum": 200},
+    "N": {"minimum": 0, "maximum": 400},
     "P": {"minimum": 0, "maximum": 200},
     "K": {"minimum": 0, "maximum": 300},
     "temperature": {"minimum": -10, "maximum": 60},
@@ -67,16 +67,18 @@ INPUT_RANGES = {
 class CropRecommendationRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    n: float = Field(alias="N", ge=0, le=200)
+    n: float = Field(alias="N", ge=0, le=400)
     p: float = Field(alias="P", ge=0, le=200)
     k: float = Field(alias="K", ge=0, le=300)
     temperature: float = Field(ge=-10, le=60)
     humidity: float = Field(ge=0, le=100)
     ph: float = Field(ge=0, le=14)
     rainfall: float = Field(ge=0, le=5000)
-    district: str | None = None
-    taluk: str | None = None
+    soil_type: str | None = None
     season: str | None = None
+    district: str | None = None
+    region: str | None = None
+    taluk: str | None = None
     is_actual_soil_test: bool = False
 
 

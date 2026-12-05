@@ -252,7 +252,7 @@ export default function CropRecommendation({ farm }) {
           </div>
 
           <div className="module-form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))" }}>
-            <label>Nitrogen (N kg/ha)<input type="number" step="0.1" min="0" max="200" value={form.N} onChange={(e) => setForm({ ...form, N: e.target.value })} required /></label>
+            <label>Nitrogen (N kg/ha)<input type="number" step="0.1" min="0" max="400" value={form.N} onChange={(e) => setForm({ ...form, N: e.target.value })} required /></label>
             <label>Phosphorus (P kg/ha)<input type="number" step="0.1" min="0" max="200" value={form.P} onChange={(e) => setForm({ ...form, P: e.target.value })} required /></label>
             <label>Potassium (K kg/ha)<input type="number" step="0.1" min="0" max="300" value={form.K} onChange={(e) => setForm({ ...form, K: e.target.value })} required /></label>
             <label>Soil pH<input type="number" step="0.1" min="0" max="14" value={form.ph} onChange={(e) => setForm({ ...form, ph: e.target.value })} required /></label>

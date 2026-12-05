@@ -17,7 +17,7 @@ def main() -> int:
     if MODEL_PKL.exists() and MODEL_PKL.stat().st_size > 1000:
         print(f"OK: {MODEL_PKL} is present ({MODEL_PKL.stat().st_size:,} bytes).")
     else:
-        print("crop_model.pkl not found locally. Retraining from ml-service/dataset/Crop_recommendation.csv...")
+        print("crop_model.pkl not found locally. Retraining from ml-service/dataset/karnataka_crop_dataset_V2.csv...")
         if not TRAIN_SCRIPT.exists():
             print(f"ERROR: Missing training script at {TRAIN_SCRIPT}", file=sys.stderr)
             return 1

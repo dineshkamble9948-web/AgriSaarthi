@@ -15,7 +15,7 @@ import {
 const REQUEST_TIMEOUT_MS = 25000;
 
 const featureRanges = {
-  N: [0, 200],
+  N: [0, 400],
   P: [0, 200],
   K: [0, 300],
   temperature: [-10, 60],
@@ -25,38 +25,55 @@ const featureRanges = {
 };
 
 const CROP_CENTROIDS = {
-  apple: { N: 20.8, P: 134.22, K: 199.89, temperature: 22.63, humidity: 92.33, ph: 5.93, rainfall: 112.65 },
-  banana: { N: 100.23, P: 82.01, K: 50.05, temperature: 27.38, humidity: 80.36, ph: 5.98, rainfall: 104.63 },
-  blackgram: { N: 40.02, P: 67.47, K: 19.24, temperature: 29.97, humidity: 65.12, ph: 7.13, rainfall: 67.88 },
-  chickpea: { N: 40.09, P: 67.79, K: 79.92, temperature: 18.87, humidity: 16.86, ph: 7.34, rainfall: 80.06 },
-  coconut: { N: 21.98, P: 16.93, K: 30.59, temperature: 27.41, humidity: 94.84, ph: 5.98, rainfall: 175.69 },
-  coffee: { N: 101.2, P: 28.74, K: 29.94, temperature: 25.54, humidity: 58.87, ph: 6.79, rainfall: 158.07 },
-  cotton: { N: 117.77, P: 46.24, K: 19.56, temperature: 23.99, humidity: 79.84, ph: 6.91, rainfall: 80.4 },
-  grapes: { N: 23.18, P: 132.53, K: 200.11, temperature: 23.85, humidity: 81.88, ph: 6.03, rainfall: 69.61 },
-  jute: { N: 78.4, P: 46.86, K: 39.99, temperature: 24.96, humidity: 79.64, ph: 6.73, rainfall: 174.79 },
-  kidneybeans: { N: 20.75, P: 67.54, K: 20.05, temperature: 20.12, humidity: 21.61, ph: 5.75, rainfall: 105.92 },
-  lentil: { N: 18.77, P: 68.36, K: 19.41, temperature: 24.51, humidity: 64.8, ph: 6.93, rainfall: 45.68 },
-  maize: { N: 77.76, P: 48.44, K: 19.79, temperature: 22.39, humidity: 65.09, ph: 6.25, rainfall: 84.77 },
-  mango: { N: 20.07, P: 27.18, K: 29.92, temperature: 31.21, humidity: 50.16, ph: 5.77, rainfall: 94.7 },
-  mothbeans: { N: 21.44, P: 48.01, K: 20.23, temperature: 28.19, humidity: 53.16, ph: 6.83, rainfall: 51.2 },
-  mungbean: { N: 20.99, P: 47.28, K: 19.87, temperature: 28.53, humidity: 85.5, ph: 6.72, rainfall: 48.4 },
-  muskmelon: { N: 100.32, P: 17.72, K: 50.08, temperature: 28.66, humidity: 92.34, ph: 6.36, rainfall: 24.69 },
-  orange: { N: 19.58, P: 16.55, K: 10.01, temperature: 22.77, humidity: 92.17, ph: 7.02, rainfall: 110.47 },
-  papaya: { N: 49.88, P: 59.05, K: 50.04, temperature: 33.72, humidity: 92.4, ph: 6.74, rainfall: 142.63 },
-  pigeonpeas: { N: 20.73, P: 67.73, K: 20.29, temperature: 27.74, humidity: 48.06, ph: 5.79, rainfall: 149.46 },
-  pomegranate: { N: 18.87, P: 18.75, K: 40.21, temperature: 21.84, humidity: 90.13, ph: 6.43, rainfall: 107.53 },
-  rice: { N: 79.89, P: 47.58, K: 39.87, temperature: 23.69, humidity: 82.27, ph: 6.43, rainfall: 236.18 },
-  watermelon: { N: 99.42, P: 17.0, K: 50.22, temperature: 25.59, humidity: 85.16, ph: 6.5, rainfall: 50.79 }
+  arecanut: { N: 139.23, P: 54.07, K: 155.17, temperature: 26.61, humidity: 77.52, ph: 6.09, rainfall: 742.06 },
+  bajra: { N: 75.83, P: 41.7, K: 30.74, temperature: 29.98, humidity: 57.42, ph: 6.63, rainfall: 573.81 },
+  banana: { N: 149.95, P: 51.03, K: 175.64, temperature: 27.66, humidity: 78.93, ph: 6.41, rainfall: 285.12 },
+  blackgram: { N: 20.13, P: 43.19, K: 37.09, temperature: 29.16, humidity: 70.45, ph: 6.57, rainfall: 582.04 },
+  cardamom: { N: 77.77, P: 42.04, K: 98.86, temperature: 23.99, humidity: 76.67, ph: 5.89, rainfall: 459.18 },
+  cashew: { N: 61.65, P: 28.88, K: 60.8, temperature: 28.48, humidity: 76.8, ph: 6.05, rainfall: 945.88 },
+  chickpea: { N: 24.32, P: 47.82, K: 32.05, temperature: 23.25, humidity: 46.07, ph: 6.68, rainfall: 164.77 },
+  chilli: { N: 79.33, P: 50.91, K: 59.56, temperature: 26.39, humidity: 58.93, ph: 6.67, rainfall: 341.1 },
+  coconut: { N: 150.08, P: 56.73, K: 152.42, temperature: 26.31, humidity: 78.64, ph: 6.45, rainfall: 588.78 },
+  coffee: { N: 149.02, P: 40.95, K: 100.97, temperature: 23.87, humidity: 76.91, ph: 6.03, rainfall: 564.21 },
+  cotton: { N: 74.5, P: 47.2, K: 68.63, temperature: 29.77, humidity: 61.09, ph: 6.69, rainfall: 529.89 },
+  ginger: { N: 73.91, P: 48.66, K: 83.85, temperature: 25.06, humidity: 83.45, ph: 6.05, rainfall: 1761.87 },
+  grapes: { N: 59.82, P: 45.44, K: 89.35, temperature: 24.67, humidity: 62.3, ph: 7.22, rainfall: 451.98 },
+  groundnut: { N: 19.64, P: 49.79, K: 69.99, temperature: 28.99, humidity: 57.2, ph: 6.47, rainfall: 388.6 },
+  guava: { N: 52.11, P: 29.81, K: 53.84, temperature: 25.84, humidity: 61.25, ph: 6.47, rainfall: 304.51 },
+  horsegram: { N: 19.57, P: 29.02, K: 27.8, temperature: 24.62, humidity: 51.89, ph: 6.22, rainfall: 193.96 },
+  jowar: { N: 54.35, P: 29.89, K: 33.17, temperature: 28.45, humidity: 52.92, ph: 6.49, rainfall: 353.49 },
+  kidneybeans: { N: 31.96, P: 46.41, K: 39.71, temperature: 23.17, humidity: 60.83, ph: 6.52, rainfall: 1411.64 },
+  maize: { N: 95.89, P: 46.04, K: 50.31, temperature: 24.83, humidity: 63.69, ph: 6.46, rainfall: 476.09 },
+  mango: { N: 85.25, P: 30.16, K: 85.24, temperature: 27.69, humidity: 51.6, ph: 6.46, rainfall: 243.46 },
+  mothbeans: { N: 19.94, P: 27.97, K: 23.87, temperature: 31.46, humidity: 54.4, ph: 6.86, rainfall: 447.9 },
+  mulberry: { N: 122.42, P: 46.81, K: 80.2, temperature: 24.02, humidity: 68.55, ph: 6.58, rainfall: 297.04 },
+  mungbean: { N: 20.21, P: 43.26, K: 37.38, temperature: 29.63, humidity: 66.63, ph: 6.62, rainfall: 578.31 },
+  muskmelon: { N: 73.26, P: 48.33, K: 73.17, temperature: 32.84, humidity: 40.69, ph: 6.53, rainfall: 116.61 },
+  onion: { N: 73.71, P: 48.22, K: 59.36, temperature: 24.09, humidity: 56.26, ph: 6.5, rainfall: 373.83 },
+  papaya: { N: 151.47, P: 46.61, K: 150.79, temperature: 27.96, humidity: 69.28, ph: 6.48, rainfall: 276.21 },
+  pepper: { N: 81.67, P: 39.88, K: 101.7, temperature: 25.47, humidity: 79.91, ph: 5.99, rainfall: 833.25 },
+  pigeonpeas: { N: 20.11, P: 47.62, K: 31.77, temperature: 27.4, humidity: 53.02, ph: 6.71, rainfall: 364.44 },
+  pomegranate: { N: 44.63, P: 35.54, K: 60.2, temperature: 27.99, humidity: 47.3, ph: 6.45, rainfall: 348.74 },
+  ragi: { N: 52.95, P: 29.0, K: 33.07, temperature: 25.58, humidity: 63.58, ph: 6.32, rainfall: 680.44 },
+  rice: { N: 95.35, P: 47.23, K: 49.4, temperature: 26.6, humidity: 85.09, ph: 6.22, rainfall: 1388.94 },
+  sapota: { N: 51.84, P: 29.81, K: 53.23, temperature: 28.54, humidity: 69.36, ph: 6.6, rainfall: 299.01 },
+  sesame: { N: 47.41, P: 30.93, K: 31.95, temperature: 27.02, humidity: 45.86, ph: 6.55, rainfall: 169.36 },
+  sugarcane: { N: 239.63, P: 79.88, K: 131.42, temperature: 28.17, humidity: 67.6, ph: 6.69, rainfall: 412.74 },
+  sunflower: { N: 71.11, P: 47.18, K: 52.27, temperature: 26.09, humidity: 53.66, ph: 6.63, rainfall: 348.83 },
+  tobacco: { N: 78.58, P: 28.92, K: 100.9, temperature: 23.77, humidity: 60.76, ph: 6.31, rainfall: 205.26 },
+  tomato: { N: 99.74, P: 53.43, K: 77.67, temperature: 22.78, humidity: 65.5, ph: 6.41, rainfall: 305.78 },
+  turmeric: { N: 73.23, P: 48.44, K: 72.37, temperature: 25.06, humidity: 79.17, ph: 6.29, rainfall: 1302.69 },
+  watermelon: { N: 73.14, P: 48.53, K: 74.39, temperature: 32.4, humidity: 41.45, ph: 6.52, rainfall: 117.2 }
 };
 
 const STDS = {
-  N: 36.92,
-  P: 32.99,
-  K: 50.65,
-  temperature: 5.06,
-  humidity: 22.26,
-  ph: 0.77,
-  rainfall: 54.96
+  N: 51.96,
+  P: 13.35,
+  K: 45.96,
+  temperature: 3.81,
+  humidity: 13.03,
+  ph: 0.51,
+  rainfall: 629.36
 };
 
 const featureList = ["N", "P", "K", "temperature", "humidity", "ph", "rainfall"];

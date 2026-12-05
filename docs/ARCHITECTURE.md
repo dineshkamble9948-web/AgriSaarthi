@@ -20,7 +20,7 @@ AgriSaarthi separates concerns across three runtime services plus persisted and 
 
 3. **Python ML Microservice (`ml-service/`)**:
    - **Stack**: FastAPI, Uvicorn, `scikit-learn` (`RandomForestClassifier`), Pillow, NumPy/Pandas, optional PyTorch/Transformers (`MobileNetV2` PlantVillage 38-class model).
-   - **Graceful Degradation**: Uses `crop_model.pkl` + `model_metadata.json` for 22-crop classification and PlantVillage `MobileNetV2` for leaf pathology when loaded, or deterministic heuristic color/lesion analysis if PyTorch/weights are absent in lightweight CPU test containers.
+   - **Graceful Degradation**: Uses `crop_model.pkl` + `model_metadata.json` for 39-crop Karnataka classification and PlantVillage `MobileNetV2` for leaf pathology when loaded, or deterministic heuristic color/lesion analysis if PyTorch/weights are absent in lightweight CPU test containers.
 
 ---
 
