@@ -262,13 +262,13 @@ export default function Dashboard({ setActivePage, farm, user }) {
       <section className="panel" aria-label="Today's Actions" style={{ borderLeft: "4px solid #16a34a" }}>
         <div className="panel-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "12px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            <Lightbulb size={20} color="#16a34a" />
-            <h2 style={{ margin: 0, fontSize: "18px", color: "#14532d" }}>Today&apos;s Actions</h2>
+            <Lightbulb size={20} color="#16a34a" aria-hidden="true" />
+            <h2 style={{ margin: 0, fontSize: "18px", color: "#14532d" }}>{t("todaysActions")}</h2>
             <SourceBadge source={actionsData.source} />
           </div>
-          <div style={{ display: "flex", gap: "8px" }}>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
             <button type="button" className="secondary-button" onClick={() => goToPage("What-If Simulation")}>
-              Run What-If Simulator
+              {t("runSimulator")}
             </button>
             <button type="button" className="text-button" onClick={() => goToPage("Next Best Action")}>
               {t("viewRecommendations")}
@@ -277,7 +277,7 @@ export default function Dashboard({ setActivePage, farm, user }) {
         </div>
 
         {actionsData.loading ? (
-          <div className="status-pill" role="status">Computing ranked farm actions...</div>
+          <div className="status-pill" role="status" aria-live="polite">{t("computingActions")}</div>
         ) : actionsData.actions.length > 0 ? (
           <div style={{ display: "grid", gap: "10px" }}>
             {actionsData.actions.slice(0, 5).map((action) => (
@@ -470,13 +470,13 @@ export default function Dashboard({ setActivePage, farm, user }) {
       <section className="panel" aria-label="Farm Alerts">
         <div className="panel-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <AlertTriangle size={18} color="#d97706" />
-            <h3 style={{ margin: 0 }}>Active Farm Alerts</h3>
+            <AlertTriangle size={18} color="#d97706" aria-hidden="true" />
+            <h3 style={{ margin: 0 }}>{t("activeFarmAlerts")}</h3>
           </div>
           <SourceBadge source="live_api" label="Weather & Crop Watch" />
         </div>
         {alerts.length > 0 ? (
-          <div style={{ display: "grid", gap: "8px" }}>
+          <div style={{ display: "grid", gap: "8px" }} aria-live="polite">
             {alerts.slice(0, 3).map((al, i) => (
               <div key={al._id || i} style={{ padding: "10px 12px", borderRadius: "8px", background: "#fffbeb", border: "1px solid #fde68a", fontSize: "13px" }}>
                 <strong>{al.title}</strong> — {al.message}
@@ -484,7 +484,7 @@ export default function Dashboard({ setActivePage, farm, user }) {
             ))}
           </div>
         ) : (
-          <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+          <p style={{ margin: 0, fontSize: "13px", color: "#475569" }}>
             No urgent alerts reported for {farmName}. Monitoring live weather and soil water balance.
           </p>
         )}
@@ -494,12 +494,12 @@ export default function Dashboard({ setActivePage, farm, user }) {
       <section className="panel" aria-label="Market Ticker">
         <div className="panel-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            <TrendingUp size={18} color="#16a34a" />
-            <h3 style={{ margin: 0 }}>Live APMC Market Snapshot ({districtName})</h3>
+            <TrendingUp size={18} color="#16a34a" aria-hidden="true" />
+            <h3 style={{ margin: 0 }}>{t("liveApmcMarket")} ({districtName})</h3>
             <SourceBadge source="synthetic_model" label="Modelled APMC Ticker" />
           </div>
           <button type="button" className="text-button" onClick={() => goToPage("Market Intelligence")}>
-            Open Market Intelligence
+            {t("openMarketIntelligence")}
           </button>
         </div>
 

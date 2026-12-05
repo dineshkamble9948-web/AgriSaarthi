@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import navigation, { getPageTitleByPath } from "./navigation";
 import { useLanguage } from "../utils/LanguageContext";
+import VoiceInputButton from "./VoiceInputButton";
 
 const searchItems = navigation.flatMap((group) => (
   group.items.map((item) => ({ name: item.name, path: item.path, group: group.title }))
@@ -24,7 +25,7 @@ export default function Header({
   onLogout,
   onSwitchAccount
 }) {
-  const { lang, toggleLanguage, t } = useLanguage();
+  const { lang, setLang, supportedLanguages, t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
   const activePage = propActivePage || getPageTitleByPath(location.pathname);
@@ -98,53 +99,69 @@ export default function Header({
       </div>
 
       <div className="header-right">
-        <button
-          className="language-toggle-btn"
-          type="button"
-          onClick={toggleLanguage}
-          title="Switch Language / ಭಾಷೆಯನ್ನು ಬದಲಿಸಿ (NFR6 & UR8)"
+        <div
           style={{
             display: "inline-flex",
             alignItems: "center",
             gap: "6px",
-            padding: "6px 14px",
-            fontSize: "13px",
-            fontWeight: "700",
+            padding: "4px 10px",
             borderRadius: "20px",
-            border: "1.5px solid #22c55e",
-            background: lang === "kn" ? "#15803d" : "#f0fdf4",
-            color: lang === "kn" ? "#ffffff" : "#166534",
-            cursor: "pointer",
-            transition: "all 0.2s ease"
+            border: "1.5px solid #15803d",
+            background: "#f0fdf4"
           }}
         >
-          <Globe size={16} />
-          <span>{lang === "en" ? "ಕನ್ನಡ (KN)" : "English (EN)"}</span>
-        </button>
+          <Globe size={15} color="#166534" aria-hidden="true" />
+          <label htmlFor="header-language-select" className="sr-only">
+            {t("switchLanguage")}
+          </label>
+          <select
+            id="header-language-select"
+            aria-label={t("switchLanguage")}
+            value={lang}
+            onChange={(e) => setLang(e.target.value)}
+            style={{
+              border: "none",
+              background: "transparent",
+              color: "#14532d",
+              fontSize: "13px",
+              fontWeight: "700",
+              cursor: "pointer",
+              outline: "none",
+              minHeight: "32px"
+            }}
+          >
+            {(supportedLanguages || []).map((opt) => (
+              <option key={opt.code} value={opt.code}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
 
         <div className="header-action-wrap">
           <button
             className="header-search"
             type="button"
-            title="Search"
+            title={t("searchPlaceholder")}
             aria-label="Search pages"
             aria-expanded={openPanel === "search"}
             onClick={() => setOpenPanel(openPanel === "search" ? "" : "search")}
           >
-            <Search size={19} />
+            <Search size={19} aria-hidden="true" />
           </button>
           {openPanel === "search" && (
             <div className="header-popover header-search-popover" role="dialog" aria-label="Search pages">
               <form className="header-search-form" onSubmit={submitSearch}>
-                <Search size={17} />
+                <Search size={17} aria-hidden="true" />
                 <input
                   ref={searchInputRef}
                   type="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Search pages and modules"
-                  aria-label="Search pages and modules"
+                  placeholder={t("searchPlaceholder")}
+                  aria-label={t("searchPlaceholder")}
                 />
+                <VoiceInputButton compact ariaLabel="Speak module name" onTranscript={setSearchQuery} />
                 <kbd>Esc</kbd>
               </form>
               <div className="header-search-results">

@@ -14,31 +14,31 @@ export default function MobileBottomNav() {
   const navItems = [
     {
       id: "Dashboard",
-      label: lang === "kn" ? "ಮುಖಪುಟ" : "Home",
+      label: lang === "kn" ? "ಮುಖಪುಟ" : lang === "hi" ? "होम" : "Home",
       icon: LayoutDashboard,
       path: "/"
     },
     {
       id: "My Farm",
-      label: lang === "kn" ? "ನನ್ನ ಜಮೀನು" : "My Farm",
+      label: lang === "kn" ? "ನನ್ನ ಜಮೀನು" : lang === "hi" ? "मेरा खेत" : "My Farm",
       icon: Map,
       path: "/digital-twin"
     },
     {
       id: "Advisory",
-      label: lang === "kn" ? "ಸಲಹೆ" : "Advisory",
+      label: lang === "kn" ? "ಸಲಹೆ" : lang === "hi" ? "सलाह" : "Advisory",
       icon: Sprout,
       path: "/crops"
     },
     {
       id: "Market",
-      label: lang === "kn" ? "ಮಾರುಕಟ್ಟೆ" : "Market",
+      label: lang === "kn" ? "ಮಾರುಕಟ್ಟೆ" : lang === "hi" ? "मंडी" : "Market",
       icon: TrendingUp,
       path: "/market"
     },
     {
       id: "Schemes",
-      label: lang === "kn" ? "ಯೋಜನೆಗಳು" : "Schemes",
+      label: lang === "kn" ? "ಯೋಜನೆಗಳು" : lang === "hi" ? "योजनाएं" : "Schemes",
       icon: Landmark,
       path: "/schemes"
     }

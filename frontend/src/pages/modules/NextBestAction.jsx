@@ -3,6 +3,7 @@ import { Droplets, FlaskConical, Lightbulb, ShieldAlert, Sprout, TrendingUp } fr
 import api from "../../services/api";
 import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
+import { CardSkeleton } from "../../components/SkeletonLoader";
 
 export default function NextBestAction({ farm }) {
   const [actions, setActions] = useState([]);
@@ -69,6 +70,13 @@ export default function NextBestAction({ farm }) {
         )}
 
         <section className="panel next-action-plan">
+          {loading ? (
+            <CardSkeleton lines={4} />
+          ) : actions.length === 0 ? (
+            <p style={{ margin: 0, color: "#475569" }} role="status">
+              No urgent actions triggered right now for {[farm?.farmName, meta.district].filter(Boolean).join(" · ")}. Add soil or crop-cycle details to unlock deeper guidance.
+            </p>
+          ) : (
           <div className="next-action-list">
             {actions.map((action) => {
               const Icon = iconForCategory(action.category);
@@ -101,6 +109,7 @@ export default function NextBestAction({ farm }) {
               );
             })}
           </div>
+          )}
         </section>
       </div>
     </ModuleLayout>

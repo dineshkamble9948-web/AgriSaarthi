@@ -78,7 +78,26 @@ test("4 & 5: Location detection & reverse geocoding to state, district, city, vi
   // Coordinates for Bangalore / Yelahanka area
   const lat = 13.1007;
   const lon = 77.5963;
-  const address = await reverseGeocode(lat, lon);
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      address: {
+        state: "Karnataka",
+        state_district: "Bengaluru Urban",
+        city: "Bengaluru",
+        suburb: "Yelahanka Hobli",
+        postcode: "560064"
+      }
+    })
+  });
+
+  let address;
+  try {
+    address = await reverseGeocode(lat, lon);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 
   assert.ok(address.state, "State should be resolved");
   assert.ok(address.district || address.city, "District or City should be resolved");

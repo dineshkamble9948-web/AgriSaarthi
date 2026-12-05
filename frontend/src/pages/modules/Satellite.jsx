@@ -3,6 +3,7 @@ import { AlertCircle, RefreshCw, Satellite as SatelliteIcon } from "lucide-react
 import api from "../../services/api";
 import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
+import { CardSkeleton } from "../../components/SkeletonLoader";
 
 const SatelliteNdviChart = lazy(() => import("../../components/SatelliteNdviChart"));
 
@@ -55,9 +56,7 @@ export default function Satellite({ farm }) {
           <p className="twin-muted">Complete your farm setup with coordinates or boundary polygon to enable satellite monitoring.</p>
         </section>
       ) : loading ? (
-        <section className="panel" aria-busy="true">
-          <div className="status-pill" role="status">Fetching Sentinel-2 NDVI time series...</div>
-        </section>
+        <CardSkeleton lines={4} />
       ) : error ? (
         <section className="panel" role="alert">
           <p style={{ color: "#991b1b", display: "flex", alignItems: "center", gap: "8px", margin: "0 0 10px" }}>

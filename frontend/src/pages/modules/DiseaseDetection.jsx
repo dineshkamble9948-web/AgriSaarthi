@@ -4,6 +4,7 @@ import api from "../../services/api";
 import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
 import SymptomDiagnosisPanel from "../../components/SymptomDiagnosisPanel";
+import VoiceInputButton from "../../components/VoiceInputButton";
 
 export default function DiseaseDetection({ farm }) {
   const [activeTab, setActiveTab] = useState("image");
@@ -253,6 +254,32 @@ export default function DiseaseDetection({ farm }) {
             symptomLoading={symptomLoading}
             symptomResults={symptomResults}
             onSubmit={handleSymptomDiagnostic}
+            voiceButton={(
+              <VoiceInputButton
+                ariaLabel="Speak crop symptom"
+                onTranscript={(spoken) => {
+                  const text = spoken.toLowerCase();
+                  const keywords = [
+                    { match: ["ring", "halo", "target"], chip: "Target rings on leaves / concentric halos" },
+                    { match: ["water", "dark", "lesion"], chip: "Water-soaked dark lesions" },
+                    { match: ["white", "mold", "downy"], chip: "Downy white or grey mold on leaf underside" },
+                    { match: ["curl", "cup"], chip: "Upward curling and cupping of leaflets" },
+                    { match: ["diamond", "spindle", "blast"], chip: "Spindle / diamond-shaped spots with grey center" },
+                    { match: ["hole", "pod", "boll", "borer"], chip: "Circular holes bored in pods / bolls with frass" },
+                    { match: ["rust", "orange", "powder"], chip: "Yellow-orange powdery pustules (rust)" },
+                    { match: ["dead heart", "stem", "shoot"], chip: "Dead heart in stem / central shoot drying" },
+                    { match: ["wilt", "droop", "dry"], chip: "Gradual wilting from bottom leaves" },
+                    { match: ["yellow", "hopper"], chip: "Circular yellowing patches / hopperburn" }
+                  ];
+                  const hit = keywords.find((k) => k.match.some((w) => text.includes(w)));
+                  if (hit && !selectedSymptoms.includes(hit.chip)) {
+                    toggleSymptom(hit.chip);
+                  } else if (!selectedSymptoms.includes(spoken)) {
+                    toggleSymptom(spoken);
+                  }
+                }}
+              />
+            )}
           />
         )}
 

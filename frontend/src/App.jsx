@@ -8,6 +8,8 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import OfflineBanner from "./components/OfflineBanner";
 import ColdStartBanner from "./components/ColdStartBanner";
 import ProtectedRoute from "./components/ProtectedRoute";
+import { CardSkeleton, FarmAppSkeleton } from "./components/SkeletonLoader";
+import { useLanguage } from "./utils/LanguageContext";
 import api from "./services/api";
 
 const AuthPage = lazy(() => import("./pages/AuthPage"));
@@ -33,13 +35,14 @@ const AgriculturalOfficers = lazy(() => import("./pages/modules/AgriculturalOffi
 
 function PageLoader() {
   return (
-    <div className="panel" role="status" aria-live="polite" style={{ margin: "20px", padding: "24px" }}>
-      <div className="status-pill">Loading view...</div>
+    <div style={{ padding: "20px" }}>
+      <CardSkeleton lines={4} />
     </div>
   );
 }
 
 function AuthenticatedShell({ mobileOpen, setMobileOpen, user, onLogout }) {
+  const { t } = useLanguage();
   return (
     <div className="app-layout">
       <Sidebar mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} />
@@ -57,7 +60,7 @@ function AuthenticatedShell({ mobileOpen, setMobileOpen, user, onLogout }) {
         </Suspense>
 
         <footer className="app-footer">
-          © 2026 AgriSaarthi. Smart farming for a better tomorrow.
+          {t("footerCopyright")}
         </footer>
       </main>
 
@@ -137,12 +140,7 @@ export function AppRoutes() {
   }, []);
 
   if (loading) {
-    return (
-      <div className="app-loading" role="status" aria-live="polite">
-        <h2>AgriSaarthi</h2>
-        <p>Loading your farm...</p>
-      </div>
-    );
+    return <FarmAppSkeleton />;
   }
 
   return (

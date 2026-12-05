@@ -5,6 +5,7 @@ import useWeather from "../../hooks/useWeather";
 import formatWeatherTime from "../../utils/formatWeatherTime";
 import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
+import VoiceInputButton from "../../components/VoiceInputButton";
 
 const KARNATAKA_QUICK_DISTRICTS = [
   "Raichur", "Bengaluru", "Mysuru", "Hubballi", "Dharwad",
@@ -88,10 +89,10 @@ export default function Weather({ farm }) {
             )}
           </div>
 
-          <form onSubmit={handleSearch} style={{ display: "flex", gap: "10px", marginBottom: "12px", flexWrap: "wrap" }}>
-            <label htmlFor="weather-location-search" style={{ flex: 1, minWidth: "220px", position: "relative" }}>
+          <form onSubmit={handleSearch} style={{ display: "flex", gap: "10px", marginBottom: "12px", flexWrap: "wrap", alignItems: "center" }}>
+            <label htmlFor="weather-location-search" style={{ flex: 1, minWidth: "200px", position: "relative" }}>
               <span className="sr-only">Search district or taluk</span>
-              <Search size={18} aria-hidden="true" style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "#9ca3af" }} />
+              <Search size={18} aria-hidden="true" style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "#64748b" }} />
               <input
                 id="weather-location-search"
                 type="text"
@@ -101,6 +102,15 @@ export default function Weather({ farm }) {
                 style={{ width: "100%", paddingLeft: "38px" }}
               />
             </label>
+            <VoiceInputButton
+              compact
+              ariaLabel="Speak district name"
+              onTranscript={(spoken) => {
+                setSearchQuery(spoken);
+                setActiveLocation(spoken);
+                setIsCustomSearch(true);
+              }}
+            />
             <button type="submit" className="primary-button">Search Weather</button>
           </form>
 

@@ -3,6 +3,7 @@ import { AlertCircle, FlaskConical, Search } from "lucide-react";
 import api from "../../services/api";
 import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
+import { CardSkeleton } from "../../components/SkeletonLoader";
 
 const CROPS = ["", "Rice", "Cotton", "Maize", "Chickpea", "Groundnut", "Sugarcane", "Soybean", "Pigeonpea"];
 const SOIL_TYPES = ["", "Black Soil", "Red Loamy Soil", "Alluvial Soil", "Sandy Loam"];
@@ -78,7 +79,7 @@ export default function Fertilizer({ farm }) {
       <section className="panel">
         <h3 style={{ marginTop: 0 }}>Recommended Fertilizer Schedules ({rows.length})</h3>
         {loading ? (
-          <div className="status-pill" role="status">Loading fertilizer dataset...</div>
+          <CardSkeleton lines={4} />
         ) : error ? (
           <p role="alert" style={{ color: "#991b1b", display: "flex", alignItems: "center", gap: "6px" }}>
             <AlertCircle size={16} /> {error}

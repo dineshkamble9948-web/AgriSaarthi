@@ -3,6 +3,7 @@ import { AlertCircle, Droplets, RefreshCw, Sprout } from "lucide-react";
 import api from "../../services/api";
 import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
+import { CardSkeleton } from "../../components/SkeletonLoader";
 
 export default function Irrigation({ farm }) {
   const [data, setData] = useState(null);
@@ -45,9 +46,7 @@ export default function Irrigation({ farm }) {
           <p className="twin-muted">Complete your farm setup to compute plot-level FAO-56 irrigation guidance.</p>
         </section>
       ) : loading ? (
-        <section className="panel" aria-busy="true">
-          <div className="status-pill" role="status">Calculating FAO-56 water balance and forecast rainfall...</div>
-        </section>
+        <CardSkeleton lines={4} />
       ) : error ? (
         <section className="panel" role="alert">
           <p style={{ display: "flex", alignItems: "center", gap: "8px", color: "#991b1b", margin: "0 0 10px" }}>

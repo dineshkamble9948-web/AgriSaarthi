@@ -1,11 +1,12 @@
-import { createContext, useContext, useState, useEffect } from "react";
-import { translations } from "./translations";
+import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { translations, SUPPORTED_LANGUAGES } from "./translations";
 
 const LanguageContext = createContext();
 
 export function LanguageProvider({ children }) {
-  const [lang, setLang] = useState(() => {
-    return localStorage.getItem("agrisaarthi_lang") || "en";
+  const [lang, setLangState] = useState(() => {
+    const saved = localStorage.getItem("agrisaarthi_lang");
+    return saved && translations[saved] ? saved : "en";
   });
 
   useEffect(() => {
@@ -13,16 +14,26 @@ export function LanguageProvider({ children }) {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  const toggleLanguage = () => {
-    setLang((prev) => (prev === "en" ? "kn" : "en"));
-  };
+  const setLang = useCallback((nextLang) => {
+    if (translations[nextLang]) {
+      setLangState(nextLang);
+    }
+  }, []);
 
-  const t = (key) => {
+  const toggleLanguage = useCallback(() => {
+    setLangState((prev) => {
+      const codes = SUPPORTED_LANGUAGES.map((l) => l.code);
+      const nextIdx = (codes.indexOf(prev) + 1) % codes.length;
+      return codes[nextIdx];
+    });
+  }, []);
+
+  const t = useCallback((key) => {
     return translations[lang]?.[key] || translations.en?.[key] || key;
-  };
+  }, [lang]);
 
   return (
-    <LanguageContext.Provider value={{ lang, setLang, toggleLanguage, t }}>
+    <LanguageContext.Provider value={{ lang, setLang, toggleLanguage, t, supportedLanguages: SUPPORTED_LANGUAGES }}>
       {children}
     </LanguageContext.Provider>
   );
@@ -35,6 +46,7 @@ export function useLanguage() {
       lang: "en",
       setLang: () => {},
       toggleLanguage: () => {},
+      supportedLanguages: SUPPORTED_LANGUAGES,
       t: (key) => translations.en?.[key] || key
     };
   }

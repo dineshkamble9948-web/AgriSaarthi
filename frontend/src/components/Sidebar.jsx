@@ -67,12 +67,12 @@ export default function Sidebar({ mobileOpen, setMobileOpen }) {
 
         <div className="sidebar-bottom">
           <div className="sidebar-help">
-            <Sprout size={22} />
-            <strong>Growing smarter, together.</strong>
-            <span>Your farm. Your data. Better decisions.</span>
+            <Sprout size={22} aria-hidden="true" />
+            <strong>{t("growingSmarter")}</strong>
+            <span>{t("growingSmarterSub")}</span>
           </div>
 
-          <div className="sidebar-version">AgriSaarthi v1.0 · Development</div>
+          <div className="sidebar-version">AgriSaarthi v1.0 · Smart Farming</div>
         </div>
       </aside>
     </>
