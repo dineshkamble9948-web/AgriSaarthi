@@ -53,7 +53,7 @@ git push origin main
 
 ### Step 3: Configure Environment Secrets
 Render will prompt you for the un-synced environment variables. Fill in your credentials:
-* **`MONGO_URI`**: Your MongoDB connection string (e.g., `mongodb+srv://...`). *(Optional: if omitted, the backend will automatically use its in-memory fallback store)*.
+* **`MONGO_URI`**: Your MongoDB connection string (e.g., `mongodb+srv://...`). **Required in production** (`NODE_ENV=production` refuses to start in fallback mode).
 * **`OPENWEATHER_API_KEY`**: Your OpenWeather API key.
 * **`PLANTNET_API_KEY`**: Your Pl@ntNet API key.
 * **`CDSE_CLIENT_ID`**: Copernicus CDSE Client ID (for Sentinel-2 satellite data).
