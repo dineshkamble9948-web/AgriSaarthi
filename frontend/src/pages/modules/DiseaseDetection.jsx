@@ -1,0 +1,276 @@
+import { useEffect, useState } from "react";
+import { ScanSearch, ShieldAlert, ShieldCheck } from "lucide-react";
+import api from "../../services/api";
+import ModuleLayout from "../../components/ModuleLayout";
+import SourceBadge from "../../components/SourceBadge";
+import SymptomDiagnosisPanel from "../../components/SymptomDiagnosisPanel";
+
+export default function DiseaseDetection({ farm }) {
+  const [activeTab, setActiveTab] = useState("image");
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState("");
+  const [result, setResult] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [crop, setCrop] = useState("Rice");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const [selectedSymptoms, setSelectedSymptoms] = useState([]);
+  const [plantPart, setPlantPart] = useState("Leaf");
+  const [symptomLoading, setSymptomLoading] = useState(false);
+  const [symptomResults, setSymptomResults] = useState(null);
+  const [symptomError, setSymptomError] = useState("");
+
+  useEffect(() => {
+    api.get("/disease/history")
+      .then((response) => setHistory(Array.isArray(response.data.history) ? response.data.history : []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+
+  const toggleSymptom = (symptom) => {
+    setSelectedSymptoms((prev) =>
+      prev.includes(symptom) ? prev.filter((s) => s !== symptom) : [...prev, symptom]
+    );
+  };
+
+  const handleFileChange = (event) => {
+    const selected = event.target.files?.[0];
+    if (!selected) return;
+
+    if (selected.size > 5 * 1024 * 1024) {
+      setFile(null);
+      setPreview("");
+      setError("Image must be 5 MB or smaller.");
+      event.target.value = "";
+      return;
+    }
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
+      setFile(null);
+      setPreview("");
+      setError("Please upload a JPEG, PNG, or WebP leaf image.");
+      event.target.value = "";
+      return;
+    }
+
+    setError("");
+    setFile(selected);
+    setPreview(URL.createObjectURL(selected));
+    setResult(null);
+  };
+
+  const handleAnalyze = async (event) => {
+    event.preventDefault();
+    if (!file || !crop) {
+      setError("Choose a crop and upload a JPEG, PNG, or WebP leaf image.");
+      return;
+    }
+
+    setError("");
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("crop", crop);
+    formData.append("district", farm?.district || "Raichur");
+    formData.append("engine", "government");
+    setLoading(true);
+
+    try {
+      let response;
+      try {
+        response = await api.post("/disease/diagnose-government", formData, {
+          headers: { "Content-Type": "multipart/form-data" }
+        });
+      } catch {
+        response = await api.post("/disease/analyze", formData, {
+          headers: { "Content-Type": "multipart/form-data", "x-diagnostic-engine": "government" }
+        });
+      }
+
+      setResult(response.data);
+      if (response.data.report) {
+        setHistory((prev) => [response.data.report, ...prev.filter((item) => item._id !== response.data.report._id)]);
+      }
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Unable to complete disease diagnostic.");
+      setResult(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSymptomDiagnostic = async (e) => {
+    e.preventDefault();
+    if (selectedSymptoms.length === 0) {
+      setSymptomError("Select at least one observed symptom to run the diagnostic matrix.");
+      return;
+    }
+    setSymptomError("");
+    setSymptomLoading(true);
+    try {
+      const response = await api.post("/disease/diagnose-symptoms", {
+        crop,
+        symptoms: selectedSymptoms,
+        plantPart,
+        district: farm?.district || "Raichur"
+      });
+      setSymptomResults(response.data);
+    } catch (err) {
+      setSymptomError(err.response?.data?.message || "Could not complete symptom diagnosis.");
+    } finally {
+      setSymptomLoading(false);
+    }
+  };
+
+  const prediction = result?.prediction;
+  const visualMetrics = prediction?.visual_metrics;
+
+  return (
+    <ModuleLayout
+      title="Disease Detection"
+      subtitle="Upload a crop leaf image (JPEG/PNG/WebP) or match symptoms against ICAR & CIBRC protocols."
+      icon={ScanSearch}
+    >
+      <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+        <div style={{ background: "linear-gradient(135deg, #064e3b 0%, #065f46 100%)", color: "#ffffff", padding: "16px 20px", borderRadius: "12px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "12px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <ShieldCheck size={22} color="#34d399" aria-hidden="true" />
+              <h2 style={{ margin: 0, fontSize: "1.2rem", color: "#ffffff" }}>Plant Disease &amp; Pest Screening</h2>
+            </div>
+            <SourceBadge source={result?.source || "ml_model"} />
+          </div>
+
+          <div style={{ display: "flex", gap: "8px" }} role="tablist" aria-label="Disease diagnosis mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "image"}
+              onClick={() => setActiveTab("image")}
+              className={activeTab === "image" ? "primary-button" : "secondary-button"}
+            >
+              Leaf Image Analyzer
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "symptoms"}
+              onClick={() => setActiveTab("symptoms")}
+              className={activeTab === "symptoms" ? "primary-button" : "secondary-button"}
+            >
+              Symptom Diagnostic Matrix
+            </button>
+          </div>
+        </div>
+
+        {activeTab === "image" ? (
+          <div className="module-content-grid">
+            <form className="panel" onSubmit={handleAnalyze} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              <label>
+                Crop
+                <select value={crop} onChange={(e) => setCrop(e.target.value)}>
+                  <option value="Rice">Rice (Paddy)</option>
+                  <option value="Cotton">Cotton</option>
+                  <option value="Maize">Maize</option>
+                  <option value="Tomato">Tomato</option>
+                  <option value="Potato">Potato</option>
+                  <option value="Chilli">Chilli</option>
+                  <option value="Wheat">Wheat</option>
+                  <option value="Other">Other</option>
+                </select>
+              </label>
+
+              <label>
+                Leaf Photograph (JPEG, PNG, or WebP, max 5 MB)
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} />
+              </label>
+
+              {preview && (
+                <img src={preview} alt="Uploaded crop leaf preview" style={{ maxHeight: "220px", objectFit: "contain", borderRadius: "8px", border: "1px solid #e2e8f0" }} />
+              )}
+
+              {error && (
+                <div className="risk-box" role="alert">
+                  <ShieldAlert size={18} aria-hidden="true" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <button type="submit" className="primary-button" disabled={loading}>
+                {loading ? "Running Pathology Analysis..." : "Analyze Disease & Get Treatment"}
+              </button>
+            </form>
+
+            <div className="panel">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+                <h3 style={{ margin: 0, color: "#166534" }}>Diagnosis &amp; Treatment Protocol</h3>
+                <SourceBadge source={result?.source || "ml_model"} />
+              </div>
+              <p style={{ fontSize: "11.5px", color: "#475569", background: "#f8fafc", padding: "6px 10px", borderRadius: "6px", border: "1px solid #e2e8f0", margin: "0 0 12px 0" }}>
+                Model: <strong>{prediction?.model_architecture || result?.model || "MobileNetV2 (PlantVillage 38 classes)"}</strong>. Advisory screening only — verify with your RSK officer before spraying pesticides.
+              </p>
+
+              {prediction ? (
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                    <span style={{ fontWeight: 700, color: prediction.is_healthy ? "#15803d" : "#b91c1c" }}>
+                      {prediction.is_healthy ? "Healthy Foliage" : `${prediction.pathogen_type || "Pathogen"} Detected`}
+                    </span>
+                    <strong>{prediction.confidence_percent}% Confidence</strong>
+                  </div>
+                  <h2 style={{ margin: "0 0 6px 0", fontSize: "1.2rem" }}>{prediction.prediction}</h2>
+
+                  {visualMetrics && (
+                    <div style={{ background: "#f8fafc", padding: "10px", borderRadius: "8px", marginBottom: "10px", fontSize: "12px" }}>
+                      <span>Healthy: {visualMetrics.healthy_tissue_percent}% · Chlorosis: {visualMetrics.chlorosis_percent}% · Necrosis: {visualMetrics.necrosis_percent}%</span>
+                    </div>
+                  )}
+
+                  {prediction.cultural_management && <p style={{ fontSize: "12px" }}><strong>1. Cultural:</strong> {prediction.cultural_management}</p>}
+                  {prediction.biological_control && <p style={{ fontSize: "12px" }}><strong>2. Biological:</strong> {prediction.biological_control}</p>}
+                  {prediction.chemical_control && <p style={{ fontSize: "12px" }}><strong>3. CIBRC Chemical:</strong> {prediction.chemical_control}</p>}
+                </div>
+              ) : (
+                <div style={{ textAlign: "center", padding: "28px 16px", color: "#64748b" }}>
+                  <ScanSearch size={36} color="#94a3b8" aria-hidden="true" />
+                  <p style={{ fontSize: "13px" }}>Upload a leaf photograph to start screening.</p>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <SymptomDiagnosisPanel
+            crop={crop}
+            setCrop={setCrop}
+            plantPart={plantPart}
+            setPlantPart={setPlantPart}
+            selectedSymptoms={selectedSymptoms}
+            toggleSymptom={toggleSymptom}
+            symptomError={symptomError}
+            symptomLoading={symptomLoading}
+            symptomResults={symptomResults}
+            onSubmit={handleSymptomDiagnostic}
+          />
+        )}
+
+        <div className="panel">
+          <h3 style={{ margin: "0 0 8px 0", fontSize: "14px", color: "#166534" }}>Recent Disease Checks</h3>
+          {history.length === 0 ? (
+            <p style={{ margin: 0, fontSize: "12px", color: "#64748b" }}>No previous disease checks yet.</p>
+          ) : (
+            <ul className="module-bullets" style={{ margin: 0, fontSize: "12px" }}>
+              {history.slice(0, 4).map((item, idx) => (
+                <li key={item._id || item.id || idx}>
+                  <strong>{item.results?.[0]?.name || item.prediction?.prediction || "Recorded check"}</strong> — {item.crop || "Crop"} ({new Date(item.createdAt || item.analysisTime).toLocaleDateString()})
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </ModuleLayout>
+  );
+}

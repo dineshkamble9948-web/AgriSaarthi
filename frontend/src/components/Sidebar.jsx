@@ -1,4 +1,5 @@
 
+import { NavLink } from "react-router-dom";
 import {
   Sprout,
   X,
@@ -7,14 +8,14 @@ import {
 import navigation from "./navigation";
 import { useLanguage } from "../utils/LanguageContext";
 
-export default function Sidebar({ activePage, setActivePage, mobileOpen, setMobileOpen }) {
+export default function Sidebar({ mobileOpen, setMobileOpen }) {
   const { t } = useLanguage();
 
   return (
     <>
       {mobileOpen && <div className="sidebar-overlay" onClick={() => setMobileOpen(false)} />}
 
-      <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
+      <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`} aria-label="Primary Sidebar Navigation">
         <div className="brand">
           <div className="brand-icon">
             <Leaf size={23} />
@@ -25,7 +26,7 @@ export default function Sidebar({ activePage, setActivePage, mobileOpen, setMobi
             <span>{t("platformSub")}</span>
           </div>
 
-          <button className="mobile-close" onClick={() => setMobileOpen(false)}>
+          <button className="mobile-close" type="button" aria-label="Close navigation menu" onClick={() => setMobileOpen(false)}>
             <X size={20} />
           </button>
         </div>
@@ -38,7 +39,7 @@ export default function Sidebar({ activePage, setActivePage, mobileOpen, setMobi
           </div>
         </div>
 
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" aria-label="Main Menu">
           {navigation.map((group) => (
             <div className="nav-group" key={group.title}>
               <p className="nav-heading">{t(group.title)}</p>
@@ -47,17 +48,17 @@ export default function Sidebar({ activePage, setActivePage, mobileOpen, setMobi
                 const Icon = item.icon;
 
                 return (
-                  <button
-                    key={item.name}
-                    className={`nav-item ${activePage === item.name ? "active" : ""}`}
-                    onClick={() => {
-                      setActivePage(item.name);
-                      setMobileOpen(false);
-                    }}
+                  <NavLink
+                    key={item.path}
+                    to={item.path}
+                    end={item.path === "/"}
+                    className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+                    style={{ textDecoration: "none" }}
+                    onClick={() => setMobileOpen(false)}
                   >
                     <Icon size={19} strokeWidth={1.8} />
                     <span>{t(item.name)}</span>
-                  </button>
+                  </NavLink>
                 );
               })}
             </div>

@@ -1,47 +1,46 @@
+import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard,
   Map,
   Sprout,
   TrendingUp,
-  User,
-  CalendarDays,
   Landmark
 } from "lucide-react";
 import { useLanguage } from "../utils/LanguageContext";
 
-export default function MobileBottomNav({ activePage, setActivePage }) {
-  const { lang, t } = useLanguage();
+export default function MobileBottomNav() {
+  const { lang } = useLanguage();
 
   const navItems = [
     {
       id: "Dashboard",
       label: lang === "kn" ? "ಮುಖಪುಟ" : "Home",
       icon: LayoutDashboard,
-      page: "Dashboard"
+      path: "/"
     },
     {
       id: "My Farm",
       label: lang === "kn" ? "ನನ್ನ ಜಮೀನು" : "My Farm",
       icon: Map,
-      page: "Farm Digital Twin"
+      path: "/digital-twin"
     },
     {
       id: "Advisory",
       label: lang === "kn" ? "ಸಲಹೆ" : "Advisory",
       icon: Sprout,
-      page: "Crop Recommendation"
+      path: "/crops"
     },
     {
       id: "Market",
       label: lang === "kn" ? "ಮಾರುಕಟ್ಟೆ" : "Market",
       icon: TrendingUp,
-      page: "Market Intelligence"
+      path: "/market"
     },
     {
       id: "Schemes",
       label: lang === "kn" ? "ಯೋಜನೆಗಳು" : "Schemes",
       icon: Landmark,
-      page: "Government Schemes"
+      path: "/schemes"
     }
   ];
 
@@ -67,34 +66,36 @@ export default function MobileBottomNav({ activePage, setActivePage }) {
     >
       {navItems.map((item) => {
         const Icon = item.icon;
-        const isActive = activePage === item.page;
 
         return (
-          <button
+          <NavLink
             key={item.id}
-            onClick={() => setActivePage(item.page)}
-            style={{
+            to={item.path}
+            end={item.path === "/"}
+            style={({ isActive }) => ({
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
               minWidth: "48px",
               minHeight: "48px",
-              background: "none",
-              border: "none",
+              textDecoration: "none",
               padding: "4px 8px",
               color: isActive ? "#15803d" : "#64748b",
               fontWeight: isActive ? "700" : "500",
-              cursor: "pointer",
               transition: "all 0.15s ease",
               touchAction: "manipulation"
-            }}
+            })}
           >
-            <Icon size={20} strokeWidth={isActive ? 2.5 : 1.8} />
-            <span style={{ fontSize: "0.68rem", marginTop: "3px" }}>
-              {item.label}
-            </span>
-          </button>
+            {({ isActive }) => (
+              <>
+                <Icon size={20} strokeWidth={isActive ? 2.5 : 1.8} />
+                <span style={{ fontSize: "0.68rem", marginTop: "3px" }}>
+                  {item.label}
+                </span>
+              </>
+            )}
+          </NavLink>
         );
       })}
     </nav>

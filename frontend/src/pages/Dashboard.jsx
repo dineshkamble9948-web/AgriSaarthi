@@ -1,4 +1,5 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Sprout,
   MapPin,
@@ -26,6 +27,7 @@ import {
 import api from "../services/api";
 import StatCard from "../components/StatCard";
 import SourceBadge from "../components/SourceBadge";
+import { getPathForPage } from "../components/navigation";
 import useWeather from "../hooks/useWeather";
 import formatWeatherTime from "../utils/formatWeatherTime";
 import { useLanguage } from "../utils/LanguageContext";
@@ -33,6 +35,14 @@ import districtCropYieldBenchmarks from "../data/districtCropYieldBenchmarks.jso
 
 export default function Dashboard({ setActivePage, farm, user }) {
   const { t } = useLanguage();
+  const navigate = useNavigate();
+  const goToPage = useCallback((pageName) => {
+    if (typeof setActivePage === "function") {
+      setActivePage(pageName);
+      return;
+    }
+    navigate(getPathForPage(pageName));
+  }, [navigate, setActivePage]);
   const farmName = farm?.farmName || "My Farm";
   const farmLocation = farm?.location || "Farm location";
   const stateName = farm?.state || "Karnataka";
@@ -257,10 +267,10 @@ export default function Dashboard({ setActivePage, farm, user }) {
             <SourceBadge source={actionsData.source} />
           </div>
           <div style={{ display: "flex", gap: "8px" }}>
-            <button type="button" className="secondary-button" onClick={() => setActivePage?.("What-If Simulation")}>
+            <button type="button" className="secondary-button" onClick={() => goToPage("What-If Simulation")}>
               Run What-If Simulator
             </button>
-            <button type="button" className="text-button" onClick={() => setActivePage?.("Next Best Action")}>
+            <button type="button" className="text-button" onClick={() => goToPage("Next Best Action")}>
               {t("viewRecommendations")}
             </button>
           </div>
@@ -335,7 +345,7 @@ export default function Dashboard({ setActivePage, farm, user }) {
           icon={CloudSun}
           color="green"
           trend={weather?.cacheHit ? "Cached" : "Live API"}
-          onClick={() => (weatherError ? retryWeather() : setActivePage?.("Weather Intelligence"))}
+          onClick={() => (weatherError ? retryWeather() : goToPage("Weather Intelligence"))}
         />
         <StatCard
           title={t("soilMoisture")}
@@ -442,7 +452,7 @@ export default function Dashboard({ setActivePage, farm, user }) {
                 <p style={{ margin: 0, fontSize: "13px", color: "#475569" }}>
                   No active crop cycle registered yet. Add your crop sowing &amp; expected harvest dates in Digital Twin to track phenological stages.
                 </p>
-                <button type="button" className="secondary-button" style={{ marginTop: "10px" }} onClick={() => setActivePage?.("Farm Digital Twin")}>
+                <button type="button" className="secondary-button" style={{ marginTop: "10px" }} onClick={() => goToPage("Farm Digital Twin")}>
                   Open Farm Digital Twin
                 </button>
               </div>
@@ -488,7 +498,7 @@ export default function Dashboard({ setActivePage, farm, user }) {
             <h3 style={{ margin: 0 }}>Live APMC Market Snapshot ({districtName})</h3>
             <SourceBadge source="synthetic_model" label="Modelled APMC Ticker" />
           </div>
-          <button type="button" className="text-button" onClick={() => setActivePage?.("Market Intelligence")}>
+          <button type="button" className="text-button" onClick={() => goToPage("Market Intelligence")}>
             Open Market Intelligence
           </button>
         </div>

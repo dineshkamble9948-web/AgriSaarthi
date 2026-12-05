@@ -1,5 +1,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Bell,
   ChevronDown,
@@ -9,22 +10,24 @@ import {
   Search,
   UsersRound
 } from "lucide-react";
-import navigation from "./navigation";
+import navigation, { getPageTitleByPath } from "./navigation";
 import { useLanguage } from "../utils/LanguageContext";
 
 const searchItems = navigation.flatMap((group) => (
-  group.items.map((item) => ({ name: item.name, group: group.title }))
+  group.items.map((item) => ({ name: item.name, path: item.path, group: group.title }))
 ));
 
 export default function Header({
-  activePage,
-  setActivePage,
+  activePage: propActivePage,
   setMobileOpen,
   user,
   onLogout,
   onSwitchAccount
 }) {
   const { lang, toggleLanguage, t } = useLanguage();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const activePage = propActivePage || getPageTitleByPath(location.pathname);
   const name = user?.name || "Farmer User";
   const [openPanel, setOpenPanel] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -65,15 +68,15 @@ export default function Header({
     };
   }, []);
 
-  const openSearchResult = (page) => {
-    setActivePage(page);
+  const openSearchResult = (item) => {
+    navigate(item.path);
     setOpenPanel("");
     setSearchQuery("");
   };
 
   const submitSearch = (event) => {
     event.preventDefault();
-    if (filteredSearchItems[0]) openSearchResult(filteredSearchItems[0].name);
+    if (filteredSearchItems[0]) openSearchResult(filteredSearchItems[0]);
   };
 
   return (
@@ -150,7 +153,7 @@ export default function Header({
                     className="header-search-result"
                     key={item.name}
                     type="button"
-                    onClick={() => openSearchResult(item.name)}
+                    onClick={() => openSearchResult(item)}
                   >
                     <span>{item.name}</span>
                     <small>{item.group}</small>
