@@ -229,27 +229,31 @@ export default function AuthPage({ onAuth, initialMode = "login" }) {
             </div>
 
             {/* Top Segmented Tabs: Sign In / Create Account */}
-            <div className="auth-tabs" role="tablist">
+            <div className="auth-tabs" role="tablist" aria-label="Authentication mode">
               <button
                 type="button"
+                role="tab"
+                aria-selected={!isRegister}
                 className={`auth-tab ${!isRegister ? "active" : ""}`}
                 onClick={() => {
                   setIsRegister(false);
                   setError("");
                 }}
               >
-                <Lock size={15} />
+                <Lock size={15} aria-hidden="true" />
                 <span>{t("signInTab")}</span>
               </button>
               <button
                 type="button"
+                role="tab"
+                aria-selected={isRegister}
                 className={`auth-tab ${isRegister ? "active" : ""}`}
                 onClick={() => {
                   setIsRegister(true);
                   setError("");
                 }}
               >
-                <User size={15} />
+                <User size={15} aria-hidden="true" />
                 <span>{t("signUpTab")}</span>
               </button>
             </div>
@@ -267,10 +271,11 @@ export default function AuthPage({ onAuth, initialMode = "login" }) {
             {/* Registration: Name Field */}
             {isRegister && (
               <div className="auth-field">
-                <label>{t("fullName")}</label>
+                <label htmlFor="auth-name">{t("fullName")}</label>
                 <div className="auth-input">
-                  <User size={18} />
+                  <User size={18} aria-hidden="true" />
                   <input
+                    id="auth-name"
                     type="text"
                     name="name"
                     placeholder={t("enterName")}
@@ -287,10 +292,11 @@ export default function AuthPage({ onAuth, initialMode = "login" }) {
 
             {/* Email Field */}
             <div className="auth-field">
-              <label>{t("emailAddress")}</label>
+              <label htmlFor="auth-email">{t("emailAddress")}</label>
               <div className="auth-input">
-                <Mail size={18} />
+                <Mail size={18} aria-hidden="true" />
                 <input
+                  id="auth-email"
                   type="email"
                   name="email"
                   placeholder={t("enterEmail")}
@@ -304,10 +310,11 @@ export default function AuthPage({ onAuth, initialMode = "login" }) {
 
             {/* Password Field */}
             <div className="auth-field">
-              <label>{t("password")}</label>
+              <label htmlFor="auth-password">{t("password")}</label>
               <div className="auth-input">
-                <Lock size={18} />
+                <Lock size={18} aria-hidden="true" />
                 <input
+                  id="auth-password"
                   type={showPassword ? "text" : "password"}
                   name="password"
                   placeholder={t("enterPassword")}

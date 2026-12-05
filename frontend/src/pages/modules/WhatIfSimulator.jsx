@@ -81,7 +81,7 @@ export default function WhatIfSimulator({ farm }) {
         <section className="panel">
           <div className="what-if-heading">
             <div>
-              <h3>Configure Scenario Assumptions</h3>
+              <h2>Configure Scenario Assumptions</h2>
               <p>Enter landholding area, irrigation system, sowing month, and up to 3 crop options.</p>
             </div>
             <SourceBadge source={simResult?.source || "synthetic_model"} />
@@ -112,7 +112,7 @@ export default function WhatIfSimulator({ farm }) {
             <div className="what-if-scenario-grid" style={{ marginTop: "14px" }}>
               {options.map((opt, index) => (
                 <section className={`what-if-scenario what-if-scenario-${index + 1}`} key={`sim-opt-${index}`}>
-                  <h4>Option {index + 1}</h4>
+                  <h3>Option {index + 1}</h3>
                   <div className="what-if-fields">
                     <label>Crop
                       <select value={opt.crop} onChange={(e) => updateOption(index, "crop", e.target.value)}>
@@ -193,7 +193,7 @@ export default function WhatIfSimulator({ farm }) {
             </section>
 
             <section className="panel">
-              <h3 style={{ margin: "0 0 12px 0", color: "#166534" }}>Financial Comparison</h3>
+              <h2 style={{ margin: "0 0 12px 0", color: "#166534" }}>Financial Comparison</h2>
               <div style={{ width: "100%", height: 260 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData}>
@@ -212,7 +212,7 @@ export default function WhatIfSimulator({ farm }) {
 
             {Array.isArray(simResult?.assumptions) && (
               <section className="panel" style={{ background: "#f8fafc" }}>
-                <h4 style={{ margin: "0 0 8px 0", fontSize: "14px" }}>Assumptions</h4>
+                <h2 style={{ margin: "0 0 8px 0", fontSize: "14px" }}>Assumptions</h2>
                 <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#475569" }}>
                   {simResult.assumptions.map((a, idx) => <li key={idx}>{a}</li>)}
                 </ul>

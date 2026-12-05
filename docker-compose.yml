@@ -1,33 +1,78 @@
-version: '3.8'
-
 services:
+  mongo:
+    image: mongo:7
+    container_name: agrisaarthi-mongo
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
   ml-service:
     build: ./ml-service
     container_name: agrisaarthi-ml
+    restart: unless-stopped
     ports:
       - "8000:8000"
     environment:
       - PORT=8000
+      - MODEL_PATH=crop_model.pkl
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/model-info', timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
   backend:
     build: ./backend
     container_name: agrisaarthi-backend
+    restart: unless-stopped
     ports:
       - "5000:5000"
     environment:
+      - NODE_ENV=production
       - PORT=5000
-      - CLIENT_URL=http://localhost:5173,http://localhost:3000
+      - MONGO_URI=mongodb://mongo:27017/agrisaarthi
+      - JWT_SECRET=${JWT_SECRET:-replace-this-with-a-secure-32-char-secret}
+      - JWT_EXPIRES_IN=1d
+      - CLIENT_URL=http://localhost:3000,http://localhost:5173
       - ML_API_URL=http://ml-service:8000
+      - OPENWEATHER_API_KEY=${OPENWEATHER_API_KEY:-}
     depends_on:
-      - ml-service
+      mongo:
+        condition: service_healthy
+      ml-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/api/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   frontend:
     build:
       context: ./frontend
       args:
-        - VITE_API_URL=http://localhost:5000/api
+        - VITE_API_URL=${VITE_API_URL:-http://localhost:5000/api}
     container_name: agrisaarthi-frontend
+    restart: unless-stopped
     ports:
-      - "3000:80"
+      - "3000:8080"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  mongo_data:

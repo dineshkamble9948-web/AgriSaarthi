@@ -15,6 +15,7 @@ dist/
 **/dist/
 build/
 coverage/
+**/coverage/
 
 # Python & ML Artifacts
 __pycache__/

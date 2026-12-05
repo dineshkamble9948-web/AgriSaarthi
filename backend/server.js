@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import connectDB from "./config/db.js";
 import { createApp, validateSecurityConfig } from "./app.js";
+import logger from "./utils/logger.js";
 
 dotenv.config({ path: resolve(dirname(fileURLToPath(import.meta.url)), ".env") });
 
@@ -16,10 +17,10 @@ const startServer = async () => {
   try {
     await connectDB();
     app.listen(PORT, () => {
-      console.log(`Backend running on http://localhost:${PORT}`);
+      logger.info({ port: PORT }, `Backend running on http://localhost:${PORT}`);
     });
   } catch (error) {
-    console.error("Server startup aborted:", error.message);
+    logger.error({ err: error.message }, "Server startup aborted");
     process.exit(1);
   }
 };
