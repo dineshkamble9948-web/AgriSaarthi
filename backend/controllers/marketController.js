@@ -86,8 +86,9 @@ export const getMarketPrices = async (req, res) => {
     const result = await getMandiPrices(filters);
     return res.status(200).json({
       success: true,
-      source: "Mandi Price API",
-      ...result
+      dataProvider: "Mandi Price API",
+      ...result,
+      source: result.source || (result.usedFallback || result.stale ? "fallback" : "live_api")
     });
   } catch (error) {
     return sendServiceError(res, error, "Market price request");
@@ -112,8 +113,9 @@ export const getMarketPriceHistory = async (req, res) => {
     const result = await getMandiPriceHistory(parsed.filters);
     return res.status(200).json({
       success: true,
-      source: "Mandi Price API",
-      ...result
+      dataProvider: "Mandi Price API",
+      ...result,
+      source: result.source || (result.usedFallback || result.stale ? "fallback" : "live_api")
     });
   } catch (error) {
     return sendServiceError(res, error, "Market price history request");
@@ -127,7 +129,11 @@ export const getLiveTicker = async (req, res) => {
   try {
     const { district, commodity } = req.query;
     const ticker = await getLiveApmcTicker({ district, commodity });
-    return res.status(200).json(ticker);
+    return res.status(200).json({
+      ...ticker,
+      sourceLabel: ticker.source,
+      source: "synthetic_model"
+    });
   } catch (error) {
     console.error("Live ticker error:", error);
     return res.status(500).json({ success: false, message: "Could not load live APMC ticker." });
@@ -140,7 +146,10 @@ export const getLiveTicker = async (req, res) => {
 export const getMsp = (req, res) => {
   try {
     const msp = getMspBenchmarks();
-    return res.status(200).json(msp);
+    return res.status(200).json({
+      ...msp,
+      source: "official_dataset"
+    });
   } catch (error) {
     console.error("MSP query error:", error);
     return res.status(500).json({ success: false, message: "Could not load MSP benchmarks." });
@@ -154,7 +163,10 @@ export const getAdvisory = (req, res) => {
   try {
     const { commodity, modalPrice, district } = req.query;
     const advisory = getSellingAdvisory({ commodity, modalPrice, district });
-    return res.status(200).json(advisory);
+    return res.status(200).json({
+      ...advisory,
+      source: "official_dataset"
+    });
   } catch (error) {
     console.error("Selling advisory error:", error);
     return res.status(500).json({ success: false, message: "Could not generate selling advisory." });

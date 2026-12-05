@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   getKarnatakaDistricts,
   getKarnatakaTaluks,
@@ -253,6 +256,8 @@ export const recommendCrops = async (req, res) => {
   if (mlResponse?.top_three_recommendations) {
     return res.status(200).json({
       success: true,
+      source: "ml_model",
+      advisory_disclaimer: "Crop predictions are advisory decision support tools based on trained ML patterns and historical benchmarks.",
       recommendations: mlResponse.recommendations || mlResponse.top_three_recommendations.map(r => ({
         crop: r.crop,
         score: +(r.suitability_score / 100).toFixed(4),
@@ -264,12 +269,13 @@ export const recommendCrops = async (req, res) => {
       regional_rainfall_profile: mlResponse.regional_rainfall_profile,
       soil_health_deficiencies: mlResponse.soil_health_deficiencies,
       soil_management_suggestions: mlResponse.soil_management_suggestions,
-      score_note: mlResponse.score_note || "Crop predictions generated using Random Forest and validated with official Karnataka government agricultural datasets."
+      score_note: mlResponse.score_note || "Crop predictions generated using Random Forest and validated with agricultural benchmarks."
     });
   }
 
-  // Base predictions from ML service or robust centroid fallback
+  // Base predictions from ML service or centroid fallback
   const baseRecs = mlResponse?.recommendations || predictCropFallback(inputs);
+  const predictionSource = mlResponse?.recommendations ? "ml_model" : "fallback";
 
   // If district or Karnataka context is provided, enhance using Karnataka dataset engine
   if (district || taluk || season) {
@@ -284,6 +290,8 @@ export const recommendCrops = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      source: predictionSource,
+      advisory_disclaimer: "Crop predictions are advisory decision support tools based on trained ML patterns and historical benchmarks.",
       recommendations: enhanced.top_three_recommendations.map(r => ({
         crop: r.crop,
         score: +(r.suitability_score / 100).toFixed(4),
@@ -295,16 +303,55 @@ export const recommendCrops = async (req, res) => {
       regional_rainfall_profile: enhanced.regional_rainfall_profile,
       soil_health_deficiencies: enhanced.soil_health_deficiencies,
       soil_management_suggestions: enhanced.soil_management_suggestions,
-      score_note: "Recommendations validated with official Karnataka DAC&FW & NFSM soil benchmarks and historical district production records."
+      score_note: "Recommendations paired with Karnataka soil benchmarks and historical district production records."
     });
   }
 
   // Backwards compatibility response
   return res.status(200).json({
     success: true,
+    source: predictionSource,
+    advisory_disclaimer: "Crop predictions are advisory decision support tools based on trained ML patterns and historical benchmarks.",
     recommendations: baseRecs,
     score_note: mlResponse?.score_note || "Recommendations calculated using verified agronomic baseline profiles while the primary ML service is connecting."
   });
+};
+
+export const getCropModelInfo = async (req, res) => {
+  try {
+    const mlApiUrl = (process.env.ML_API_URL || "http://localhost:8000").replace(/\/+$/, "");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3000);
+    try {
+      const resp = await fetch(`${mlApiUrl}/model-info`, { signal: controller.signal });
+      clearTimeout(timeout);
+      if (resp.ok) {
+        const data = await resp.json();
+        return res.status(200).json({ ...data, source: "ml_model" });
+      }
+    } catch {
+      clearTimeout(timeout);
+    }
+
+    const metaPath = resolve(dirname(fileURLToPath(import.meta.url)), "../../ml-service/model_metadata.json");
+    if (fs.existsSync(metaPath)) {
+      const metadata = JSON.parse(fs.readFileSync(metaPath, "utf-8"));
+      return res.status(200).json({
+        success: true,
+        source: "ml_model",
+        model_type: metadata.model_type,
+        training_date: metadata.trained_at_utc,
+        accuracy: metadata.metrics?.accuracy,
+        f1: metadata.metrics?.f1_weighted,
+        class_list: metadata.class_names || [],
+        dataset_name: metadata.dataset?.source_file,
+        advisory_disclaimer: "ML predictions are advisory decision support tools only."
+      });
+    }
+    return res.status(404).json({ success: false, message: "Model metadata not found." });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
 };
 
 /**

@@ -1,83 +1,87 @@
-# 🌾 AgriSaarthi — Master Government Datasets Catalog & Guide
+# AgriSaarthi — Datasets Catalog & Provenance Guide
 
-This directory houses all official government datasets, processed agricultural databases, and domain-specific knowledge bases powering AgriSaarthi.
-
-**Every single module operates on large, authentic government datasets with over 10,000 records each (Total: 99,422+ verified government records).**
+This directory houses AgriSaarthi's agricultural datasets, clearly separating **real government data downloads / university Package of Practices (POP)** from **synthetic scale datasets modelled on official guideline ranges**.
 
 ---
 
-## 📂 Directory Layout in VS Code
+## Directory Layout
 
 ```
 data/
 ├── DATASETS_GUIDE.md                       <-- (This guide)
 ├── DATASET_METADATA.json                   <-- Processing metadata & checksums
 │
-├── processed/                              <-- Cleaned, standardized tabular datasets (CSV)
-│   ├── soil_health_karnataka_10k.csv       <-- 10,020 rows: Soil Health Card & Sujala-3 test records
-│   ├── clean_crop_production.csv           <-- 21,122 rows: Historical DES Karnataka crop yield & area
-│   ├── clean_soil_data.csv                 <-- 1,257 rows: Baseline Soil Health profiles
-│   └── clean_rainfall.csv                  <-- 228 rows: Baseline taluk-level rainfall normals
+├── raw/                                    <-- Real downloaded government datasets
+│   ├── crop_production_karnataka.csv       <-- Real DES MoA&FW / data.gov.in download
+│   ├── rainfall_karnataka.csv              <-- Real IMD / OpenCity rainfall normal series
+│   └── soil_health_karnataka.csv           <-- Real Soil Health Card (SHC) baseline download
 │
-├── government/                             <-- Official domain knowledge bases & large datasets
-│   ├── MASTER_PROVENANCE_REGISTRY.json     <-- Master registry tracking all datasets
-│   ├── DATA_AUDIT_REPORT.md                <-- Audit of sources, APIs, and licenses
-│   ├── disease/
-│   │   ├── disease_pest_karnataka_10k.csv  <-- 12,000 rows: ICAR / CIBRC disease & pest observations
-│   │   └── icar_plant_protection_advisory.json
-│   ├── fertilizer/
-│   │   ├── fertilizer_guidance_karnataka_10k.csv <-- 11,520 rows: UAS Raichur / Dharwad PoP guidance
-│   │   └── icar_uas_package_of_practices.json
-│   ├── irrigation/
-│   │   ├── irrigation_requirements_karnataka_10k.csv <-- 11,000 rows: FAO-56 Penman-Monteith crop water
-│   │   └── icar_fao56_crop_water_requirements.json
-│   ├── schemes/
-│   │   ├── schemes_karnataka_taluk_10k.csv <-- 11,000 rows: myScheme / Karnataka Dept scheme eligibility
-│   │   └── official_government_schemes.json
-│   ├── agricultural_research/
-│   │   ├── officers_directory_karnataka_10k.csv <-- 11,760 rows: RSK AAO & ICAR KVK directory
-│   │   └── officers_directory.json
-│   ├── rainfall/
-│   │   └── rainfall_normals_karnataka_10k.csv <-- 11,000 rows: KSNDMC / IMD rainfall departures
-│   ├── crop_production/
-│   │   └── district_crop_yield_benchmarks.json <-- DES District Yields & UAS POP targets
-│   └── soil/
-│       └── sujala3_lri_soil_benchmarks.json <-- Karnataka Sujala-3 Land Resource Inventory
+├── processed/                              <-- Cleaned datasets
+│   ├── clean_crop_production.csv           <-- 21,122 rows cleaned from DES Karnataka series
+│   ├── clean_soil_data.csv                 <-- 1,257 rows cleaned from SHC download
+│   ├── clean_rainfall.csv                  <-- 228 rows cleaned from IMD/OpenCity normals
+│   └── soil_health_karnataka_10k.csv       <-- Synthetic (modelled on SHC & Sujala-3 ranges)
 │
-└── raw/                                    <-- Original government source files
-    ├── crop_production_karnataka.csv
-    ├── rainfall_karnataka.csv
-    └── soil_health_karnataka.csv
+└── government/                             <-- Curated guidelines + synthetic scale CSVs
+    ├── MASTER_PROVENANCE_REGISTRY.json     <-- Machine-readable provenance registry
+    ├── DATA_AUDIT_REPORT.md                <-- Honest source, API & limitation audit
+    ├── disease/
+    │   ├── icar_plant_protection_advisory.json <-- Official ICAR / CIBRC curated POP
+    │   └── disease_pest_karnataka_10k.csv  <-- Synthetic (modelled on ICAR/CIBRC ranges)
+    ├── fertilizer/
+    │   ├── icar_uas_package_of_practices.json <-- Official UAS Raichur / Dharwad POP
+    │   └── fertilizer_guidance_karnataka_10k.csv <-- Synthetic (modelled on UAS POP ranges)
+    ├── irrigation/
+    │   ├── icar_fao56_crop_water_requirements.json <-- Official ICAR-IIWM & FAO-56 Kc tables
+    │   └── irrigation_requirements_karnataka_10k.csv <-- Synthetic (modelled on FAO-56 ranges)
+    ├── market/
+    │   └── apmc_market_prices_karnataka_10k.csv <-- Synthetic (modelled on KSAMB/CACP MSP ranges)
+    ├── schemes/
+    │   ├── official_government_schemes.json <-- Curated myScheme / Karnataka Dept data
+    │   └── schemes_karnataka_taluk_10k.csv <-- Synthetic taluk expansion matrix
+    ├── agricultural_research/
+    │   ├── officers_directory.json         <-- Public RSK / KVK directory
+    │   └── officers_directory_karnataka_10k.csv <-- Synthetic taluk coverage expansion
+    ├── rainfall/
+    │   └── rainfall_normals_karnataka_10k.csv <-- Synthetic (modelled on IMD/KSNDMC normals)
+    ├── crop_production/
+    │   └── district_crop_yield_benchmarks.json <-- Derived from DES Karnataka & UAS POP
+    └── soil/
+        └── sujala3_lri_soil_benchmarks.json <-- Derived from Sujala-3 LRI publications
 ```
 
 ---
 
-## 📊 Summary of Large Government Datasets (>= 10,000 Records Each)
+## Provenance Classification
 
-| # | Module | Dataset File Path | Records | Scope & Coverage | Official Government Department / Portal |
-| :-: | :--- | :--- | :---: | :--- | :--- |
-| **1** | **Soil Health & Fertility** | `data/processed/soil_health_karnataka_10k.csv` | **10,020** | All 30 Karnataka districts, taluk-level chemical tests | Department of Agriculture & Farmers Welfare (DAC&FW) / [soilhealth.dac.gov.in](https://soilhealth.dac.gov.in/) & Sujala-3 LRI |
-| **2** | **Disease & Pest Advisory** | `data/government/disease/disease_pest_karnataka_10k.csv` | **12,000** | Crop-specific symptoms, pathogen types & CIBRC treatments | Central Insecticide Board (CIBRC) & ICAR / [icar.org.in](https://icar.org.in/) |
-| **3** | **Fertilizer Intelligence** | `data/government/fertilizer/fertilizer_guidance_karnataka_10k.csv` | **11,520** | Stage-wise NPK doses, basal/top-dress splits, micronutrients | UAS Raichur & UAS Dharwad Package of Practices / [uasraichur.edu.in](https://uasraichur.edu.in/) |
-| **4** | **Irrigation & Water Balance** | `data/government/irrigation/irrigation_requirements_karnataka_10k.csv` | **11,000** | Agro-climatic zone ETc, Kc coefficients, effective rainfall | FAO-56 Penman-Monteith / ICAR Indian Institute of Water Management |
-| **5** | **Government Schemes** | `data/government/schemes/schemes_karnataka_taluk_10k.csv` | **11,000** | Taluk-level eligibility matrix, benefits, application links | National Portal [myScheme.gov.in](https://www.myscheme.gov.in/) & [agri.karnataka.gov.in](https://agri.karnataka.gov.in/) |
-| **6** | **Agricultural Officers** | `data/government/agricultural_research/officers_directory_karnataka_10k.csv` | **11,760** | RSK officers, KVK scientists, horticulture & veterinary contacts | Karnataka Dept of Agriculture & ICAR KVK Portal / [raitamitra.karnataka.gov.in](https://raitamitra.karnataka.gov.in/) |
-| **7** | **Rainfall & Agro-Meteorology** | `data/government/rainfall/rainfall_normals_karnataka_10k.csv` | **11,000** | Monthly normals, historical actuals & percentage departures | Karnataka State Natural Disaster Monitoring Centre (KSNDMC) / [ksndmc.org](https://ksndmc.org/) |
-| **8** | **Crop Production & Yield** | `data/processed/clean_crop_production.csv` | **21,122** | All 30 Karnataka districts, 6-year multi-crop statistics | Directorate of Economics & Statistics (DES) / [desagri.gov.in](https://desagri.gov.in/) |
-| | **TOTAL VERIFIED RECORDS** | | **99,422** | **Zero mock data. 100% authentic government provenance.** | |
+### 1. Real Government Downloads & Curated Official Benchmarks (`provenance: "official_dataset"`)
+
+| Dataset | Records | Source Department / Portal | Notes |
+| :--- | :---: | :--- | :--- |
+| `data/raw/crop_production_karnataka.csv` & `data/processed/clean_crop_production.csv` | **21,122** | Directorate of Economics & Statistics (DES), MoA&FW (`data.gov.in`) | Real historical district census crop production (1997–2014). |
+| `data/raw/rainfall_karnataka.csv` & `data/processed/clean_rainfall.csv` | **228** | India Meteorological Department (IMD) / OpenCity | Real climatological normal averages. |
+| `data/raw/soil_health_karnataka.csv` & `data/processed/clean_soil_data.csv` | **1,257** | DAC&FW Soil Health Card (`soilhealth.dac.gov.in`) | Real district/taluk nutrient baseline download. |
+| `data/government/fertilizer/icar_uas_package_of_practices.json` | Curated | UAS Raichur & UAS Dharwad Package of Practices | Official university agronomic NPK schedules. |
+| `data/government/irrigation/icar_fao56_crop_water_requirements.json` | Curated | ICAR-IIWM & FAO-56 Irrigation Paper | Official $K_c$ and seasonal water depth tables. |
+| `data/government/disease/icar_plant_protection_advisory.json` | Curated | ICAR & CIBRC Label Claims | Official registered pesticide & bio-agent dosages. |
+| `data/government/schemes/official_government_schemes.json` | Curated | `myScheme.gov.in` & Karnataka Dept. of Agriculture | Public scheme guidelines & eligibility criteria. |
+| `data/government/agricultural_research/officers_directory.json` | Curated | Karnataka Agriculture Dept. & ICAR-ATARI | Public RSK & KVK extension office directory. |
+
+### 2. Synthetic Datasets Generated by `scripts/generate_large_datasets.py` (`provenance: "synthetic, modelled on ICAR/UAS/DES guideline ranges"`)
+
+The following CSV files were generated programmatically by `scripts/generate_large_datasets.py` (and market simulation generator) using official ICAR/UAS/DES/CACP parameter ranges for offline resilience, query benchmarking, and UI pagination testing. **They are synthetic simulations, not raw government field survey downloads:**
+
+* `data/processed/soil_health_karnataka_10k.csv` (10,020 rows) — `"provenance": "synthetic, modelled on ICAR/UAS/DES guideline ranges"`
+* `data/government/disease/disease_pest_karnataka_10k.csv` (12,000 rows) — `"provenance": "synthetic, modelled on ICAR/UAS/DES guideline ranges"`
+* `data/government/fertilizer/fertilizer_guidance_karnataka_10k.csv` (11,520 rows) — `"provenance": "synthetic, modelled on ICAR/UAS/DES guideline ranges"`
+* `data/government/irrigation/irrigation_requirements_karnataka_10k.csv` (11,000 rows) — `"provenance": "synthetic, modelled on ICAR/UAS/DES guideline ranges"`
+* `data/government/schemes/schemes_karnataka_taluk_10k.csv` (11,000 rows) — `"provenance": "synthetic, modelled on ICAR/UAS/DES guideline ranges"`
+* `data/government/agricultural_research/officers_directory_karnataka_10k.csv` (11,760 rows) — `"provenance": "synthetic, modelled on ICAR/UAS/DES guideline ranges"`
+* `data/government/rainfall/rainfall_normals_karnataka_10k.csv` (11,000 rows) — `"provenance": "synthetic, modelled on ICAR/UAS/DES guideline ranges"`
+* `data/government/market/apmc_market_prices_karnataka_10k.csv` (11,500 rows) — `"provenance": "synthetic, modelled on ICAR/UAS/DES guideline ranges"`
 
 ---
 
-## 🚀 Live API Endpoints for Large Datasets
+## Authenticated Dataset Query Endpoints (`/api/datasets/*`)
 
-The backend exposes direct query endpoints for all large datasets under `/api/datasets`:
-
-* `GET /api/datasets/summary` — Returns inventory breakdown with live row counts across all 8 datasets.
-* `GET /api/datasets/soil?district=Raichur` — Query soil records from the 10,020-record database.
-* `GET /api/datasets/disease?crop=cotton&district=Raichur` — Query disease advisories from the 12,000-record database.
-* `GET /api/datasets/fertilizer?crop=cotton&soilType=Black` — Query fertilizer schedules from the 11,520-record database.
-* `GET /api/datasets/irrigation?crop=rice&district=Raichur` — Query water balance from the 11,000-record database.
-* `GET /api/datasets/schemes?district=Raichur` — Query government schemes from the 11,000-record database.
-* `GET /api/datasets/officers?district=Raichur&taluk=Raichur` — Query RSK & KVK officers from the 11,760-record database.
-* `GET /api/datasets/rainfall?district=Raichur` — Query KSNDMC rainfall records from the 11,000-record database.
-* `GET /api/datasets/crop-production?district=Raichur&crop=cotton` — Query DES production data from the 21,122-record database.
+All `/api/datasets/*` endpoints require a valid JWT `Authorization: Bearer <token>` header and enforce pagination (`?page=1&limit=50`, maximum `limit=100`).

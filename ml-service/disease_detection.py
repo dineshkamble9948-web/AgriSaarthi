@@ -3,9 +3,15 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, List
 
-import torch
-import torchvision.models as models
-import torchvision.transforms as transforms
+try:
+    import torch
+    import torchvision.models as models
+    import torchvision.transforms as transforms
+except ImportError:  # pragma: no cover - allows service/tests to run without PyTorch
+    torch = None
+    models = None
+    transforms = None
+
 from PIL import Image
 
 logger = logging.getLogger(__name__)
@@ -82,11 +88,15 @@ DISEASE_GUIDANCE: Dict[str, Dict[str, Any]] = {
 _model = None
 _id2label = {}
 
-_transform = transforms.Compose([
-    transforms.Resize((224, 224)),
-    transforms.ToTensor(),
-    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
-])
+_transform = (
+    transforms.Compose([
+        transforms.Resize((224, 224)),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+    ])
+    if transforms is not None
+    else None
+)
 
 
 def load_disease_model():
@@ -94,8 +104,8 @@ def load_disease_model():
     if _model is not None:
         return _model
 
-    if not MODEL_PATH.exists() or not CONFIG_PATH.exists():
-        logger.warning("MobileNetV2 disease model files not found on disk.")
+    if torch is None or models is None or not MODEL_PATH.exists() or not CONFIG_PATH.exists():
+        logger.warning("MobileNetV2 disease model or PyTorch runtime not available.")
         return None
 
     try:
@@ -124,7 +134,7 @@ def load_disease_model():
 
 
 def is_disease_model_available() -> bool:
-    return MODEL_PATH.exists() and CONFIG_PATH.exists()
+    return bool(torch is not None and MODEL_PATH.exists() and CONFIG_PATH.exists())
 
 
 def get_guidance(label: str) -> Dict[str, Any]:

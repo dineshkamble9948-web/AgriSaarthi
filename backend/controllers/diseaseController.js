@@ -277,6 +277,7 @@ export const analyzeDisease = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      source: pred.prediction_source === "heuristic_fallback" ? "fallback" : "ml_model",
       provider: "MobileNetV2",
       model: pred.model_architecture || "MobileNetV2 (PlantVillage Pretrained)",
       message: `Identified condition: ${pred.prediction} (${pred.confidence_percent || Math.round(pred.confidence * 100)}% confidence).`,
@@ -309,6 +310,7 @@ export const analyzeDisease = async (req, res) => {
 
       return res.status(200).json({
         success: true,
+        source: "live_api",
         provider: "Pl@ntNet",
         message: results.length
           ? "Possible disease matches returned by Pl@ntNet."
@@ -398,6 +400,8 @@ export const diagnoseGovernmentDisease = async (req, res) => {
 
   return res.status(200).json({
     ...diagnosis,
+    source: "synthetic_model",
+    advisory_disclaimer: "Advisory screening only. Confirm with a Raitha Samparka Kendra (RSK) or KVK agricultural officer before applying chemical sprays.",
     report
   });
 };
@@ -412,7 +416,11 @@ export const diagnoseSymptoms = async (req, res) => {
       district: district || req.user?.district || "Raichur"
     });
 
-    return res.status(200).json(diagnosis);
+    return res.status(200).json({
+      ...diagnosis,
+      source: "official_dataset",
+      advisory_disclaimer: "Advisory screening only. Confirm with an agricultural officer before chemical application."
+    });
   } catch (error) {
     console.error("Symptom diagnosis error:", error);
     return res.status(500).json({ success: false, message: "Error performing symptom-based diagnosis" });

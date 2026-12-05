@@ -19,6 +19,7 @@ import {
   YAxis
 } from "recharts";
 import api from "../services/api";
+import SourceBadge from "../components/SourceBadge";
 
 const EMPTY_COORDINATES = { latitude: "", longitude: "" };
 const NUTRIENTS = [
@@ -241,12 +242,15 @@ export default function SoilIntelligence({ farm = null }) {
   return (
     <div className="soil-intelligence">
       <section className="panel soil-location-panel">
-        <div className="soil-section-heading">
-          <div className="soil-section-icon"><MapPin size={19} /></div>
-          <div>
-            <h3>Analyze a farm location</h3>
-            <p>Enter coordinates to retrieve the SoilGrids modelled surface-soil estimates (0–5 cm).</p>
+        <div className="soil-section-heading" style={{ justifyContent: "space-between", width: "100%" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <div className="soil-section-icon"><MapPin size={19} /></div>
+            <div>
+              <h3>Analyze a farm location</h3>
+              <p>Enter coordinates to retrieve the SoilGrids modelled surface-soil estimates (0–5 cm).</p>
+            </div>
           </div>
+          <SourceBadge source={assessment?.source === "SoilGrids" ? "live_api" : "official_dataset"} />
         </div>
         <form className="soil-coordinate-form" onSubmit={lookupSoil}>
           <label>

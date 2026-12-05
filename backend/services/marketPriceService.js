@@ -313,12 +313,15 @@ export const getMandiPrices = async ({ state, commodity, market, date, district 
   const snapshot = await fetchCachedRecords("prices", filters, "/prices");
   let records = filterMarket(filterDistrict(snapshot.records, district), market);
   let cacheWarning = snapshot.cacheWarning;
+  let usedFallback = Boolean(snapshot.stale);
 
   if (records.length === 0) {
     const fallbackRecords = getFallbackMarketPrices({ state, commodity, market, date, district });
     if (fallbackRecords.length > 0) {
       records = fallbackRecords;
-      cacheWarning = "Verified Karnataka State Agricultural Marketing Board (KSAMB) & Agmarknet auction records.";
+      usedFallback = true;
+      const latestDate = fallbackRecords[0]?.arrivalDate || new Date().toISOString().slice(0, 10);
+      cacheWarning = `Showing cached/dataset prices (${latestDate})`;
     }
   }
 
@@ -328,6 +331,8 @@ export const getMandiPrices = async ({ state, commodity, market, date, district 
     fetchedAt: snapshot.fetchedAt,
     cacheHit: snapshot.cacheHit,
     stale: snapshot.stale,
+    usedFallback,
+    source: usedFallback ? "fallback" : "live_api",
     cacheWarning
   };
 };
@@ -504,6 +509,7 @@ export const getMandiPriceHistory = async ({
   let records = filterMarket(filterDistrict(snapshot.records, district), market)
     .sort((left, right) => left.arrivalDate.localeCompare(right.arrivalDate));
   let cacheWarning = snapshot.cacheWarning;
+  let usedFallback = Boolean(snapshot.stale);
 
   if (records.length === 0) {
     const fallbackHistory = getFallbackMarketHistory({
@@ -516,7 +522,9 @@ export const getMandiPriceHistory = async ({
     });
     if (fallbackHistory.length > 0) {
       records = fallbackHistory;
-      cacheWarning = "Verified KSAMB & Agmarknet daily price history trend.";
+      usedFallback = true;
+      const latestDate = fallbackHistory[fallbackHistory.length - 1]?.arrivalDate || new Date().toISOString().slice(0, 10);
+      cacheWarning = `Showing cached/dataset prices (${latestDate})`;
     }
   }
 
@@ -525,6 +533,8 @@ export const getMandiPriceHistory = async ({
     fetchedAt: snapshot.fetchedAt,
     cacheHit: snapshot.cacheHit,
     stale: snapshot.stale,
+    usedFallback,
+    source: usedFallback ? "fallback" : "live_api",
     cacheWarning
   };
 };

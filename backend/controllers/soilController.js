@@ -120,6 +120,7 @@ export const lookupSoil = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      source: soil.cacheHit ? "fallback" : "live_api",
       assessment,
       cacheHit: soil.cacheHit
     });
@@ -270,6 +271,7 @@ export const getFertilizerRecommendations = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      source: "official_dataset",
       assessment,
       recommendation
     });

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import io
+import json
 import logging
 import os
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -170,22 +172,39 @@ def health() -> dict[str, Any]:
 
 @app.get("/model-info")
 def model_info() -> dict[str, Any]:
-    bundle = _get_crop_model()
-    metadata = bundle["metadata"]
+    metadata_path = Path(__file__).resolve().parent / "model_metadata.json"
+    if metadata_path.is_file():
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    else:
+        bundle = _get_crop_model()
+        metadata = bundle["metadata"]
+
+    disease_cfg_path = Path(__file__).resolve().parent / "disease_model" / "config.json"
+    disease_classes: list[str] = []
+    if disease_cfg_path.is_file():
+        d_cfg = json.loads(disease_cfg_path.read_text(encoding="utf-8"))
+        id2label = d_cfg.get("id2label", {})
+        disease_classes = [id2label[k] for k in sorted(id2label.keys(), key=lambda x: int(x))]
+
     return {
         "success": True,
-        "model_type": metadata["model_type"],
+        "model_type": metadata.get("model_type"),
+        "training_date": metadata.get("trained_at_utc"),
+        "accuracy": metadata.get("metrics", {}).get("accuracy"),
+        "f1": metadata.get("metrics", {}).get("f1_weighted"),
+        "class_list": metadata.get("class_names", []),
+        "dataset_name": metadata.get("dataset", {}).get("source_file"),
         "features": FEATURES,
         "input_parameters": INPUT_RANGES,
-        "supported_crops": metadata["class_names"],
+        "supported_crops": metadata.get("class_names", []),
         "training": {
-            "trained_at_utc": metadata["trained_at_utc"],
-            "train_rows": metadata["train_rows"],
-            "test_rows": metadata["test_rows"],
-            "dataset": metadata["dataset"],
+            "trained_at_utc": metadata.get("trained_at_utc"),
+            "train_rows": metadata.get("train_rows"),
+            "test_rows": metadata.get("test_rows"),
+            "dataset": metadata.get("dataset"),
         },
         "evaluation": {
-            name: metadata["metrics"][name]
+            name: metadata.get("metrics", {}).get(name)
             for name in (
                 "accuracy",
                 "precision_weighted",
@@ -195,8 +214,17 @@ def model_info() -> dict[str, Any]:
                 "confusion_matrix_labels",
             )
         },
-        "feature_importance": metadata["feature_importance"],
-        "score_note": metadata["score_note"],
+        "disease_model": {
+            "model_type": "MobileNetV2ForImageClassification" if is_disease_model_available() else "HeuristicColorFallback",
+            "available": is_disease_model_available(),
+            "dataset_name": "PlantVillage (38 classes)",
+            "class_count": len(disease_classes),
+            "class_list": disease_classes,
+            "note": "Pretrained HuggingFace MobileNetV2 weights; benchmark test accuracy is not independently re-evaluated locally. Advisory screening only."
+        },
+        "feature_importance": metadata.get("feature_importance"),
+        "score_note": metadata.get("score_note"),
+        "advisory_disclaimer": "ML predictions are advisory decision support tools. Confirm soil parameters via laboratory testing and plant diseases via local RSK/KVK agricultural officer inspection."
     }
 
 

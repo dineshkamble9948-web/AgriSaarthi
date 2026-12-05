@@ -131,6 +131,7 @@ export const getIrrigationGuidance = async (req, res) => {
     });
     return res.json({
       success: true,
+      source: weather ? (weather.cacheHit ? "fallback" : "live_api") : "official_dataset",
       guidance,
       weather,
       cropCycle,

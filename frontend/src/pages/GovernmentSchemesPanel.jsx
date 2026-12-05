@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import api from "../services/api";
 import { useLanguage } from "../utils/LanguageContext";
+import SourceBadge from "../components/SourceBadge";
 import {
   Landmark,
   ExternalLink,
@@ -70,10 +71,13 @@ export default function GovernmentSchemesPanel({ farm }) {
     <div className="panel government-schemes-panel">
       <div className="panel-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem" }}>
         <div>
-          <h2 style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <Landmark size={24} className="text-emerald-600" />
-            {lang === "kn" ? "ಸರ್ಕಾರಿ ಕೃಷಿ ಯೋಜನೆಗಳು (ಕರ್ನಾಟಕ & ಕೇಂದ್ರ)" : "Government Agricultural Schemes (Karnataka & Central)"}
-          </h2>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+            <h2 style={{ display: "flex", alignItems: "center", gap: "0.5rem", margin: 0 }}>
+              <Landmark size={24} className="text-emerald-600" />
+              {lang === "kn" ? "ಸರ್ಕಾರಿ ಕೃಷಿ ಯೋಜನೆಗಳು (ಕರ್ನಾಟಕ & ಕೇಂದ್ರ)" : "Government Agricultural Schemes (Karnataka & Central)"}
+            </h2>
+            <SourceBadge source="official_dataset" />
+          </div>
           <p style={{ color: "#64748b", margin: "0.25rem 0 0" }}>
             {lang === "kn"
               ? "ನಿಮ್ಮ ಜಮೀನು ಮತ್ತು ಬೆಳೆಗಳಿಗೆ ಹೊಂದಿಕೆಯಾಗುವ ಅಧಿಕೃತ ಸಬ್ಸಿಡಿ ಮತ್ತು ಬೆಂಬಲ ಯೋಜನೆಗಳು."

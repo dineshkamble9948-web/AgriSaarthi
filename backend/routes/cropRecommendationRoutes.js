@@ -7,13 +7,15 @@ import {
   getRegionalRainfall,
   getRegionalCropYields,
   getRegionalSoilMoisture,
-  getAgroClimaticZones
+  getAgroClimaticZones,
+  getCropModelInfo
 } from "../controllers/cropRecommendationController.js";
 import protect from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
 // Allow public/open or authenticated retrieval of regional metadata
+router.get("/model-info", getCropModelInfo);
 router.get("/karnataka/districts", getDistricts);
 router.get("/karnataka/taluks", getTaluks);
 router.get("/karnataka/soil", getRegionalSoil);

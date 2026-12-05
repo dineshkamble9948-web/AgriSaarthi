@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import api from "../services/api";
 import { useLanguage } from "../utils/LanguageContext";
+import SourceBadge from "../components/SourceBadge";
 import {
   PhoneCall,
   MapPin,
@@ -70,10 +71,13 @@ export default function AgriculturalOfficersPanel({ farm }) {
   return (
     <div className="panel officers-panel">
       <div className="panel-header" style={{ marginBottom: "1.5rem" }}>
-        <h2 style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-          <PhoneCall size={24} className="text-emerald-600" />
-          {lang === "kn" ? "ಕೃಷಿ ಅಧಿಕಾರಿಗಳು ಮತ್ತು ರೈತ ಸಂಪರ್ಕ ಕೇಂದ್ರ (RSK)" : "Agricultural Officers & Raitha Samparka Kendra (RSK) Directory"}
-        </h2>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+          <h2 style={{ display: "flex", alignItems: "center", gap: "0.5rem", margin: 0 }}>
+            <PhoneCall size={24} className="text-emerald-600" />
+            {lang === "kn" ? "ಕೃಷಿ ಅಧಿಕಾರಿಗಳು ಮತ್ತು ರೈತ ಸಂಪರ್ಕ ಕೇಂದ್ರ (RSK)" : "Agricultural Officers & Raitha Samparka Kendra (RSK) Directory"}
+          </h2>
+          <SourceBadge source="official_dataset" />
+        </div>
         <p style={{ color: "#64748b", margin: "0.25rem 0 0" }}>
           {lang === "kn"
             ? "ನಿಮ್ಮ ತಾಲೂಕಿನ ರೈತ ಸಂಪರ್ಕ ಕೇಂದ್ರ ಅಧಿಕಾರಿಗಳು ಮತ್ತು ಕೃಷಿ ವಿಜ್ಞಾನ ಕೇಂದ್ರ (KVK) ವಿಜ್ಞಾನಿಗಳೊಂದಿಗೆ ನೇರ ಸಂಪರ್ಕ."

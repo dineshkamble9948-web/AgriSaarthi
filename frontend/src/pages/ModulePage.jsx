@@ -9,6 +9,7 @@ import GovernmentSchemesPanel from "./GovernmentSchemesPanel";
 import AgriculturalOfficersPanel from "./AgriculturalOfficersPanel";
 import FarmingCalendarPanel from "./FarmingCalendarPanel";
 import FarmHealthReportPanel from "./FarmHealthReportPanel";
+import SourceBadge from "../components/SourceBadge";
 import {
   Bar,
   BarChart,
@@ -170,9 +171,17 @@ function CropRecommendationPanel({ farm }) {
   const [cachedTimestamp, setCachedTimestamp] = useState(null);
   const [showAgroZones, setShowAgroZones] = useState(false);
   const [agroZones, setAgroZones] = useState([]);
+  const [modelInfo, setModelInfo] = useState(null);
+  const [recSource, setRecSource] = useState("ml_model");
 
-  // Load districts and agro-climatic zones on mount
+  // Load districts, agro-climatic zones, and ML model metadata on mount
   useEffect(() => {
+    api.get("/crops/model-info")
+      .then((res) => {
+        if (res.data?.success) setModelInfo(res.data);
+      })
+      .catch(() => {});
+
     api.get("/crops/karnataka/districts")
       .then((res) => {
         if (Array.isArray(res.data?.districts) && res.data.districts.length > 0) {
@@ -329,6 +338,7 @@ function CropRecommendationPanel({ farm }) {
       const recs = data.recommendations || [];
       setRecommendations(recs);
       setEnhancedResult(data);
+      setRecSource(data.source || "ml_model");
       setIsOffline(false);
 
       try {
@@ -751,16 +761,31 @@ function CropRecommendationPanel({ farm }) {
 
       {/* Output Recommendations Panel */}
       <div className="panel" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <h3 style={{ margin: 0, color: "#166534" }}>
-            Top 3 Recommended Crops
-          </h3>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <h3 style={{ margin: 0, color: "#166534" }}>
+              Top 3 Recommended Crops
+            </h3>
+            <SourceBadge source={recSource} />
+          </div>
           {enhancedResult?.location && (
             <span style={{ fontSize: "11px", background: "#dcfce7", color: "#166534", padding: "4px 8px", borderRadius: "12px", fontWeight: "600" }}>
               {enhancedResult.location.district} • {enhancedResult.selected_season || season} Season
             </span>
           )}
         </div>
+
+        {modelInfo && (
+          <div style={{ fontSize: "12px", background: "#f5f3ff", border: "1px solid #ddd6fe", color: "#4c1d95", padding: "8px 12px", borderRadius: "8px" }}>
+            <strong>{modelInfo.model_type || "RandomForestClassifier"}:</strong>{" "}
+            {typeof modelInfo.accuracy === "number"
+              ? `Model accuracy: ${(modelInfo.accuracy * 100).toFixed(1)}% (F1: ${(modelInfo.f1 * 100).toFixed(1)}%)`
+              : "Trained classification model"}
+            {modelInfo.training_date ? `, trained on ${String(modelInfo.training_date).slice(0, 10)}` : ""}
+            {modelInfo.dataset_name ? ` (${modelInfo.dataset_name})` : ""}.{" "}
+            <span>{modelInfo.advisory_disclaimer || "Predictions are advisory decision support only."}</span>
+          </div>
+        )}
 
         {isOffline && (
           <div style={{ background: "#fef3c7", border: "1px solid #f59e0b", color: "#92400e", padding: "10px 14px", borderRadius: "8px", fontSize: "12px" }}>
@@ -1049,10 +1074,10 @@ function DiseaseDetectionPanel({ farm }) {
       return;
     }
 
-    if (!["image/jpeg", "image/png"].includes(selected.type)) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
       setFile(null);
       setPreview("");
-      setError("Please upload a JPEG or PNG leaf image.");
+      setError("Please upload a JPEG, PNG, or WebP leaf image.");
       event.target.value = "";
       return;
     }
@@ -1298,9 +1323,15 @@ function DiseaseDetectionPanel({ farm }) {
 
           {/* Right Panel: Diagnosis & CIBRC Recommendations */}
           <div className="panel disease-results-panel" style={{ background: "#ffffff", borderRadius: "10px", padding: "18px", border: "1px solid #e2e8f0" }}>
-            <h3 style={{ margin: "0 0 14px 0", fontSize: "16px", color: "#166534" }}>
-              Official ICAR Diagnosis & Prescription
-            </h3>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "10px", flexWrap: "wrap" }}>
+              <h3 style={{ margin: 0, fontSize: "16px", color: "#166534" }}>
+                Official ICAR Diagnosis & Prescription
+              </h3>
+              <SourceBadge source={result?.source || "ml_model"} />
+            </div>
+            <p style={{ fontSize: "11.5px", color: "#475569", background: "#f8fafc", padding: "6px 10px", borderRadius: "6px", border: "1px solid #e2e8f0", margin: "0 0 12px 0" }}>
+              Model: <strong>{prediction?.model_architecture || result?.model || "MobileNetV2 (PlantVillage 38 classes)"}</strong>. Advisory screening only — confirm with your local agricultural officer before applying chemical pesticides.
+            </p>
 
             {prediction ? (
               <div>
@@ -1684,9 +1715,12 @@ function WeatherPanel({ farm }) {
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: "10px" }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: "16px", color: "#166534", display: "flex", alignItems: "center", gap: "8px" }}>
-              <MapPin size={18} color="#16a34a" /> Change Location & Agro-Climatic Intelligence
-            </h3>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+              <h3 style={{ margin: 0, fontSize: "16px", color: "#166534", display: "flex", alignItems: "center", gap: "8px" }}>
+                <MapPin size={18} color="#16a34a" /> Change Location & Agro-Climatic Intelligence
+              </h3>
+              <SourceBadge source="live_api" />
+            </div>
             <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#4b5563" }}>
               Explore real-time weather and official KSNDMC rainfall records for any Karnataka district or taluk.
             </p>
@@ -2688,6 +2722,7 @@ function MarketPanel({ farm }) {
   const [error, setError] = useState("");
   const [fetchedAt, setFetchedAt] = useState("");
   const [cacheWarning, setCacheWarning] = useState("");
+  const [marketSource, setMarketSource] = useState("live_api");
   const [historyRecords, setHistoryRecords] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
@@ -2759,6 +2794,7 @@ function MarketPanel({ farm }) {
         : safeRecords.length);
       setFetchedAt(typeof payload.fetchedAt === "string" ? payload.fetchedAt : "");
       setCacheWarning(typeof payload.cacheWarning === "string" ? payload.cacheWarning : "");
+      setMarketSource(payload.source || (payload.usedFallback || payload.stale ? "fallback" : "live_api"));
       setOffset(0);
       return true;
     } catch (requestError) {
@@ -3035,9 +3071,9 @@ function MarketPanel({ farm }) {
               Verified live daily commodity arrivals & modal quotes from Karnataka State Agricultural Marketing Board (KSAMB) & Agmarknet.
             </p>
           </div>
-          <span style={{ fontSize: "11px", background: "#dcfce7", color: "#166534", padding: "4px 10px", borderRadius: "12px", fontWeight: "700" }}>
-            AGMARKNET & KSAMB CERTIFIED
-          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <SourceBadge source="synthetic_model" label="Modelled APMC Ticker" />
+          </div>
         </div>
 
         {/* District Quick Filter Pills */}
@@ -3205,9 +3241,9 @@ function MarketPanel({ farm }) {
         <div className="market-panel-heading">
           <div>
             <h3>Search mandi prices</h3>
-            <p>Search recent mandi prices from the Mandi Price API.</p>
+            <p>Search recent mandi prices from the Mandi Price API (with modelled dataset fallback).</p>
           </div>
-          <span className="market-source-badge">Mandi Price API</span>
+          <SourceBadge source={marketSource} />
         </div>
         <div className="market-filter-grid">
           <label>
@@ -3273,7 +3309,24 @@ function MarketPanel({ farm }) {
         </div>
       </form>
 
-      {cacheWarning && <p className="market-empty-note" role="status">{cacheWarning}</p>}
+      {(cacheWarning || marketSource === "fallback") && (
+        <div
+          className="market-empty-note"
+          role="status"
+          style={{
+            background: "#fefce8",
+            border: "1px solid #fde047",
+            color: "#854d0e",
+            padding: "8px 12px",
+            borderRadius: "8px",
+            fontSize: "12px",
+            fontWeight: "600",
+            marginBottom: "12px"
+          }}
+        >
+          {cacheWarning || `Showing cached/dataset prices (${records[0]?.arrivalDate || fetchedAt?.slice(0, 10) || "latest snapshot"})`}
+        </div>
+      )}
 
       {error && (
         <div className="risk-box market-error" role="alert">

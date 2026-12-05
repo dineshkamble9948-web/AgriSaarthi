@@ -155,6 +155,7 @@ export const getWeather = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      source: weather.cacheHit ? "fallback" : "live_api",
       weather,
       crossSignals,
       provenance: {
