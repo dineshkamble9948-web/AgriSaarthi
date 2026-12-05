@@ -54,6 +54,7 @@ const EMPTY_TWIN_DATA = {
   satelliteHistory: [],
   irrigation: null,
   irrigationRecords: [],
+  farmRecords: [],
   alerts: []
 };
 
@@ -354,6 +355,9 @@ export default function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated,
       irrigation: api.get(`/farms/${farmId}/irrigation`, { params: plotParams }),
       irrigationRecords: api.get("/records", {
         params: { farmId, activityType: "Irrigation" }
+      }),
+      farmRecords: api.get("/records", {
+        params: { farmId }
       })
     };
 
@@ -375,7 +379,7 @@ export default function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated,
         if (result.error) {
           nextErrors[key] = result.error;
           if (key === "plots" || key === "cycles") nextData[key] = [];
-          else if (key === "soilHistory" || key === "weatherHistory" || key === "satelliteHistory" || key === "irrigationRecords") nextData[key] = [];
+          else if (key === "soilHistory" || key === "weatherHistory" || key === "satelliteHistory" || key === "irrigationRecords" || key === "farmRecords") nextData[key] = [];
           else nextData[key] = null;
           return;
         }
@@ -388,7 +392,8 @@ export default function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated,
           satellite: "monitoring",
           satelliteHistory: "history",
           irrigation: "guidance",
-          irrigationRecords: "records"
+          irrigationRecords: "records",
+          farmRecords: "records"
         };
         nextData[key] = result.data[keyMap[key]] ?? null;
       });
@@ -908,6 +913,33 @@ export default function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated,
               ))}
             </div>
           ) : <p className="twin-muted">{errors.alerts || "No alerts are available from recent stored data. This does not confirm the farm is risk-free."}</p>}
+        </div>
+
+        <div className="panel">
+          <div className="twin-section-heading">
+            <div><h3>Farm History Timeline</h3><p>Chronological field activities logged in Farm History.</p></div>
+            {setActivePage && <button type="button" className="secondary-button" onClick={() => setActivePage("Farm History")}>Open Farm History</button>}
+          </div>
+          {Array.isArray(data.farmRecords) && data.farmRecords.length > 0 ? (
+            <ol style={{ margin: 0, paddingLeft: "18px", display: "flex", flexDirection: "column", gap: "8px" }}>
+              {data.farmRecords
+                .slice()
+                .sort((a, b) => new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime())
+                .slice(0, 8)
+                .map((rec, idx) => (
+                  <li key={rec._id || idx} style={{ fontSize: "13px", color: "#1e293b" }}>
+                    <strong>{rec.activityType}</strong> — {rec.cropName}
+                    {rec.quantity ? ` (${rec.quantity} ${rec.unit || ""})` : ""}
+                    {rec.cost ? ` · ₹${Number(rec.cost).toLocaleString("en-IN")}` : ""}
+                    <span style={{ display: "block", fontSize: "11px", color: "#64748b" }}>
+                      {formatDate(rec.date || rec.createdAt)}{rec.notes ? ` · ${rec.notes}` : ""}
+                    </span>
+                  </li>
+                ))}
+            </ol>
+          ) : (
+            <p className="twin-muted">{errors.farmRecords || "No past farm history records recorded yet. Log activities in Farm History to build your timeline."}</p>
+          )}
         </div>
       </section>
 

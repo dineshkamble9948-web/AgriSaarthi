@@ -2024,35 +2024,24 @@ function DigitalTwinPanel({ farm, setActivePage, onFarmUpdated }) {
   );
 }
 
-const WHAT_IF_CROPS = ["Rice", "Wheat", "Tomato", "Onion", "Cotton", "Maize", "Groundnut"];
-const WHAT_IF_STATES = ["Maharashtra", "Uttar Pradesh", "Punjab", "Madhya Pradesh", "Karnataka"];
-const INITIAL_CROP_SCENARIOS = [
-  {
-    crop: "Tomato",
-    yieldTonsPerAcre: 8.2,
-    costPerAcre: 62000,
-    waterNeed: "High",
-    diseaseRisk: "Medium",
-    priceOverride: ""
-  },
-  {
-    crop: "Groundnut",
-    yieldTonsPerAcre: 2.1,
-    costPerAcre: 38000,
-    waterNeed: "Medium",
-    diseaseRisk: "Low",
-    priceOverride: ""
-  }
+const WHAT_IF_CROPS = [
+  "Cotton",
+  "Rice",
+  "Maize",
+  "Pigeonpea",
+  "Chickpea",
+  "Groundnut",
+  "Sunflower",
+  "Soybean",
+  "Sorghum",
+  "Tomato",
+  "Onion"
 ];
-
-const averageModalPrice = (records) => {
-  if (!Array.isArray(records)) return null;
-  const prices = records
-    .map((record) => record?.modalPrice)
-    .filter((price) => typeof price === "number" && Number.isFinite(price) && price > 0);
-  if (!prices.length) return null;
-  return Math.round((prices.reduce((sum, price) => sum + price, 0) / prices.length) * 100) / 100;
-};
+const IRRIGATION_METHODS = ["Drip", "Sprinkler", "Flood", "Rainfed"];
+const SOWING_MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December"
+];
 
 const formatScenarioCurrency = (value) => {
   if (!Number.isFinite(value)) return "—";
@@ -2062,552 +2051,413 @@ const formatScenarioCurrency = (value) => {
 
 function WhatIfPanel({ farm }) {
   const initialAreaAcres = Number(farm?.area) > 0
-    ? Number(farm.area) * (farm.areaUnit === "hectares" ? 2.47105 : 1)
-    : 1;
-  const [areaAcres, setAreaAcres] = useState(initialAreaAcres);
-  const [marketState, setMarketState] = useState(
-    WHAT_IF_STATES.includes(farm?.state) ? farm.state : "Karnataka"
+    ? +(Number(farm.area) * (farm.areaUnit === "hectares" ? 2.47105 : 1)).toFixed(2)
+    : 2.5;
+  const [area, setArea] = useState(String(initialAreaAcres));
+  const [irrigationMethod, setIrrigationMethod] = useState(
+    IRRIGATION_METHODS.includes(farm?.irrigationType) ? farm.irrigationType : "Drip"
   );
-  const [scenarios, setScenarios] = useState(INITIAL_CROP_SCENARIOS);
-  const [priceSnapshot, setPriceSnapshot] = useState({ key: "", byCrop: {} });
-  const scenarioKey = `${marketState}|${scenarios.map((scenario) => scenario.crop).join("|")}`;
-  const marketPrices = priceSnapshot.key === scenarioKey ? priceSnapshot.byCrop : {};
-  const pricesLoading = priceSnapshot.key !== scenarioKey;
+  const [sowingMonth, setSowingMonth] = useState("June");
+  const [district, setDistrict] = useState(farm?.district || "Raichur");
+  const [options, setOptions] = useState([
+    { crop: "Cotton", costPerAcre: "" },
+    { crop: "Groundnut", costPerAcre: "" },
+    { crop: "Chickpea", costPerAcre: "" }
+  ]);
+  const [simResult, setSimResult] = useState(null);
+  const [simLoading, setSimLoading] = useState(false);
+  const [simError, setSimError] = useState("");
+
+  const runSimulation = useCallback(async () => {
+    setSimLoading(true);
+    setSimError("");
+    try {
+      const payload = {
+        area: Number(area) || 1,
+        irrigationMethod,
+        sowingMonth,
+        district,
+        state: farm?.state || "Karnataka",
+        options: options.map((opt) => ({
+          crop: opt.crop,
+          ...(String(opt.costPerAcre).trim() !== "" ? { costPerAcre: Number(opt.costPerAcre) } : {})
+        }))
+      };
+      const res = await api.post("/simulate", payload);
+      setSimResult(res.data);
+    } catch (err) {
+      setSimError(err.response?.data?.message || "Could not run crop simulation.");
+    } finally {
+      setSimLoading(false);
+    }
+  }, [area, irrigationMethod, sowingMonth, district, farm?.state, options]);
 
   useEffect(() => {
-    let active = true;
-    const [requestedState, ...requestedCrops] = scenarioKey.split("|");
-    const crops = Array.from(new Set(requestedCrops));
+    runSimulation();
+  }, []);
 
-    Promise.all(crops.map(async (crop) => {
-      try {
-        const response = await api.get("/market/prices", {
-          params: { state: requestedState, commodity: crop }
-        });
-        const records = Array.isArray(response?.data?.records) ? response.data.records : [];
-        const price = averageModalPrice(records);
-        return [crop, {
-          price,
-          count: records.filter((record) => (
-            typeof record?.modalPrice === "number"
-            && Number.isFinite(record.modalPrice)
-            && record.modalPrice > 0
-          )).length,
-          fetchedAt: typeof response?.data?.fetchedAt === "string" ? response.data.fetchedAt : "",
-          error: price === null ? `No reported modal price was found for ${crop} in ${requestedState}.` : ""
-        }];
-      } catch (requestError) {
-        return [crop, {
-          price: null,
-          count: 0,
-          fetchedAt: "",
-          error: requestError.response?.data?.message
-            || `Could not load a mandi price for ${crop}. Enter a price override to compare it.`
-        }];
-      }
-    })).then((entries) => {
-      if (active) setPriceSnapshot({ key: scenarioKey, byCrop: Object.fromEntries(entries) });
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [scenarioKey]);
-
-  const updateScenario = (index, name, value) => {
-    setScenarios((current) => current.map((scenario, scenarioIndex) => (
-      scenarioIndex === index ? { ...scenario, [name]: value } : scenario
-    )));
+  const updateOption = (index, field, value) => {
+    setOptions((prev) => prev.map((opt, idx) => (idx === index ? { ...opt, [field]: value } : opt)));
   };
 
-  const results = scenarios.map((scenario) => {
-    const manualPrice = scenario.priceOverride.trim() ? Number(scenario.priceOverride) : null;
-    const marketPrice = marketPrices[scenario.crop]?.price;
-    const pricePerQuintal = Number.isFinite(manualPrice) && manualPrice > 0
-      ? manualPrice
-      : marketPrice;
-    const area = Number(areaAcres);
-    const yieldTonsPerAcre = Number(scenario.yieldTonsPerAcre);
-    const costPerAcre = Number(scenario.costPerAcre);
-    const canEstimate = Number.isFinite(area)
-      && area > 0
-      && Number.isFinite(yieldTonsPerAcre)
-      && yieldTonsPerAcre >= 0
-      && Number.isFinite(costPerAcre)
-      && costPerAcre >= 0
-      && Number.isFinite(pricePerQuintal)
-      && pricePerQuintal > 0;
-    const totalYieldTons = yieldTonsPerAcre * area;
-    const estimatedRevenue = canEstimate ? totalYieldTons * 10 * pricePerQuintal : null;
-    const estimatedCost = canEstimate ? costPerAcre * area : null;
-
-    return {
-      ...scenario,
-      pricePerQuintal,
-      usesManualPrice: Number.isFinite(manualPrice) && manualPrice > 0,
-      totalYieldTons,
-      estimatedRevenue,
-      estimatedCost,
-      estimatedProfit: canEstimate ? estimatedRevenue - estimatedCost : null
-    };
-  });
-  const canRecommend = results.every((result) => Number.isFinite(result.estimatedProfit));
-  const preferredScenario = canRecommend
-    ? results[0].estimatedProfit === results[1].estimatedProfit
-      ? null
-      : results[0].estimatedProfit > results[1].estimatedProfit ? results[0] : results[1]
-    : null;
+  const results = simResult?.results || [];
+  const highlights = simResult?.highlights || {};
+  const chartData = results.map((r) => ({
+    crop: r.crop,
+    Revenue: r.expectedRevenue,
+    Cost: r.costOfCultivation?.total || 0,
+    Profit: r.expectedProfit
+  }));
 
   return (
     <div className="what-if-dashboard">
       <section className="panel">
         <div className="what-if-heading">
           <div>
-            <h3>Compare crop scenarios</h3>
-            <p>Use your yield and cost assumptions with recent mandi modal prices to estimate revenue and profit.</p>
+            <h3>What-If Farm Simulator</h3>
+            <p>Simulate up to 3 crop options across DES yield benchmarks, FAO-56 water requirements, disease risk, and APMC price distributions.</p>
           </div>
-          <span className="market-source-badge">Mandi Price API</span>
+          <SourceBadge source={simResult?.source || "synthetic_model"} />
         </div>
-        <div className="what-if-global-fields">
-          <label>
-            Area to simulate (acres)
-            <input
-              type="number"
-              min="0.01"
-              step="0.1"
-              value={areaAcres}
-              onChange={(event) => setAreaAcres(event.target.value)}
-            />
-          </label>
-          <label>
-            State for mandi prices
-            <select value={marketState} onChange={(event) => setMarketState(event.target.value)}>
-              {WHAT_IF_STATES.map((state) => <option key={state} value={state}>{state}</option>)}
-            </select>
-          </label>
-        </div>
-        <div className="what-if-scenario-grid">
-          {scenarios.map((scenario, index) => {
-            const priceInfo = marketPrices[scenario.crop];
-            const hasPriceOverride = scenario.priceOverride.trim() !== "";
-            return (
-              <section className={`what-if-scenario what-if-scenario-${index + 1}`} key={`scenario-${index}`}>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            runSimulation();
+          }}
+        >
+          <div className="what-if-global-fields">
+            <label>
+              Area (acres)
+              <input
+                type="number"
+                min="0.01"
+                step="0.1"
+                value={area}
+                onChange={(e) => setArea(e.target.value)}
+                required
+              />
+            </label>
+            <label>
+              Irrigation method
+              <select value={irrigationMethod} onChange={(e) => setIrrigationMethod(e.target.value)}>
+                {IRRIGATION_METHODS.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Sowing month
+              <select value={sowingMonth} onChange={(e) => setSowingMonth(e.target.value)}>
+                {SOWING_MONTHS.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              District
+              <select value={district} onChange={(e) => setDistrict(e.target.value)}>
+                {KARNATAKA_DISTRICTS_LIST.map((d) => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="what-if-scenario-grid" style={{ marginTop: "14px" }}>
+            {options.map((opt, index) => (
+              <section className={`what-if-scenario what-if-scenario-${index + 1}`} key={`sim-opt-${index}`}>
                 <h4>Option {index + 1}</h4>
                 <div className="what-if-fields">
                   <label>
                     Crop
-                    <select
-                      value={scenario.crop}
-                      onChange={(event) => updateScenario(index, "crop", event.target.value)}
-                    >
-                      {WHAT_IF_CROPS.map((crop) => <option key={crop} value={crop}>{crop}</option>)}
+                    <select value={opt.crop} onChange={(e) => updateOption(index, "crop", e.target.value)}>
+                      {WHAT_IF_CROPS.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
                     </select>
                   </label>
                   <label>
-                    Estimated yield (tonnes / acre)
+                    Cost override (₹ / acre, optional)
                     <input
                       type="number"
                       min="0"
-                      step="0.1"
-                      value={scenario.yieldTonsPerAcre}
-                      onChange={(event) => updateScenario(index, "yieldTonsPerAcre", Number(event.target.value))}
+                      step="500"
+                      placeholder="Auto (CACP estimate)"
+                      value={opt.costPerAcre}
+                      onChange={(e) => updateOption(index, "costPerAcre", e.target.value)}
                     />
-                  </label>
-                  <label>
-                    Price override (₹ / quintal, optional)
-                    <input
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      value={scenario.priceOverride}
-                      placeholder={priceInfo?.price ? formatMandiPrice(priceInfo.price) : "Enter if unavailable"}
-                      onChange={(event) => updateScenario(index, "priceOverride", event.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Estimated cost (₹ / acre)
-                    <input
-                      type="number"
-                      min="0"
-                      step="100"
-                      value={scenario.costPerAcre}
-                      onChange={(event) => updateScenario(index, "costPerAcre", Number(event.target.value))}
-                    />
-                  </label>
-                  <label>
-                    Water requirement
-                    <select
-                      value={scenario.waterNeed}
-                      onChange={(event) => updateScenario(index, "waterNeed", event.target.value)}
-                    >
-                      {["Low", "Medium", "High"].map((level) => <option key={level} value={level}>{level}</option>)}
-                    </select>
-                  </label>
-                  <label>
-                    Disease risk estimate
-                    <select
-                      value={scenario.diseaseRisk}
-                      onChange={(event) => updateScenario(index, "diseaseRisk", event.target.value)}
-                    >
-                      {["Low", "Medium", "High"].map((level) => <option key={level} value={level}>{level}</option>)}
-                    </select>
                   </label>
                 </div>
-                <p className="what-if-price-status" role="status">
-                  {hasPriceOverride
-                    ? "Using your manual price override."
-                    : pricesLoading
-                      ? `Loading recent ${scenario.crop} modal prices for ${marketState}...`
-                      : priceInfo?.price
-                        ? `Average of ${priceInfo.count} reported modal prices: ${formatMandiPrice(priceInfo.price)} / quintal.`
-                        : priceInfo?.error || "No market price available; enter a price override to calculate returns."}
-                </p>
               </section>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+
+          <div style={{ marginTop: "14px", display: "flex", gap: "10px", alignItems: "center" }}>
+            <button type="submit" className="primary-button" disabled={simLoading}>
+              {simLoading ? "Simulating..." : "Run Simulation"}
+            </button>
+            {simError && <span style={{ color: "#b91c1c", fontSize: "13px" }}>{simError}</span>}
+          </div>
+        </form>
       </section>
 
-      <section className="panel what-if-results">
-        <div className="what-if-heading">
-          <div>
-            <h3>Scenario comparison</h3>
-            <p>Estimated totals for {Number(areaAcres) > 0 ? Number(areaAcres).toLocaleString("en-IN") : "—"} acres.</p>
-          </div>
-          <span className="market-source-badge">₹ / quintal</span>
-        </div>
-        <div className="what-if-table-scroll">
-          <table className="what-if-table">
-            <thead>
-              <tr>
-                <th>Parameter</th>
-                {results.map((result, index) => <th key={`heading-${index}`}>Option {index + 1}: {result.crop}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th>Expected yield</th>
-                {results.map((result, index) => (
-                  <td key={`yield-${index}`}>
-                    {Number.isFinite(result.totalYieldTons) ? `${result.totalYieldTons.toLocaleString("en-IN", { maximumFractionDigits: 1 })} tonnes total` : "—"}
-                  </td>
+      {results.length > 0 && (
+        <>
+          {/* Winner Highlights */}
+          <section className="panel" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "12px" }}>
+            <div style={{ background: "#f0fdf4", border: "1px solid #86efac", borderRadius: "10px", padding: "12px" }}>
+              <span style={{ fontSize: "11px", fontWeight: 700, color: "#166534", textTransform: "uppercase" }}>Best by Profit</span>
+              <strong style={{ display: "block", fontSize: "18px", color: "#0f172a", marginTop: "4px" }}>{highlights.bestByProfit || "—"}</strong>
+            </div>
+            <div style={{ background: "#eff6ff", border: "1px solid #93c5fd", borderRadius: "10px", padding: "12px" }}>
+              <span style={{ fontSize: "11px", fontWeight: 700, color: "#1d4ed8", textTransform: "uppercase" }}>Lowest Water Need</span>
+              <strong style={{ display: "block", fontSize: "18px", color: "#0f172a", marginTop: "4px" }}>{highlights.bestByLowestWater || "—"}</strong>
+            </div>
+            <div style={{ background: "#fefce8", border: "1px solid #fde047", borderRadius: "10px", padding: "12px" }}>
+              <span style={{ fontSize: "11px", fontWeight: 700, color: "#854d0e", textTransform: "uppercase" }}>Lowest Disease Risk</span>
+              <strong style={{ display: "block", fontSize: "18px", color: "#0f172a", marginTop: "4px" }}>{highlights.bestByLowestRisk || "—"}</strong>
+            </div>
+          </section>
+
+          {/* Side-by-Side Comparison Table */}
+          <section className="panel what-if-results">
+            <div className="what-if-heading">
+              <div>
+                <h3>Side-by-Side Scenario Comparison</h3>
+                <p>
+                  {simResult.inputs?.areaAcres} acres · {simResult.inputs?.irrigationMethod} irrigation · {simResult.inputs?.sowingMonth} ({simResult.inputs?.season}) in {simResult.inputs?.district}
+                </p>
+              </div>
+              <SourceBadge source={simResult.source} />
+            </div>
+
+            <div className="what-if-table-scroll">
+              <table className="what-if-table">
+                <thead>
+                  <tr>
+                    <th>Metric</th>
+                    {results.map((r, i) => (
+                      <th key={`col-${i}`}>Option {i + 1}: {r.crop}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th>Expected Yield (Mean ± Range)</th>
+                    {results.map((r, i) => (
+                      <td key={`yld-${i}`}>
+                        <strong>{r.expectedYield.totalMeanQtl} Qtl</strong>
+                        <small style={{ display: "block", color: "#64748b" }}>
+                          ({r.expectedYield.totalMinQtl}–{r.expectedYield.totalMaxQtl} Qtl · {r.expectedYield.meanQtlPerAcre} Qtl/ac)
+                        </small>
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <th>Water Requirement (FAO-56)</th>
+                    {results.map((r, i) => (
+                      <td key={`wat-${i}`}>
+                        <strong>{r.waterNeed.cropEtcMm} mm ETc</strong>
+                        <small style={{ display: "block", color: "#64748b" }}>
+                          Gross applied: {r.waterNeed.grossIrrigationMm} mm ({r.waterNeed.efficiencyPercent}% eff.)
+                        </small>
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <th>Disease Risk (0–100)</th>
+                    {results.map((r, i) => (
+                      <td key={`rsk-${i}`}>
+                        <strong style={{ color: r.diseaseRisk.score >= 60 ? "#b91c1c" : r.diseaseRisk.score >= 35 ? "#b45309" : "#15803d" }}>
+                          {r.diseaseRisk.score}/100 ({r.diseaseRisk.level})
+                        </strong>
+                        <small style={{ display: "block", color: "#64748b" }}>
+                          {r.diseaseRisk.drivers?.[0] || ""}
+                        </small>
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <th>Expected Price (Mean ± Std)</th>
+                    {results.map((r, i) => (
+                      <td key={`prc-${i}`}>
+                        <strong>₹{r.expectedPrice.meanPerQtl.toLocaleString("en-IN")} / Q</strong>
+                        <small style={{ display: "block", color: "#64748b" }}>
+                          ±₹{r.expectedPrice.stdPerQtl} {r.expectedPrice.mspPerQtl ? `· MSP ₹${r.expectedPrice.mspPerQtl}` : ""}
+                        </small>
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <th>Cultivation Cost</th>
+                    {results.map((r, i) => (
+                      <td key={`cst-${i}`}>
+                        {formatScenarioCurrency(r.costOfCultivation.total)}
+                        <small style={{ display: "block", color: "#64748b" }}>₹{r.costOfCultivation.perAcre.toLocaleString("en-IN")}/ac</small>
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <th>Expected Revenue</th>
+                    {results.map((r, i) => <td key={`rev-${i}`}>{formatScenarioCurrency(r.expectedRevenue)}</td>)}
+                  </tr>
+                  <tr className="what-if-profit-row">
+                    <th>Expected Profit &amp; ROI</th>
+                    {results.map((r, i) => (
+                      <td key={`prf-${i}`}>
+                        <strong style={{ color: r.expectedProfit >= 0 ? "#166534" : "#b91c1c" }}>
+                          {formatScenarioCurrency(r.expectedProfit)}
+                        </strong>
+                        <small style={{ display: "block", color: "#475569" }}>ROI: {r.roiPercent}%</small>
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Recharts BarChart */}
+          <section className="panel">
+            <h3 style={{ margin: "0 0 12px 0", color: "#166534" }}>Financial Comparison (Revenue vs Cost vs Profit)</h3>
+            <div style={{ width: "100%", height: 270 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 10, right: 20, bottom: 5, left: 10 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="crop" />
+                  <YAxis tickFormatter={(v) => `₹${Math.round(v / 1000)}k`} />
+                  <Tooltip formatter={(val) => formatScenarioCurrency(Number(val))} />
+                  <Legend />
+                  <Bar dataKey="Revenue" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Cost" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Profit" fill="#16a34a" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+
+          {/* Explicit Model Assumptions */}
+          {Array.isArray(simResult.assumptions) && (
+            <section className="panel" style={{ background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+              <h4 style={{ margin: "0 0 8px 0", fontSize: "14px", color: "#334155" }}>Simulation Assumptions &amp; Transparency</h4>
+              <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#475569", lineHeight: 1.55 }}>
+                {simResult.assumptions.map((a, idx) => (
+                  <li key={idx}>{a}</li>
                 ))}
-              </tr>
-              <tr>
-                <th>Water requirement</th>
-                {results.map((result, index) => <td key={`water-${index}`}>{result.waterNeed}</td>)}
-              </tr>
-              <tr>
-                <th>Disease risk</th>
-                {results.map((result, index) => <td key={`risk-${index}`}>{result.diseaseRisk}</td>)}
-              </tr>
-              <tr>
-                <th>Expected price</th>
-                {results.map((result, index) => (
-                  <td key={`price-${index}`}>
-                    {Number.isFinite(result.pricePerQuintal)
-                      ? `${formatMandiPrice(result.pricePerQuintal)} / quintal${result.usesManualPrice ? " · manual" : ""}`
-                      : "Unavailable"}
-                  </td>
-                ))}
-              </tr>
-              <tr>
-                <th>Estimated revenue</th>
-                {results.map((result, index) => <td key={`revenue-${index}`}>{formatScenarioCurrency(result.estimatedRevenue)}</td>)}
-              </tr>
-              <tr>
-                <th>Estimated cost</th>
-                {results.map((result, index) => <td key={`cost-${index}`}>{formatScenarioCurrency(result.estimatedCost)}</td>)}
-              </tr>
-              <tr className="what-if-profit-row">
-                <th>Estimated profit</th>
-                {results.map((result, index) => <td key={`profit-${index}`}>{formatScenarioCurrency(result.estimatedProfit)}</td>)}
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        {preferredScenario ? (
-          <div className="what-if-recommendation" role="status">
-            <CheckCircle2 size={19} />
-            <p>
-              <strong>{preferredScenario.crop} has the higher estimated profit</strong> under the assumptions above.
-              It is marked {preferredScenario.waterNeed.toLocaleLowerCase()} water need and {preferredScenario.diseaseRisk.toLocaleLowerCase()} disease risk; compare those trade-offs before deciding.
-            </p>
-          </div>
-        ) : canRecommend ? (
-          <p className="what-if-note" role="status">Both options have the same estimated profit under the current assumptions.</p>
-        ) : (
-          <p className="what-if-note" role="status">Load a mandi price or enter a price override for both crops to compare profit.</p>
-        )}
-        <p className="what-if-disclaimer">
-          Example yields, costs, water needs, and disease risks are editable planning assumptions, not predictions.
-          Revenue uses reported modal prices (₹ / quintal) and 10 quintals per tonne; actual sale prices, yields, and costs may differ.
-        </p>
-      </section>
+              </ul>
+            </section>
+          )}
+        </>
+      )}
     </div>
   );
 }
 
 function NextBestActionPanel({ farm }) {
-  const { weather, loading: weatherLoading, error: weatherError, retry: retryWeather } = useWeather(
-    farm?.location,
-    farm?.state,
-    farm?.latitude,
-    farm?.longitude,
-    farm?._id
-  );
-  const [recordsState, setRecordsState] = useState({ loading: true, error: "", records: [] });
-  const [historyState, setHistoryState] = useState({ key: "", error: "", records: [] });
+  const [actions, setActions] = useState([]);
+  const [meta, setMeta] = useState({ district: "", activeCrop: "", source: "official_dataset" });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let active = true;
-    api.get("/records")
-      .then((response) => {
+    setLoading(true);
+    setError("");
+    api.get("/actions/next", { params: farm?._id ? { farmId: farm._id } : {} })
+      .then((res) => {
         if (!active) return;
-        const records = Array.isArray(response?.data?.records)
-          ? response.data.records.filter((record) => record && typeof record === "object")
-          : [];
-        setRecordsState({ loading: false, error: "", records });
+        setActions(Array.isArray(res.data?.actions) ? res.data.actions : []);
+        setMeta({
+          district: res.data?.district || farm?.district || "Raichur",
+          activeCrop: res.data?.activeCrop || "",
+          source: res.data?.source || "official_dataset"
+        });
       })
-      .catch((requestError) => {
-        if (active) {
-          setRecordsState({
-            loading: false,
-            error: requestError.response?.data?.message || "Farm history could not be loaded.",
-            records: []
-          });
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [refreshKey]);
-
-  const latestRecord = useMemo(() => (
-    recordsState.records
-      .filter((record) => record.cropName)
-      .slice()
-      .sort((left, right) => (
-        new Date(right.date || right.createdAt).getTime()
-        - new Date(left.date || left.createdAt).getTime()
-      ))[0] || null
-  ), [recordsState.records]);
-  const currentCrop = latestRecord?.cropName || "";
-  const historyKey = farm?.state && currentCrop
-    ? `${farm.state}|${currentCrop}`
-    : "";
-
-  useEffect(() => {
-    if (!historyKey) return undefined;
-
-    let active = true;
-    const [requestedState, requestedCrop] = historyKey.split("|");
-    api.get("/market/prices/history", {
-      params: { state: requestedState, commodity: requestedCrop }
-    })
-      .then((response) => {
-        if (!active) return;
-        const records = Array.isArray(response?.data?.records)
-          ? response.data.records.filter((record) => record && typeof record === "object")
-          : [];
-        setHistoryState({ key: historyKey, error: "", records });
+      .catch((err) => {
+        if (active) setError(err.response?.data?.message || "Could not load action recommendations.");
       })
-      .catch((requestError) => {
-        if (active) {
-          setHistoryState({
-            key: historyKey,
-            error: requestError.response?.data?.message || "Market price history could not be loaded.",
-            records: []
-          });
-        }
+      .finally(() => {
+        if (active) setLoading(false);
       });
 
-    return () => {
-      active = false;
-    };
-  }, [historyKey, refreshKey]);
+    return () => { active = false; };
+  }, [farm?._id, farm?.district, refreshKey]);
 
-  const marketHistory = historyState.key === historyKey ? historyState.records : [];
-  const orderedMarketHistory = marketHistory
-    .filter((record) => Number.isFinite(record.modalPrice) && dateForChart(record.arrivalDate))
-    .slice()
-    .sort((left, right) => dateForChart(left.arrivalDate).localeCompare(dateForChart(right.arrivalDate)));
-  const firstMarketPrice = orderedMarketHistory[0]?.modalPrice;
-  const latestMarketPrice = orderedMarketHistory[orderedMarketHistory.length - 1]?.modalPrice;
-  const marketChangePercent = orderedMarketHistory.length > 1 && firstMarketPrice > 0
-    ? ((latestMarketPrice - firstMarketPrice) / firstMarketPrice) * 100
-    : null;
-
-  const actions = useMemo(() => {
-    const items = [];
-    const todayForecast = weather?.daily?.[0];
-    const rainChance = Number(todayForecast?.precipitationProbabilityPercent);
-    const expectedRain = Number(todayForecast?.rainfallMm);
-    const humidity = Number(weather?.current?.humidityPercent);
-
-    if (!farm?.location) {
-      items.push({
-        priority: "Medium",
-        timing: "When available",
-        title: "Add your farm location",
-        detail: "A farm location is needed to generate weather-aware irrigation and crop-inspection reminders.",
-        source: "Farm profile",
-        icon: MapIcon
-      });
-    } else if (todayForecast && ((Number.isFinite(rainChance) && rainChance >= 60) || expectedRain >= 5)) {
-      items.push({
-        priority: "High",
-        timing: "Before the next irrigation",
-        title: "Review irrigation timing",
-        detail: `Today's forecast reports ${Number.isFinite(rainChance) ? `${rainChance}% rain chance` : "rain"}${Number.isFinite(expectedRain) ? ` and ${expectedRain} mm expected rainfall` : ""}. Check field moisture before watering; defer only if local conditions show it is not needed.`,
-        source: "5-day weather forecast",
-        icon: Droplets
-      });
-    }
-
-    if (Number.isFinite(humidity) && humidity >= 80) {
-      items.push({
-        priority: "Medium",
-        timing: "Today",
-        title: "Inspect crops for disease symptoms",
-        detail: `Relative humidity is ${humidity}%. Inspect leaves and stems; humidity alone does not confirm a disease, so identify symptoms before treating.`,
-        source: "Current weather",
-        icon: ShieldAlert
-      });
-    }
-
-    if (marketChangePercent !== null && Math.abs(marketChangePercent) >= 5) {
-      items.push({
-        priority: "Medium",
-        timing: "This week",
-        title: marketChangePercent > 0 ? `Review the rising ${currentCrop} price` : `Review the falling ${currentCrop} price`,
-        detail: `Reported modal prices changed ${marketChangePercent > 0 ? "+" : ""}${marketChangePercent.toFixed(1)}% across the available history (${formatMandiPrice(firstMarketPrice)} to ${formatMandiPrice(latestMarketPrice)} / quintal). Compare current local mandi quotes before selling.`,
-        source: "Mandi Price API history",
-        icon: TrendingUp
-      });
-    }
-
-    const missingSoilData = ["ph", "nitrogen", "phosphorus", "potassium"]
-      .filter((field) => farm?.[field] === null || farm?.[field] === undefined);
-    if (missingSoilData.length) {
-      items.push({
-        priority: "Medium",
-        timing: "When available",
-        title: "Add recent soil test readings",
-        detail: `The farm profile is missing ${missingSoilData.map((field) => field.toUpperCase()).join(", ")}. Adding test results can make future crop guidance more specific.`,
-        source: "Farm profile",
-        icon: Sprout
-      });
-    }
-
-    if (!latestRecord) {
-      items.push({
-        priority: "Low",
-        timing: "This week",
-        title: "Record the current crop and latest activity",
-        detail: "A recent planting or crop-care record helps connect future price and action suggestions to the right crop.",
-        source: "Farm History",
-        icon: History
-      });
-    }
-
-    if (weatherError && !weather) {
-      items.push({
-        priority: "Low",
-        timing: "When available",
-        title: "Weather data is unavailable",
-        detail: weatherError,
-        source: "Weather service",
-        icon: CloudSun
-      });
-    }
-
-    if (!items.length) {
-      items.push({
-        priority: "Low",
-        timing: "This week",
-        title: "Continue routine monitoring",
-        detail: "No elevated weather or market-price signals were found in the available data. Continue regular field checks and update farm records.",
-        source: "Current farm signals",
-        icon: CheckCircle2
-      });
-    }
-
-    const priorityOrder = { High: 0, Medium: 1, Low: 2 };
-    return items.sort((left, right) => priorityOrder[left.priority] - priorityOrder[right.priority]);
-  }, [
-    currentCrop,
-    farm,
-    firstMarketPrice,
-    latestMarketPrice,
-    marketChangePercent,
-    latestRecord,
-    weather,
-    weatherError
-  ]);
-
-  const refreshSignals = () => {
-    setRefreshKey((current) => current + 1);
-    retryWeather();
+  const iconForCategory = (category = "") => {
+    const c = category.toLowerCase();
+    if (c.includes("irrigation")) return Droplets;
+    if (c.includes("protection") || c.includes("disease")) return ShieldAlert;
+    if (c.includes("market")) return TrendingUp;
+    if (c.includes("soil")) return FlaskConical;
+    return Sprout;
   };
 
   return (
     <div className="next-action-dashboard">
       <section className="panel next-action-toolbar">
         <div>
-          <h3>Next-best-action plan</h3>
-          <p>Suggested priorities for the next 7 days, based on the farm profile, weather, history and available mandi trends.</p>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <h3 style={{ margin: 0 }}>Next-Best-Action Decision Engine</h3>
+            <SourceBadge source={meta.source} />
+          </div>
+          <p>Deterministic rules combining weather forecast, soil assessment, crop growth stage, disease risk, and APMC MSP benchmarks.</p>
         </div>
-        <button className="secondary-button" type="button" onClick={refreshSignals}>
-          Refresh signals
+        <button className="secondary-button" type="button" onClick={() => setRefreshKey((k) => k + 1)} disabled={loading}>
+          {loading ? "Refreshing..." : "Refresh signals"}
         </button>
       </section>
 
-      {(recordsState.error || historyState.key === historyKey && historyState.error) && (
-        <p className="next-action-source-warning" role="status">
-          {[recordsState.error, historyState.key === historyKey ? historyState.error : ""].filter(Boolean).join(" ")}
-        </p>
+      {error && (
+        <div className="risk-box" role="alert">
+          <ShieldAlert size={18} />
+          <div><strong>Action engine unavailable</strong><p>{error}</p></div>
+        </div>
       )}
 
       <section className="panel next-action-plan">
         <div className="what-if-heading">
           <div>
-            <h3>Suggested action plan</h3>
-            <p>
-              {[farm?.location, farm?.state, currentCrop ? `Current crop: ${currentCrop}` : ""]
-                .filter(Boolean)
-                .join(" · ") || "Add farm details to personalize this plan."}
-            </p>
+            <h3>Top Priority Actions ({actions.length})</h3>
+            <p>{[farm?.farmName, meta.district, meta.activeCrop ? `Crop: ${meta.activeCrop}` : ""].filter(Boolean).join(" · ")}</p>
           </div>
-          {(recordsState.loading || weatherLoading || (historyKey && historyState.key !== historyKey)) && (
-            <span className="status-pill" role="status">Updating farm signals...</span>
-          )}
+          {loading && <span className="status-pill" role="status">Evaluating farm signals...</span>}
         </div>
         <div className="next-action-list">
-          {actions.map((action, index) => {
-            const Icon = action.icon;
+          {actions.map((action) => {
+            const Icon = iconForCategory(action.category);
             return (
-              <article className="next-action-card" key={`${action.title}-${index}`}>
+              <article className="next-action-card" key={action.id || action.title}>
                 <div className="next-action-icon"><Icon size={20} /></div>
-                <div className="next-action-copy">
+                <div className="next-action-copy" style={{ width: "100%" }}>
                   <div className="next-action-card-heading">
                     <strong>{action.title}</strong>
-                    <span className={`next-action-priority priority-${action.priority.toLocaleLowerCase()}`}>
-                      {action.priority}
-                    </span>
+                    <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                      <SourceBadge source={action.source || "official_dataset"} />
+                      <span className={`next-action-priority priority-${String(action.priority || "medium").toLowerCase()}`}>
+                        {action.priority}
+                      </span>
+                    </div>
                   </div>
-                  <p>{action.detail}</p>
-                  <small>{action.timing} · Source: {action.source}</small>
+                  <p>{action.reason}</p>
+                  {Array.isArray(action.evidence) && action.evidence.length > 0 && (
+                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "4px", marginBottom: "4px" }}>
+                      {action.evidence.map((ev, idx) => (
+                        <span key={idx} style={{ fontSize: "11px", background: "#f1f5f9", color: "#334155", padding: "2px 8px", borderRadius: "6px" }}>
+                          {ev}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <small>{action.dueBy} · Category: {action.category}</small>
                 </div>
               </article>
             );
           })}
         </div>
         <p className="next-action-disclaimer">
-          These are decision-support reminders from available farm data, not diagnoses or guaranteed prescriptions.
-          Confirm field conditions and local agronomic guidance before acting.
+          Deterministic decision-support guidance computed from current farm data. Confirm local field conditions before field interventions.
         </p>
       </section>
     </div>

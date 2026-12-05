@@ -21,6 +21,8 @@ import officerRoutes from "./routes/officerRoutes.js";
 import calendarRoutes from "./routes/calendarRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
 import datasetRoutes from "./routes/datasetRoutes.js";
+import actionRoutes from "./routes/actionRoutes.js";
+import simulationRoutes from "./routes/simulationRoutes.js";
 
 export function validateSecurityConfig() {
   const isTestEnv = process.env.NODE_ENV === "test";
@@ -131,6 +133,8 @@ export function createApp() {
   app.use("/api/calendar", calendarRoutes);
   app.use("/api/reports", reportRoutes);
   app.use("/api/datasets", datasetRoutes);
+  app.use("/api/actions", actionRoutes);
+  app.use("/api/simulate", simulationRoutes);
 
   // Global async/sync error handler — never expose stack traces to clients
   app.use((err, req, res, next) => {

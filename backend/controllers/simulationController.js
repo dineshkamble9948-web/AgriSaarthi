@@ -1,0 +1,57 @@
+import { z } from "zod";
+import { runFarmSimulation } from "../services/simulationService.js";
+import { formatZodError } from "../validators/schemas.js";
+
+const simulationSchema = z.object({
+  options: z
+    .array(
+      z.object({
+        crop: z.string().trim().min(1, "Each crop option requires a crop name.").max(80),
+        costPerAcre: z.preprocess(
+          (val) => (val === "" || val === undefined || val === null ? undefined : Number(val)),
+          z.number().min(0).optional()
+        ),
+        priceOverride: z.preprocess(
+          (val) => (val === "" || val === undefined || val === null ? undefined : Number(val)),
+          z.number().min(0).optional()
+        )
+      })
+    )
+    .min(1, "Provide at least 1 crop option to simulate.")
+    .max(3, "You can compare up to 3 crop options at a time."),
+  area: z.preprocess(
+    (val) => Number(val),
+    z.number({ invalid_type_error: "Area must be a positive number." }).gt(0, "Area must be greater than 0.")
+  ),
+  irrigationMethod: z.enum(["Drip", "Sprinkler", "Flood", "Rainfed"]).default("Drip"),
+  sowingMonth: z
+    .enum([
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ])
+    .default("June"),
+  district: z.string().trim().max(100).optional(),
+  state: z.string().trim().max(100).optional()
+});
+
+export const simulateFarm = (req, res) => {
+  const parsed = simulationSchema.safeParse(req.body || {});
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: formatZodError(parsed.error)
+    });
+  }
+
+  const { options, area, irrigationMethod, sowingMonth, district, state } = parsed.data;
+  const output = runFarmSimulation({
+    options,
+    area,
+    irrigationMethod,
+    sowingMonth,
+    district: district || req.user?.district || "Raichur",
+    state: state || req.user?.state || "Karnataka"
+  });
+
+  return res.status(200).json(output);
+};

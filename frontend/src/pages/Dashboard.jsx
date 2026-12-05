@@ -1,18 +1,15 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   Sprout,
   MapPin,
   TrendingUp,
   Droplets,
-  ArrowUpRight,
   Activity,
   AlertTriangle,
   CloudSun,
   CheckCircle2,
-  HelpCircle,
-  X,
-  Layers,
-  Compass
+  Lightbulb,
+  X
 } from "lucide-react";
 
 import {
@@ -26,7 +23,9 @@ import {
   ResponsiveContainer
 } from "recharts";
 
+import api from "../services/api";
 import StatCard from "../components/StatCard";
+import SourceBadge from "../components/SourceBadge";
 import useWeather from "../hooks/useWeather";
 import formatWeatherTime from "../utils/formatWeatherTime";
 import { useLanguage } from "../utils/LanguageContext";
@@ -44,6 +43,10 @@ export default function Dashboard({ setActivePage, farm, user }) {
 
   const [selectedCrop, setSelectedCrop] = useState(farm?.currentCrop || "cotton");
   const [showMoistureModal, setShowMoistureModal] = useState(false);
+  const [actionsData, setActionsData] = useState({ loading: true, actions: [], source: "official_dataset" });
+  const [cropCycles, setCropCycles] = useState([]);
+  const [alerts, setAlerts] = useState([]);
+  const [marketTickers, setMarketTickers] = useState([]);
   const [fieldMoistureRecord, setFieldMoistureRecord] = useState(() => {
     if (!farm?._id) return null;
     try {
@@ -63,9 +66,61 @@ export default function Dashboard({ setActivePage, farm, user }) {
   );
   const currentWeather = weather?.current;
 
-  // 1. Authenticated Soil Moisture Calculation (Agro-Climatic Water Balance)
+  // Fetch Today's Actions, Crop Cycle Progress, Alerts, and District Market Ticker
+  useEffect(() => {
+    let active = true;
+
+    api.get("/actions/next", { params: farm?._id ? { farmId: farm._id } : {} })
+      .then((res) => {
+        if (!active) return;
+        setActionsData({
+          loading: false,
+          actions: Array.isArray(res.data?.actions) ? res.data.actions : [],
+          source: res.data?.source || "official_dataset"
+        });
+      })
+      .catch(() => {
+        if (active) setActionsData((prev) => ({ ...prev, loading: false }));
+      });
+
+    if (farm?._id) {
+      api.get(`/farms/${farm._id}/crops`)
+        .then((res) => {
+          if (active && Array.isArray(res.data?.cycles)) setCropCycles(res.data.cycles);
+        })
+        .catch(() => {});
+
+      api.get(`/farms/${farm._id}/alerts`)
+        .then((res) => {
+          if (active && Array.isArray(res.data?.alerts)) setAlerts(res.data.alerts);
+        })
+        .catch(() => {});
+    }
+
+    api.get("/market/ticker", { params: { district: districtName } })
+      .then((res) => {
+        if (active && Array.isArray(res.data?.tickers)) setMarketTickers(res.data.tickers.slice(0, 4));
+      })
+      .catch(() => {});
+
+    return () => { active = false; };
+  }, [farm?._id, districtName]);
+
+  const activeCycle = cropCycles.find((c) => !c.actualHarvestDate) || cropCycles[0] || null;
+  const cycleProgress = useMemo(() => {
+    if (!activeCycle?.sowingDate || !activeCycle?.expectedHarvestDate) return null;
+    const start = new Date(activeCycle.sowingDate).getTime();
+    const end = new Date(activeCycle.expectedHarvestDate).getTime();
+    const now = Date.now();
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+    const pct = Math.max(0, Math.min(100, Math.round(((now - start) / (end - start)) * 100)));
+    const daysElapsed = Math.max(0, Math.round((now - start) / 86400000));
+    const totalDays = Math.max(1, Math.round((end - start) / 86400000));
+    return { pct, daysElapsed, totalDays };
+  }, [activeCycle]);
+
+  // Agro-climatic soil moisture calculation
   const soilMoisture = useMemo(() => {
-    // If farmer logged a physical field observation today, respect their verified reading
     if (fieldMoistureRecord) {
       return {
         percent: fieldMoistureRecord.percent,
@@ -74,22 +129,16 @@ export default function Dashboard({ setActivePage, farm, user }) {
         subtitle: "Field-Verified In-Situ Observation",
         trend: "Field-Verified",
         isFieldLogged: true,
-        loggedAt: fieldMoistureRecord.timestamp,
-        modelName: "Farmer In-Field Ribbon / Ball Test",
         awcMm: fieldMoistureRecord.awcMm || 180,
         recommendation: fieldMoistureRecord.recommendation
       };
     }
 
     const normSoil = String(soilText).toLowerCase();
-    let awcMm = 180; // Available Water Capacity (mm/m) from Sujala-3 LRI
-    if (normSoil.includes("black") || normSoil.includes("clay") || normSoil.includes("vertisol")) {
-      awcMm = 200;
-    } else if (normSoil.includes("red") || normSoil.includes("loam") || normSoil.includes("alluvial")) {
-      awcMm = 140;
-    } else if (normSoil.includes("sandy") || normSoil.includes("laterite")) {
-      awcMm = 90;
-    }
+    let awcMm = 180;
+    if (normSoil.includes("black") || normSoil.includes("clay") || normSoil.includes("vertisol")) awcMm = 200;
+    else if (normSoil.includes("red") || normSoil.includes("loam") || normSoil.includes("alluvial")) awcMm = 140;
+    else if (normSoil.includes("sandy") || normSoil.includes("laterite")) awcMm = 90;
 
     const tempC = currentWeather?.temperatureC ?? 28;
     const humidity = currentWeather?.humidityPercent ?? 65;
@@ -99,33 +148,18 @@ export default function Dashboard({ setActivePage, farm, user }) {
     let base = 58;
     if (humidity > 75) base += 12;
     else if (humidity < 40) base -= 14;
-
     if (tempC > 34) base -= 10;
     else if (tempC < 24) base += 5;
-
     if (recentRainMm > 15) base = Math.min(92, base + 25);
     else if (recentRainMm > 5) base = Math.min(82, base + 12);
     else if (precipProb > 50) base = Math.min(75, base + 6);
 
     const calculatedMoisture = Math.max(22, Math.min(92, Math.round(base)));
-
     let status = "Optimal";
     let color = "blue";
-    let recommendation = "Root-zone moisture is in the optimal range (50-75% AWC). No immediate irrigation needed.";
-
-    if (calculatedMoisture < 35) {
-      status = "Critical Deficit";
-      color = "orange";
-      recommendation = "Root-zone moisture is depleted below 35% threshold. Schedule irrigation to protect crop vigor.";
-    } else if (calculatedMoisture < 50) {
-      status = "Depleting";
-      color = "orange";
-      recommendation = "Soil moisture is declining below optimal 50% threshold. Plan light irrigation within 24-48 hours.";
-    } else if (calculatedMoisture > 80) {
-      status = "High Moisture";
-      color = "green";
-      recommendation = "Soil is near field capacity following precipitation. Postpone irrigation and monitor drainage.";
-    }
+    if (calculatedMoisture < 35) { status = "Critical Deficit"; color = "orange"; }
+    else if (calculatedMoisture < 50) { status = "Depleting"; color = "orange"; }
+    else if (calculatedMoisture > 80) { status = "High Moisture"; color = "green"; }
 
     return {
       percent: calculatedMoisture,
@@ -134,20 +168,17 @@ export default function Dashboard({ setActivePage, farm, user }) {
       subtitle: t("agroClimaticWaterBalance"),
       trend: t("waterBalanceModel"),
       isFieldLogged: false,
-      modelName: "Agro-Climatic Water Balance (Sujala-3 + Weather)",
-      awcMm,
-      recommendation
+      awcMm
     };
   }, [soilText, currentWeather, weather, fieldMoistureRecord, t]);
 
-  // 2. Official Expected Yield Benchmark & Historical Trends (DES Karnataka)
+  // Expected Yield Benchmark (DES Karnataka)
   const yieldBenchmark = useMemo(() => {
     const districtsData = districtCropYieldBenchmarks.districts || {};
     const matchedDistKey = Object.keys(districtsData).find(
       (d) => d.toLowerCase() === districtName.toLowerCase()
     ) || "Raichur";
     const distCrops = districtsData[matchedDistKey] || districtsData["Raichur"] || {};
-
     const availableCrops = Object.keys(distCrops).map((key) => ({
       key,
       name: distCrops[key].name || key.charAt(0).toUpperCase() + key.slice(1)
@@ -160,37 +191,21 @@ export default function Dashboard({ setActivePage, farm, user }) {
 
     const cropRecord = distCrops[matchedCropKey] || {
       name: "Cotton",
-      season: "Kharif",
       avg_yield_quintals_acre: 7.89,
       avg_yield_tonnes_acre: 0.789,
       pop_potential_quintals_acre: 15.0,
       pop_potential_tonnes_acre: 1.5,
-      trend_series: [
-        { year: "2010", districtYieldQtlAcre: 8.3, popPotentialQtlAcre: 15.0 },
-        { year: "2011", districtYieldQtlAcre: 7.3, popPotentialQtlAcre: 15.0 },
-        { year: "2012", districtYieldQtlAcre: 13.2, popPotentialQtlAcre: 15.0 },
-        { year: "2013", districtYieldQtlAcre: 12.0, popPotentialQtlAcre: 15.0 },
-        { year: "2014", districtYieldQtlAcre: 11.7, popPotentialQtlAcre: 15.0 },
-        { year: "Target (POP)", districtYieldQtlAcre: 7.89, popPotentialQtlAcre: 15.0 }
-      ]
+      trend_series: []
     };
-
-    const totalExpectedQtl = +(cropRecord.avg_yield_quintals_acre * farmAreaAcres).toFixed(1);
-    const totalExpectedTonnes = +(cropRecord.avg_yield_tonnes_acre * farmAreaAcres).toFixed(2);
-    const totalPopQtl = +(cropRecord.pop_potential_quintals_acre * farmAreaAcres).toFixed(1);
-    const totalPopTonnes = +(cropRecord.pop_potential_tonnes_acre * farmAreaAcres).toFixed(2);
 
     return {
       district: matchedDistKey,
       cropKey: matchedCropKey,
       name: cropRecord.name,
-      season: cropRecord.season,
       avgYieldQtlAcre: cropRecord.avg_yield_quintals_acre,
       popPotentialQtlAcre: cropRecord.pop_potential_quintals_acre,
-      totalExpectedQtl,
-      totalExpectedTonnes,
-      totalPopQtl,
-      totalPopTonnes,
+      totalExpectedQtl: +(cropRecord.avg_yield_quintals_acre * farmAreaAcres).toFixed(1),
+      totalExpectedTonnes: +(cropRecord.avg_yield_tonnes_acre * farmAreaAcres).toFixed(2),
       trendSeries: cropRecord.trend_series || [],
       availableCrops
     };
@@ -213,19 +228,17 @@ export default function Dashboard({ setActivePage, farm, user }) {
   };
 
   const handleResetToModel = () => {
-    if (farm?._id) {
-      localStorage.removeItem(`agrisaarthi_field_moisture_${farm._id}`);
-    }
+    if (farm?._id) localStorage.removeItem(`agrisaarthi_field_moisture_${farm._id}`);
     setFieldMoistureRecord(null);
     setShowMoistureModal(false);
   };
 
   return (
-    <div className="dashboard">
+    <div className="dashboard" style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
       <section className="welcome-section">
         <div>
           <span className="welcome-label">{t("farmOverview")}</span>
-          <h1>{t("goodDay")}, {user?.name?.split(" ")[0] || "Farmer"}! 👋</h1>
+          <h1>{t("goodDay")}, {user?.name?.split(" ")[0] || "Farmer"}!</h1>
           <p>{t("happeningToday")} {farmName} {t("today")}</p>
         </div>
 
@@ -235,34 +248,95 @@ export default function Dashboard({ setActivePage, farm, user }) {
         </div>
       </section>
 
-      <section className="stats-grid">
+      {/* 1. TODAY'S ACTIONS (Decision Centre Priority #1) */}
+      <section className="panel" aria-label="Today's Actions" style={{ borderLeft: "4px solid #16a34a" }}>
+        <div className="panel-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "12px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <Lightbulb size={20} color="#16a34a" />
+            <h2 style={{ margin: 0, fontSize: "18px", color: "#14532d" }}>Today&apos;s Actions</h2>
+            <SourceBadge source={actionsData.source} />
+          </div>
+          <div style={{ display: "flex", gap: "8px" }}>
+            <button type="button" className="secondary-button" onClick={() => setActivePage?.("What-If Simulation")}>
+              Run What-If Simulator
+            </button>
+            <button type="button" className="text-button" onClick={() => setActivePage?.("Next Best Action")}>
+              {t("viewRecommendations")}
+            </button>
+          </div>
+        </div>
+
+        {actionsData.loading ? (
+          <div className="status-pill" role="status">Computing ranked farm actions...</div>
+        ) : actionsData.actions.length > 0 ? (
+          <div style={{ display: "grid", gap: "10px" }}>
+            {actionsData.actions.slice(0, 5).map((action) => (
+              <article
+                key={action.id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-start",
+                  gap: "12px",
+                  padding: "10px 14px",
+                  borderRadius: "10px",
+                  background: "#f8fafc",
+                  border: "1px solid #e2e8f0",
+                  flexWrap: "wrap"
+                }}
+              >
+                <div style={{ flex: "1 1 280px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                    <span
+                      style={{
+                        fontSize: "11px",
+                        fontWeight: 700,
+                        textTransform: "uppercase",
+                        padding: "2px 8px",
+                        borderRadius: "999px",
+                        background: action.priority === "high" ? "#fee2e2" : action.priority === "medium" ? "#fef3c7" : "#e0f2fe",
+                        color: action.priority === "high" ? "#991b1b" : action.priority === "medium" ? "#92400e" : "#075985"
+                      }}
+                    >
+                      {action.priority}
+                    </span>
+                    <strong style={{ color: "#0f172a", fontSize: "14px" }}>{action.title}</strong>
+                  </div>
+                  <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#475569" }}>
+                    <strong>Why:</strong> {action.reason}
+                  </p>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>{action.dueBy}</span>
+                  <SourceBadge source={action.source || "official_dataset"} />
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p style={{ fontSize: "13px", color: "#64748b", margin: 0 }}>
+            No urgent actions right now. Update your farm location and crop cycle for tailored daily actions.
+          </p>
+        )}
+      </section>
+
+      {/* 2. WEATHER & FARM METRICS STRIP */}
+      <section className="stats-grid" aria-label="Weather and soil overview strip">
         <StatCard
-          title={t("totalFarmArea")}
-          value={areaText}
-          subtitle={t("registeredFarmland")}
-          icon={MapPin}
+          title={t("weatherOverview")}
+          value={
+            weatherLoading && !currentWeather
+              ? "Loading..."
+              : currentWeather
+                ? `${Math.round(currentWeather.temperatureC)}°C · ${currentWeather.humidityPercent ?? "—"}% RH`
+                : "Unavailable"
+          }
+          subtitle={currentWeather ? `${currentWeather.condition?.description || "Clear"} · ${weather?.daily?.[0]?.precipitationProbabilityPercent ?? 0}% rain chance` : (weatherError || "Check farm location")}
+          icon={CloudSun}
           color="green"
-          trend="Active"
+          trend={weather?.cacheHit ? "Cached" : "Live API"}
+          onClick={() => (weatherError ? retryWeather() : setActivePage?.("Weather Intelligence"))}
         />
-
-        <StatCard
-          title={t("soilType")}
-          value={soilText}
-          subtitle={t("fieldClassification")}
-          icon={Sprout}
-          color="blue"
-          trend="Sujala-3 LRI"
-        />
-
-        <StatCard
-          title={t("expectedYield")}
-          value={`${yieldBenchmark.totalExpectedTonnes} Tonnes (${yieldBenchmark.totalExpectedQtl} Qtl)`}
-          subtitle={`${t("desBenchmarkYield")} (${yieldBenchmark.name} • ${areaText})`}
-          icon={TrendingUp}
-          color="orange"
-          trend={t("desGovtData")}
-        />
-
         <StatCard
           title={t("soilMoisture")}
           value={`${soilMoisture.status} (${soilMoisture.percent}%)`}
@@ -272,75 +346,53 @@ export default function Dashboard({ setActivePage, farm, user }) {
           trend={soilMoisture.trend}
           onClick={() => setShowMoistureModal(true)}
         />
+        <StatCard
+          title={t("totalFarmArea")}
+          value={areaText}
+          subtitle={`${soilText} · ${districtName}`}
+          icon={MapPin}
+          color="blue"
+          trend="Sujala-3 LRI"
+        />
+        <StatCard
+          title={t("expectedYield")}
+          value={`${yieldBenchmark.totalExpectedQtl} Qtl`}
+          subtitle={`${yieldBenchmark.name} benchmark (${areaText})`}
+          icon={TrendingUp}
+          color="orange"
+          trend="DES Data"
+        />
       </section>
 
+      {/* 3. CROP-CYCLE PROGRESS & YIELD BENCHMARK */}
       <section className="dashboard-main-grid">
-        {/* Authentic Government Yield Trends & Target Panel */}
         <div className="panel yield-panel">
           <div className="panel-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px" }}>
             <div>
-              <h3 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                {t("farmPerformance")}
-                <span style={{ fontSize: "11px", fontWeight: "normal", background: "#e8f5e9", color: "#2e7d32", padding: "2px 8px", borderRadius: "12px" }}>
-                  🏛 DES Karnataka
-                </span>
-              </h3>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <h3 style={{ margin: 0 }}>{t("farmPerformance")}</h3>
+                <SourceBadge source="official_dataset" label="DES Karnataka" />
+              </div>
               <p style={{ margin: "4px 0 0", color: "#607264", fontSize: "13px" }}>
                 {t("seasonalYieldTrend")} ({yieldBenchmark.name} in {districtName})
               </p>
             </div>
-
-            {/* Crop Selector Dropdown */}
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <label htmlFor="dashboard-crop-select" style={{ fontSize: "12px", color: "#607264", fontWeight: 500 }}>
-                Crop:
-              </label>
+              <label htmlFor="dashboard-crop-select" style={{ fontSize: "12px", color: "#607264", fontWeight: 500 }}>Crop:</label>
               <select
                 id="dashboard-crop-select"
                 value={yieldBenchmark.cropKey}
                 onChange={(e) => setSelectedCrop(e.target.value)}
-                style={{
-                  padding: "6px 12px",
-                  borderRadius: "8px",
-                  border: "1px solid #c8d7cb",
-                  background: "#ffffff",
-                  fontSize: "13px",
-                  color: "#213627",
-                  fontWeight: 600,
-                  cursor: "pointer"
-                }}
+                style={{ padding: "6px 12px", borderRadius: "8px", border: "1px solid #c8d7cb", background: "#ffffff", fontSize: "13px", fontWeight: 600 }}
               >
                 {yieldBenchmark.availableCrops.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.name}
-                  </option>
+                  <option key={c.key} value={c.key}>{c.name}</option>
                 ))}
               </select>
             </div>
           </div>
 
-          <div className="chart-summary" style={{ marginTop: "16px" }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: "12px", flexWrap: "wrap" }}>
-              <h2 style={{ margin: 0, fontSize: "28px", color: "#1c2b20" }}>
-                {yieldBenchmark.totalExpectedTonnes} Tonnes
-              </h2>
-              <span style={{ fontSize: "14px", color: "#47614e", fontWeight: 500 }}>
-                ({yieldBenchmark.totalExpectedQtl} Quintals for {areaText})
-              </span>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "6px", fontSize: "12px", color: "#2e7d32", flexWrap: "wrap" }}>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontWeight: 600 }}>
-                <TrendingUp size={15} />
-                District Historical Benchmark: {yieldBenchmark.avgYieldQtlAcre} Qtl/Acre
-              </span>
-              <span style={{ color: "#8a9e8e" }}>•</span>
-              <span style={{ color: "#d97706", fontWeight: 600 }}>
-                UAS POP Potential: {yieldBenchmark.popPotentialQtlAcre} Qtl/Acre ({yieldBenchmark.totalPopTonnes} Tonnes)
-              </span>
-            </div>
-          </div>
-
-          <div className="chart-container" style={{ marginTop: "16px" }}>
+          <div className="chart-container" style={{ marginTop: "14px" }}>
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={yieldBenchmark.trendSeries} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
@@ -352,158 +404,127 @@ export default function Dashboard({ setActivePage, farm, user }) {
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e9eee9" />
                 <XAxis dataKey="year" axisLine={false} tickLine={false} tick={{ fill: "#6a7d6e", fontSize: 12 }} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fill: "#6a7d6e", fontSize: 12 }} unit=" Qtl" />
-                <Tooltip
-                  formatter={(val, name) => [
-                    `${val} Qtl / Acre`,
-                    name === "districtYieldQtlAcre" ? "DES Historical District Benchmark" : "UAS POP Target Potential"
-                  ]}
-                  labelFormatter={(lbl) => `Agricultural Year / Season: ${lbl}`}
-                  contentStyle={{ backgroundColor: "#ffffff", borderColor: "#c8d7cb", borderRadius: "8px", fontSize: "12px" }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="districtYieldQtlAcre"
-                  stroke="#26945d"
-                  strokeWidth={3}
-                  fill="url(#districtYieldGrad)"
-                  name="districtYieldQtlAcre"
-                />
-                <Line
-                  type="monotone"
-                  dataKey="popPotentialQtlAcre"
-                  stroke="#d97706"
-                  strokeWidth={2}
-                  strokeDasharray="5 5"
-                  dot={{ r: 4, fill: "#d97706" }}
-                  name="popPotentialQtlAcre"
-                />
+                <Tooltip />
+                <Area type="monotone" dataKey="districtYieldQtlAcre" stroke="#26945d" strokeWidth={3} fill="url(#districtYieldGrad)" />
+                <Line type="monotone" dataKey="popPotentialQtlAcre" stroke="#d97706" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 3 }} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "12px", fontSize: "11px", color: "#6a7d6e" }}>
-            <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span style={{ width: "12px", height: "4px", backgroundColor: "#26945d", display: "inline-block", borderRadius: "2px" }}></span>
-              DES District Benchmark (Qtl/Acre)
-            </span>
-            <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span style={{ width: "12px", height: "0px", borderTop: "2px dashed #d97706", display: "inline-block" }}></span>
-              UAS Package of Practices (POP) Potential
-            </span>
-          </div>
         </div>
 
-        {/* Live Weather Overview Panel */}
-        <div className="panel weather-panel">
-          <div className="panel-header">
-            <div>
-              <h3>{t("weatherOverview")}</h3>
-              <p>{[weather?.location?.name || farmLocation, weather?.location?.region].filter(Boolean).join(", ")}</p>
+        {/* Crop-Cycle Progress Card */}
+        <div className="panel" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "12px" }}>
+          <div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+              <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
+                <Sprout size={18} color="#16a34a" /> Crop-Cycle Progress
+              </h3>
+              <SourceBadge source="official_dataset" label="Farm Cycle" />
             </div>
-            <CloudSun size={23} color="#26945d" />
+
+            {activeCycle && cycleProgress ? (
+              <div style={{ marginTop: "14px" }}>
+                <strong style={{ fontSize: "17px", color: "#0f172a" }}>{activeCycle.cropName}</strong>
+                <p style={{ margin: "4px 0 10px", fontSize: "13px", color: "#475569" }}>
+                  Stage: <strong>{activeCycle.currentStage || activeCycle.growthStage || "Active"}</strong> · Day {cycleProgress.daysElapsed} of {cycleProgress.totalDays}
+                </p>
+                <div style={{ height: "12px", borderRadius: "999px", background: "#e2e8f0", overflow: "hidden" }}>
+                  <div style={{ width: `${cycleProgress.pct}%`, height: "100%", background: "#16a34a" }} />
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "#64748b", marginTop: "6px" }}>
+                  <span>Sown: {new Date(activeCycle.sowingDate).toLocaleDateString()}</span>
+                  <span>{cycleProgress.pct}% elapsed</span>
+                  <span>Harvest: {new Date(activeCycle.expectedHarvestDate).toLocaleDateString()}</span>
+                </div>
+              </div>
+            ) : (
+              <div style={{ marginTop: "16px", padding: "14px", background: "#f8fafc", borderRadius: "10px", border: "1px dashed #cbd5e1" }}>
+                <p style={{ margin: 0, fontSize: "13px", color: "#475569" }}>
+                  No active crop cycle registered yet. Add your crop sowing &amp; expected harvest dates in Digital Twin to track phenological stages.
+                </p>
+                <button type="button" className="secondary-button" style={{ marginTop: "10px" }} onClick={() => setActivePage?.("Farm Digital Twin")}>
+                  Open Farm Digital Twin
+                </button>
+              </div>
+            )}
           </div>
 
-          {!farm?.location ? (
-            <p>Add a farm location to see local weather.</p>
-          ) : weatherLoading && !weather ? (
-            <div className="status-pill">Loading live weather...</div>
-          ) : weatherError && !weather ? (
-            <div className="risk-box">
-              <AlertTriangle size={18} />
-              <div>
-                <strong>Weather unavailable</strong>
-                <p>{weatherError}</p>
-                <button type="button" className="secondary-button" onClick={retryWeather}>Retry</button>
-              </div>
-            </div>
-          ) : currentWeather ? (
-            <>
-              <div className="weather-main">
-                <CloudSun size={49} color="#e7a92e" />
-                <div>
-                  <h1>{currentWeather.temperatureC == null ? "—" : Math.round(currentWeather.temperatureC)}°C</h1>
-                  <span>{currentWeather.condition?.description || currentWeather.condition || "Clear"}</span>
-                </div>
-              </div>
-
-              <div className="weather-details">
-                <div>
-                  <Droplets size={18} />
-                  <span>{t("humidity")}</span>
-                  <strong>{currentWeather.humidityPercent ?? "—"}%</strong>
-                </div>
-                <div>
-                  <CloudSun size={18} />
-                  <span>{t("windSpeed")}</span>
-                  <strong>{currentWeather.windSpeedKph ?? "—"} km/h</strong>
-                </div>
-                <div>
-                  <AlertTriangle size={18} />
-                  <span>{t("rainChance")}</span>
-                  <strong>{weather.daily?.[0]?.precipitationProbabilityPercent ?? "—"}%</strong>
-                </div>
-              </div>
-
-              <div className="weather-note">
-                <Activity size={16} />
-                <span>Source: {weather.source} • Updated {formatWeatherTime(weather.fetchedAt, weather.location?.timezoneOffsetSeconds, { hour: "2-digit", minute: "2-digit" })} local time</span>
-              </div>
-              {weatherError && (
-                <div className="weather-inline-error">
-                  <span>Refresh failed: {weatherError}</span>
-                  <button type="button" className="text-button" onClick={retryWeather}>Retry</button>
-                </div>
-              )}
-            </>
-          ) : (
-            <p>Current weather conditions are unavailable.</p>
-          )}
+          <div className="weather-note">
+            <Activity size={16} />
+            <span>{weather?.fetchedAt ? `Weather updated ${formatWeatherTime(weather.fetchedAt, weather.location?.timezoneOffsetSeconds, { hour: "2-digit", minute: "2-digit" })}` : "Weather feed synced on load"}</span>
+          </div>
         </div>
       </section>
 
-      <section className="panel alert-panel">
-        <div className="alert-icon">
-          <AlertTriangle size={21} />
+      {/* 4. ALERTS SECTION */}
+      <section className="panel" aria-label="Farm Alerts">
+        <div className="panel-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <AlertTriangle size={18} color="#d97706" />
+            <h3 style={{ margin: 0 }}>Active Farm Alerts</h3>
+          </div>
+          <SourceBadge source="live_api" label="Weather & Crop Watch" />
         </div>
-
-        <div className="alert-content">
-          <h3>{t("farmAdvisory")}</h3>
-          <p>
-            {farmName} {t("farmAdvisoryText")}
+        {alerts.length > 0 ? (
+          <div style={{ display: "grid", gap: "8px" }}>
+            {alerts.slice(0, 3).map((al, i) => (
+              <div key={al._id || i} style={{ padding: "10px 12px", borderRadius: "8px", background: "#fffbeb", border: "1px solid #fde68a", fontSize: "13px" }}>
+                <strong>{al.title}</strong> — {al.message}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+            No urgent alerts reported for {farmName}. Monitoring live weather and soil water balance.
           </p>
+        )}
+      </section>
+
+      {/* 5. MARKET TICKER STRIP */}
+      <section className="panel" aria-label="Market Ticker">
+        <div className="panel-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <TrendingUp size={18} color="#16a34a" />
+            <h3 style={{ margin: 0 }}>Live APMC Market Snapshot ({districtName})</h3>
+            <SourceBadge source="synthetic_model" label="Modelled APMC Ticker" />
+          </div>
+          <button type="button" className="text-button" onClick={() => setActivePage?.("Market Intelligence")}>
+            Open Market Intelligence
+          </button>
         </div>
 
-        <button className="text-button" onClick={() => setActivePage("Next Best Action")}>
-          {t("viewRecommendations")}
-        </button>
+        {marketTickers.length > 0 ? (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "10px" }}>
+            {marketTickers.map((item) => (
+              <div key={item.id} style={{ padding: "10px 12px", borderRadius: "8px", border: "1px solid #e2e8f0", background: "#ffffff" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <strong style={{ fontSize: "13px", color: "#0f172a" }}>{item.commodity}</strong>
+                  <span style={{ fontSize: "11px", fontWeight: 700, color: item.isAboveMsp ? "#166534" : "#991b1b" }}>
+                    {item.isAboveMsp ? `+₹${item.priceVsMspDiff}` : `-₹${Math.abs(item.priceVsMspDiff)}`} MSP
+                  </span>
+                </div>
+                <div style={{ fontSize: "16px", fontWeight: 800, color: "#0f172a", marginTop: "4px" }}>
+                  ₹{Number(item.modalPrice).toLocaleString("en-IN")} <span style={{ fontSize: "11px", fontWeight: 500, color: "#64748b" }}>/ Q</span>
+                </div>
+                <div style={{ fontSize: "11px", color: "#64748b", marginTop: "2px" }}>
+                  {item.market} · {item.arrivalDate}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>Loading market ticker...</p>
+        )}
       </section>
 
       {/* In-Field Soil Moisture Assessment & Logger Modal */}
       {showMoistureModal && (
         <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.5)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 1000,
-            padding: "16px"
-          }}
+          style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0, 0, 0, 0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: "16px" }}
           onClick={() => setShowMoistureModal(false)}
         >
           <div
-            style={{
-              backgroundColor: "#ffffff",
-              borderRadius: "16px",
-              padding: "24px",
-              maxWidth: "520px",
-              width: "100%",
-              boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)"
-            }}
+            style={{ backgroundColor: "#ffffff", borderRadius: "16px", padding: "24px", maxWidth: "520px", width: "100%" }}
             onClick={(e) => e.stopPropagation()}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px" }}>
@@ -513,85 +534,26 @@ export default function Dashboard({ setActivePage, farm, user }) {
                   In-Field Soil Moisture Assessment
                 </h3>
                 <p style={{ margin: "4px 0 0", color: "#6a7d6e", fontSize: "13px" }}>
-                  ICAR & USDA Feel and Appearance Soil Moisture Guide
+                  ICAR &amp; USDA Feel and Appearance Soil Moisture Guide
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowMoistureModal(false)}
-                style={{ background: "none", border: "none", cursor: "pointer", color: "#8a9e8e", padding: "4px" }}
-              >
+              <button type="button" onClick={() => setShowMoistureModal(false)} aria-label="Close moisture modal" style={{ background: "none", border: "none", cursor: "pointer", color: "#8a9e8e", padding: "4px" }}>
                 <X size={20} />
               </button>
             </div>
 
             <div style={{ backgroundColor: "#f4f8f4", padding: "14px", borderRadius: "10px", fontSize: "13px", color: "#284430", marginBottom: "16px", lineHeight: "1.5" }}>
-              <strong>Scientific Water Balance:</strong> Current estimate of <strong>{soilMoisture.percent}%</strong> is calculated from <strong>Karnataka Sujala-3 LRI</strong> soil water holding capacity (<em>{soilMoisture.awcMm} mm/m AWC for {soilText}</em>) and live precipitation. No electronic IoT sensor probe is installed on this field.
+              <strong>Scientific Water Balance:</strong> Current estimate of <strong>{soilMoisture.percent}%</strong> uses Sujala-3 LRI available water capacity ({soilMoisture.awcMm} mm/m) and live weather. No IoT sensor probe is assumed.
             </div>
 
-            <h4 style={{ margin: "0 0 10px", fontSize: "14px", color: "#19281e" }}>Physical Field Test Methods:</h4>
-            <div style={{ display: "grid", gap: "10px", fontSize: "13px", color: "#47614e", marginBottom: "18px" }}>
-              <div style={{ padding: "10px", border: "1px solid #e2ebe3", borderRadius: "8px" }}>
-                <strong>1. Squeeze Ball Test:</strong> Take a handful of topsoil from 15 cm root-zone depth and squeeze firmly.
-                <ul style={{ margin: "6px 0 0", paddingLeft: "20px" }}>
-                  <li><strong>Crumbles / Powder:</strong> Dry (&lt;35% AWC) — Immediate irrigation required.</li>
-                  <li><strong>Forms Pliable Ball:</strong> Optimal (50-75% AWC) — Adequate moisture.</li>
-                  <li><strong>Leaves Wet Sheen:</strong> Saturated (&gt;80% AWC) — Delay irrigation.</li>
-                </ul>
-              </div>
-              <div style={{ padding: "10px", border: "1px solid #e2ebe3", borderRadius: "8px" }}>
-                <strong>2. Ribbon Test (Clay/Black Soil):</strong> Roll moist soil between thumb and forefinger into a ribbon.
-              </div>
-            </div>
-
-            <h4 style={{ margin: "0 0 10px", fontSize: "14px", color: "#19281e" }}>Record Your Field Observation:</h4>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "10px", marginBottom: "16px" }}>
-              <button
-                type="button"
-                onClick={() => handleSaveFieldMoisture(30, "Dry / Deficit", "Observed dry crumbly soil. Irrigation advised.")}
-                style={{
-                  padding: "10px",
-                  borderRadius: "8px",
-                  border: "1px solid #f97316",
-                  backgroundColor: "#fff7ed",
-                  color: "#c2410c",
-                  fontWeight: 600,
-                  fontSize: "12px",
-                  cursor: "pointer"
-                }}
-              >
+              <button type="button" onClick={() => handleSaveFieldMoisture(30, "Dry / Deficit", "Observed dry crumbly soil. Irrigation advised.")} className="secondary-button">
                 Dry (&lt;35%)
               </button>
-              <button
-                type="button"
-                onClick={() => handleSaveFieldMoisture(65, "Optimal", "Observed pliable moist ball. No irrigation needed.")}
-                style={{
-                  padding: "10px",
-                  borderRadius: "8px",
-                  border: "1px solid #22c55e",
-                  backgroundColor: "#f0fdf4",
-                  color: "#15803d",
-                  fontWeight: 600,
-                  fontSize: "12px",
-                  cursor: "pointer"
-                }}
-              >
+              <button type="button" onClick={() => handleSaveFieldMoisture(65, "Optimal", "Observed pliable moist ball. No irrigation needed.")} className="secondary-button">
                 Optimal (65%)
               </button>
-              <button
-                type="button"
-                onClick={() => handleSaveFieldMoisture(85, "Wet / Saturated", "Observed wet sticky ribbon. Delay irrigation.")}
-                style={{
-                  padding: "10px",
-                  borderRadius: "8px",
-                  border: "1px solid #3b82f6",
-                  backgroundColor: "#eff6ff",
-                  color: "#1d4ed8",
-                  fontWeight: 600,
-                  fontSize: "12px",
-                  cursor: "pointer"
-                }}
-              >
+              <button type="button" onClick={() => handleSaveFieldMoisture(85, "Wet / Saturated", "Observed wet sticky ribbon. Delay irrigation.")} className="secondary-button">
                 Wet (&gt;80%)
               </button>
             </div>
@@ -599,15 +561,9 @@ export default function Dashboard({ setActivePage, farm, user }) {
             {soilMoisture.isFieldLogged && (
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid #e2ebe3", paddingTop: "12px" }}>
                 <span style={{ fontSize: "12px", color: "#2e7d32", display: "flex", alignItems: "center", gap: "6px" }}>
-                  <CheckCircle2 size={16} /> Currently displaying your verified field observation
+                  <CheckCircle2 size={16} /> Displaying verified field observation
                 </span>
-                <button
-                  type="button"
-                  onClick={handleResetToModel}
-                  style={{ background: "none", border: "none", color: "#d97706", fontSize: "12px", cursor: "pointer", textDecoration: "underline" }}
-                >
-                  Reset to Model
-                </button>
+                <button type="button" onClick={handleResetToModel} className="text-button">Reset to Model</button>
               </div>
             )}
           </div>
