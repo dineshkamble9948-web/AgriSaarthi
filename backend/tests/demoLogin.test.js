@@ -1,27 +1,32 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { demoLogin, loginUser } from "../controllers/authController.js";
+import bcrypt from "bcryptjs";
+import { demoLogin, loginUser, registerUser } from "../controllers/authController.js";
 import { findUserByEmail, setFallbackMode } from "../config/fallbackStore.js";
 
-const setDemoTestEnvironment = (t) => {
+const setDemoTestEnvironment = (t, { enableDemo = "true" } = {}) => {
   const previousNodeEnv = process.env.NODE_ENV;
   const previousJwtSecret = process.env.JWT_SECRET;
-  process.env.NODE_ENV = "development";
-  process.env.JWT_SECRET = "demo-test-secret";
+  const previousEnableDemo = process.env.ENABLE_DEMO_LOGIN;
+
+  process.env.NODE_ENV = "test";
+  process.env.JWT_SECRET = "demo-test-secret-minimum-32-characters-long";
+  if (enableDemo === undefined) {
+    delete process.env.ENABLE_DEMO_LOGIN;
+  } else {
+    process.env.ENABLE_DEMO_LOGIN = enableDemo;
+  }
   setFallbackMode(true);
 
   t.after(() => {
-    if (previousNodeEnv === undefined) {
-      delete process.env.NODE_ENV;
-    } else {
-      process.env.NODE_ENV = previousNodeEnv;
-    }
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
 
-    if (previousJwtSecret === undefined) {
-      delete process.env.JWT_SECRET;
-    } else {
-      process.env.JWT_SECRET = previousJwtSecret;
-    }
+    if (previousJwtSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = previousJwtSecret;
+
+    if (previousEnableDemo === undefined) delete process.env.ENABLE_DEMO_LOGIN;
+    else process.env.ENABLE_DEMO_LOGIN = previousEnableDemo;
 
     setFallbackMode(false);
   });
@@ -40,49 +45,72 @@ const createResponse = () => ({
   }
 });
 
-test("local demo login creates and reuses an account without registration", async (t) => {
-  setDemoTestEnvironment(t);
-  const request = { socket: { remoteAddress: "::ffff:127.0.0.1" } };
+test("demo login works only when ENABLE_DEMO_LOGIN is true and uses random password", async (t) => {
+  setDemoTestEnvironment(t, { enableDemo: "true" });
+
   const firstResponse = createResponse();
-  await demoLogin(request, firstResponse);
+  await demoLogin({}, firstResponse);
 
   assert.equal(firstResponse.statusCode, 200);
   assert.equal(firstResponse.body.user.email, "demo@agrisaarthi.local");
   assert.ok(firstResponse.body.token);
 
+  const demoUser = findUserByEmail("demo@agrisaarthi.local");
+  assert.ok(demoUser);
+  const previousHash = demoUser.password;
+
+  // Demo user must NOT accept hardcoded backdoor passwords
+  const isHardcodedMatch = await bcrypt.compare("Password@123", previousHash);
+  assert.equal(isHardcodedMatch, false);
+
   const secondResponse = createResponse();
-  await demoLogin(request, secondResponse);
+  await demoLogin({}, secondResponse);
 
   assert.equal(secondResponse.statusCode, 200);
   assert.equal(secondResponse.body.user.id, firstResponse.body.user.id);
-  assert.ok(findUserByEmail("demo@agrisaarthi.local"));
+  // Existing demo user's hash must NEVER be reset on subsequent calls
+  assert.equal(findUserByEmail("demo@agrisaarthi.local").password, previousHash);
 });
 
-test("demo login is unavailable outside local development", async (t) => {
-  setDemoTestEnvironment(t);
-  const remoteResponse = createResponse();
-  await demoLogin({ socket: { remoteAddress: "192.0.2.10" } }, remoteResponse);
-  assert.equal(remoteResponse.statusCode, 404);
+test("demo login is unavailable when ENABLE_DEMO_LOGIN is not true or in production", async (t) => {
+  setDemoTestEnvironment(t, { enableDemo: "false" });
+  const disabledResponse = createResponse();
+  await demoLogin({}, disabledResponse);
+  assert.equal(disabledResponse.statusCode, 404);
 
+  process.env.ENABLE_DEMO_LOGIN = "true";
   process.env.NODE_ENV = "production";
   const productionResponse = createResponse();
-  await demoLogin({ socket: { remoteAddress: "127.0.0.1" } }, productionResponse);
+  await demoLogin({}, productionResponse);
   assert.equal(productionResponse.statusCode, 404);
 });
 
-test("standard login with demo credentials (demo@agrisaarthi.local / Password@123) succeeds", async (t) => {
-  setDemoTestEnvironment(t);
-  const req = {
-    body: {
-      email: "demo@agrisaarthi.local",
-      password: "Password@123"
-    }
-  };
-  const res = createResponse();
-  await loginUser(req, res);
+test("removed backdoor: logging in with Password@123 or demo1234 for another user returns 401 and keeps hash intact", async (t) => {
+  setDemoTestEnvironment(t, { enableDemo: "true" });
 
-  assert.equal(res.statusCode, 200);
-  assert.equal(res.body.success, true);
-  assert.equal(res.body.user.email, "demo@agrisaarthi.local");
-  assert.ok(res.body.token);
+  const regRes = createResponse();
+  await registerUser({
+    body: {
+      name: "Genuine Farmer",
+      email: "genuine@farmer.example",
+      password: "RealStrong#Password99"
+    }
+  }, regRes);
+  assert.equal(regRes.statusCode, 201);
+
+  const storedUser = findUserByEmail("genuine@farmer.example");
+  const originalHash = storedUser.password;
+
+  for (const badPass of ["Password@123", "demo1234", "password@123"]) {
+    const loginRes = createResponse();
+    await loginUser({
+      body: {
+        email: "genuine@farmer.example",
+        password: badPass
+      }
+    }, loginRes);
+    assert.equal(loginRes.statusCode, 401);
+    assert.equal(loginRes.body.success, false);
+    assert.equal(findUserByEmail("genuine@farmer.example").password, originalHash);
+  }
 });

@@ -6,6 +6,8 @@ import { getWeather } from "../controllers/weatherController.js";
 import { setFallbackMode, findUserByEmail, isFallbackMode } from "../config/fallbackStore.js";
 import { reverseGeocode } from "../services/reverseGeocodeService.js";
 
+process.env.JWT_SECRET = process.env.JWT_SECRET || "integration-test-secret-minimum-32-chars";
+
 const mockResponse = () => {
   const res = {
     statusCode: 200,

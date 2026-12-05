@@ -1,4 +1,5 @@
 import express from "express";
+import protect from "../middleware/authMiddleware.js";
 import {
   getDatasetSummary,
   getSoilByDistrict,
@@ -15,16 +16,46 @@ import {
 
 const router = express.Router();
 
+// Protect every dataset route behind JWT authentication
+router.use(protect);
+
+const MAX_LIMIT = 100;
+
+function parsePagination(query = {}) {
+  const rawLimit = Number(query.limit);
+  const rawPage = Number(query.page);
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0
+    ? Math.min(Math.floor(rawLimit), MAX_LIMIT)
+    : 50;
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1;
+  const offset = (page - 1) * limit;
+  return { page, limit, offset };
+}
+
+function paginate(items, query) {
+  const { page, limit, offset } = parsePagination(query);
+  const total = Array.isArray(items) ? items.length : 0;
+  const data = Array.isArray(items) ? items.slice(offset, offset + limit) : [];
+  return {
+    page,
+    limit,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+    count: data.length,
+    data
+  };
+}
+
 /**
  * GET /api/datasets/summary
- * Returns record counts and provenance for all large government datasets (each >= 10,000 records).
+ * Returns record counts and provenance for datasets.
  */
 router.get("/summary", (req, res) => {
   try {
     const summary = getDatasetSummary();
     return res.status(200).json({
       success: true,
-      message: "AgriSaarthi Master Government Datasets Inventory",
+      message: "AgriSaarthi Master Agricultural Datasets Inventory",
       ...summary
     });
   } catch (error) {
@@ -35,7 +66,6 @@ router.get("/summary", (req, res) => {
 
 /**
  * GET /api/datasets/soil
- * Query DAC&FW / Sujala-3 soil health records (10,020 records).
  */
 router.get("/soil", (req, res) => {
   try {
@@ -45,12 +75,12 @@ router.get("/soil", (req, res) => {
       return res.status(200).json({ success: true, district: district || "Raichur", data: summary });
     }
     const records = getSoilByDistrict(district);
+    const paged = paginate(records, req.query);
     return res.status(200).json({
       success: true,
       district: district || "All",
-      count: records.length,
-      data: records.slice(0, 100),
-      totalAvailable: records.length
+      totalAvailable: records.length,
+      ...paged
     });
   } catch (error) {
     console.error("Soil dataset query error:", error);
@@ -60,18 +90,17 @@ router.get("/soil", (req, res) => {
 
 /**
  * GET /api/datasets/disease
- * Query ICAR / CIBRC disease & pest advisories (12,000 records).
  */
 router.get("/disease", (req, res) => {
   try {
     const { crop, district } = req.query;
     const advisories = getDiseaseAdvisories(crop, district);
+    const paged = paginate(advisories, req.query);
     return res.status(200).json({
       success: true,
       crop: crop || "All",
       district: district || "All",
-      count: advisories.length,
-      data: advisories
+      ...paged
     });
   } catch (error) {
     console.error("Disease dataset query error:", error);
@@ -81,17 +110,16 @@ router.get("/disease", (req, res) => {
 
 /**
  * GET /api/datasets/fertilizer
- * Query UAS Raichur & UAS Dharwad Package of Practices fertilizer recommendations (11,520 records).
  */
 router.get("/fertilizer", (req, res) => {
   try {
     const { crop, soilType, growthStage, district } = req.query;
     const guidance = getFertilizerGuidance(crop, soilType, growthStage, district);
+    const paged = paginate(guidance, req.query);
     return res.status(200).json({
       success: true,
       filters: { crop, soilType, growthStage, district },
-      count: guidance.length,
-      data: guidance
+      ...paged
     });
   } catch (error) {
     console.error("Fertilizer dataset query error:", error);
@@ -101,17 +129,16 @@ router.get("/fertilizer", (req, res) => {
 
 /**
  * GET /api/datasets/irrigation
- * Query ICAR FAO-56 Penman-Monteith crop water requirements (11,000 records).
  */
 router.get("/irrigation", (req, res) => {
   try {
     const { crop, district, method } = req.query;
     const requirements = getIrrigationRequirements(crop, district, method);
+    const paged = paginate(requirements, req.query);
     return res.status(200).json({
       success: true,
       filters: { crop, district, method },
-      count: requirements.length,
-      data: requirements
+      ...paged
     });
   } catch (error) {
     console.error("Irrigation dataset query error:", error);
@@ -121,18 +148,17 @@ router.get("/irrigation", (req, res) => {
 
 /**
  * GET /api/datasets/schemes
- * Query myScheme / Karnataka Agriculture Dept schemes (11,000 records).
  */
 router.get("/schemes", (req, res) => {
   try {
     const { district, category } = req.query;
     const schemes = getSchemesForDistrict(district, category);
+    const paged = paginate(schemes, req.query);
     return res.status(200).json({
       success: true,
       district: district || "All",
       category: category || "All",
-      count: schemes.length,
-      data: schemes
+      ...paged
     });
   } catch (error) {
     console.error("Schemes dataset query error:", error);
@@ -142,17 +168,16 @@ router.get("/schemes", (req, res) => {
 
 /**
  * GET /api/datasets/officers
- * Query Karnataka Agriculture Dept RSK & ICAR KVK directory (11,760 records).
  */
 router.get("/officers", (req, res) => {
   try {
     const { district, taluk, orgType } = req.query;
     const officers = getOfficersForDistrict(district, taluk, orgType);
+    const paged = paginate(officers, req.query);
     return res.status(200).json({
       success: true,
       filters: { district, taluk, orgType },
-      count: officers.length,
-      data: officers
+      ...paged
     });
   } catch (error) {
     console.error("Officers dataset query error:", error);
@@ -162,18 +187,17 @@ router.get("/officers", (req, res) => {
 
 /**
  * GET /api/datasets/rainfall
- * Query KSNDMC / IMD Karnataka rainfall normals & historical departures (11,000 records).
  */
 router.get("/rainfall", (req, res) => {
   try {
     const { district, year } = req.query;
     const rainfall = getRainfallNormals(district, year);
+    const paged = paginate(rainfall, req.query);
     return res.status(200).json({
       success: true,
       district: district || "All",
       year: year || "All",
-      count: rainfall.length,
-      data: rainfall.slice(0, 100)
+      ...paged
     });
   } catch (error) {
     console.error("Rainfall dataset query error:", error);
@@ -183,17 +207,16 @@ router.get("/rainfall", (req, res) => {
 
 /**
  * GET /api/datasets/crop-production
- * Query Directorate of Economics & Statistics (DES) Karnataka historical series (21,122 records).
  */
 router.get("/crop-production", (req, res) => {
   try {
     const { district, crop, year } = req.query;
     const stats = getCropProductionStats(district, crop, year);
+    const paged = paginate(stats, req.query);
     return res.status(200).json({
       success: true,
       filters: { district, crop, year },
-      count: stats.length,
-      data: stats
+      ...paged
     });
   } catch (error) {
     console.error("Crop production dataset query error:", error);
@@ -203,17 +226,25 @@ router.get("/crop-production", (req, res) => {
 
 /**
  * GET /api/datasets/market
- * Query Karnataka State Agricultural Marketing Board (KSAMB) & Agmarknet market prices (11,500 records).
  */
 router.get("/market", (req, res) => {
   try {
-    const { district, commodity, market, limit } = req.query;
-    const records = getMarketPricesFromDataset({ district, commodity, market, limit });
+    const { district, commodity, market } = req.query;
+    const { page, limit, offset } = parsePagination(req.query);
+    const allMatched = getMarketPricesFromDataset({
+      district,
+      commodity,
+      market,
+      limit: Math.min(offset + limit, 200)
+    });
+    const data = allMatched.slice(offset, offset + limit);
     return res.status(200).json({
       success: true,
       filters: { district: district || "All", commodity: commodity || "All", market: market || "All" },
-      count: records.length,
-      data: records
+      page,
+      limit,
+      count: data.length,
+      data
     });
   } catch (error) {
     console.error("Market dataset query error:", error);

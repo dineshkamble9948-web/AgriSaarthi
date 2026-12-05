@@ -23,12 +23,23 @@ import {
   normalizeFarmBoundary,
   normalizeFarmCoordinates
 } from "../services/farmGeospatialService.js";
+import {
+  farmSchema,
+  plotSchema,
+  plotUpdateSchema,
+  formatZodError
+} from "../validators/schemas.js";
 
 const SQUARE_METERS_PER_ACRE = 4046.8564224;
 const SQUARE_METERS_PER_HECTARE = 10000;
 const irrigationTypes = ["Drip", "Sprinkler", "Flood", "Rainfed", "Other", "Unknown"];
 
 function buildFarmPayload(body) {
+  const parsed = farmSchema.safeParse(body || {});
+  if (!parsed.success) {
+    throw new FarmInputError(formatZodError(parsed.error));
+  }
+
   const {
     farmName,
     location,
@@ -46,7 +57,7 @@ function buildFarmPayload(body) {
     potassium,
     waterSource,
     irrigationType = "Unknown"
-  } = body;
+  } = parsed.data;
 
   if (!farmName || !location) {
     throw new FarmInputError("Farm name and location are required.");
@@ -91,7 +102,12 @@ function buildFarmPayload(body) {
   };
 }
 
-function buildPlotPayload(body) {
+function buildPlotPayload(body, isUpdate = false) {
+  const schema = isUpdate ? plotUpdateSchema : plotSchema;
+  const parsed = schema.safeParse(body || {});
+  if (!parsed.success) {
+    throw new FarmInputError(formatZodError(parsed.error));
+  }
   const plotName = String(body.plotName || "").trim();
   const areaUnit = body.areaUnit || "acres";
   const irrigationType = body.irrigationType || "Unknown";
@@ -302,7 +318,7 @@ export const updateFarmPlot = async (req, res) => {
     }
 
     const existingPlot = typeof plot.toObject === "function" ? plot.toObject() : plot;
-    const payload = buildPlotPayload({ ...existingPlot, ...req.body });
+    const payload = buildPlotPayload({ ...existingPlot, ...req.body }, true);
     const updatedPlot = isFallbackMode()
       ? updateFarmPlotEntry(req.params.plotId, req.params.farmId, req.user._id, payload)
       : await FarmPlot.findOneAndUpdate(

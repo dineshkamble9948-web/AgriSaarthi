@@ -74,50 +74,6 @@ export default function AuthPage({ onAuth, initialMode = "login" }) {
     });
   };
 
-  const handleQuickFill = () => {
-    setForm({
-      name: "Demo Farmer",
-      email: "demo@agrisaarthi.local",
-      password: "Password@123"
-    });
-    setError("");
-  };
-
-  const handleQuickSignIn = async () => {
-    setError("");
-    setLoading(true);
-    setForm({
-      name: "Demo Farmer",
-      email: "demo@agrisaarthi.local",
-      password: "Password@123"
-    });
-
-    try {
-      const response = await api.post("/auth/login", {
-        email: "demo@agrisaarthi.local",
-        password: "Password@123"
-      });
-      const { token, user } = response.data;
-      onAuth(token, user);
-    } catch (err) {
-      try {
-        const fallbackRes = await api.post("/auth/demo-login");
-        if (fallbackRes.data?.token) {
-          onAuth(fallbackRes.data.token, fallbackRes.data.user);
-          return;
-        }
-      } catch (fallbackErr) {
-        // continue to show error
-      }
-      setError(
-        err.response?.data?.message ||
-        "Unable to sign in with demo credentials. Please check connection."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -506,74 +462,8 @@ export default function AuthPage({ onAuth, initialMode = "login" }) {
               <ArrowRight size={18} />
             </button>
 
-            {/* Quick Demo Helper (In Login Mode) */}
-            {!isRegister && (
-              <div
-                className="auth-quick-credentials"
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "10px",
-                  background: "rgba(22, 163, 74, 0.08)",
-                  border: "1px solid rgba(22, 163, 74, 0.25)",
-                  borderRadius: "8px",
-                  padding: "10px 14px",
-                  marginTop: "12px"
-                }}
-              >
-                <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                  <span style={{ fontSize: "12px", color: "#166534", fontWeight: "600" }}>
-                    🌾 Test Farmer Account
-                  </span>
-                  <span style={{ fontSize: "11px", color: "#4b5563" }}>
-                    demo@agrisaarthi.local • Password@123
-                  </span>
-                </div>
-                <div style={{ display: "flex", gap: "8px" }}>
-                  <button
-                    type="button"
-                    className="auth-quick-btn"
-                    onClick={handleQuickFill}
-                    style={{
-                      background: "#475569",
-                      color: "#fff",
-                      border: "none",
-                      padding: "6px 12px",
-                      borderRadius: "6px",
-                      fontSize: "12px",
-                      fontWeight: "500",
-                      cursor: "pointer"
-                    }}
-                  >
-                    Auto-Fill
-                  </button>
-                  <button
-                    type="button"
-                    className="auth-quick-btn"
-                    onClick={handleQuickSignIn}
-                    disabled={loading}
-                    style={{
-                      background: "#16a34a",
-                      color: "#fff",
-                      border: "none",
-                      padding: "6px 14px",
-                      borderRadius: "6px",
-                      fontSize: "12px",
-                      fontWeight: "600",
-                      cursor: "pointer",
-                      boxShadow: "0 1px 3px rgba(0,0,0,0.1)"
-                    }}
-                  >
-                    Instant Login 🚀
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Local dev demo button */}
-            {import.meta.env.DEV && (
+            {/* Local dev demo button (only shown when explicitly enabled) */}
+            {import.meta.env.VITE_ENABLE_DEMO_LOGIN === "true" && (
               <button
                 className="auth-demo"
                 type="button"

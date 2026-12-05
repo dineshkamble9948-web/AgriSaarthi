@@ -12,14 +12,15 @@ import {
 } from "../controllers/authController.js";
 
 import protect from "../middleware/authMiddleware.js";
+import { authLimiter } from "../middleware/securityMiddleware.js";
 
 const router = express.Router();
 
-router.post("/register", registerUser);
+router.post("/register", authLimiter, registerUser);
 
-router.post("/login", loginUser);
+router.post("/login", authLimiter, loginUser);
 
-router.post("/demo-login", demoLogin);
+router.post("/demo-login", authLimiter, demoLogin);
 
 router.get("/me", protect, getMe);
 

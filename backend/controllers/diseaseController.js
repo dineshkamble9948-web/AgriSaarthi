@@ -143,18 +143,42 @@ const supportedCrops = new Set([
   "Wheat"
 ]);
 
-const isSupportedImage = (file) => {
-  if (!file) return false;
+export const detectImageFormatByMagicBytes = (buffer) => {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 3) return null;
 
-  if (file.mimetype === "image/jpeg") {
-    return file.buffer[0] === 0xff && file.buffer[1] === 0xd8 && file.buffer[2] === 0xff;
+  // JPEG: FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return "image/jpeg";
   }
-  if (file.mimetype === "image/png") {
-    return file.buffer.subarray(0, 8).equals(
-      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-    );
+
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buffer.length >= 8 &&
+    buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  ) {
+    return "image/png";
   }
-  return false;
+
+  // WebP: RIFF....WEBP
+  if (
+    buffer.length >= 12 &&
+    buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buffer.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return "image/webp";
+  }
+
+  return null;
+};
+
+const isSupportedImage = (file) => {
+  if (!file || !Buffer.isBuffer(file.buffer)) return false;
+  const detectedMime = detectImageFormatByMagicBytes(file.buffer);
+  if (!detectedMime) return false;
+  if (file.mimetype && ["image/jpeg", "image/png", "image/webp"].includes(file.mimetype)) {
+    return file.mimetype === detectedMime;
+  }
+  return true;
 };
 
 const sendProviderError = (res, error, action) => {
@@ -183,7 +207,7 @@ export const analyzeDisease = async (req, res) => {
   if (!isSupportedImage(req.file)) {
     return res.status(400).json({
       success: false,
-      message: "The image content must be a valid JPEG or PNG file."
+      message: "The image content must be a valid JPEG or PNG or WebP file."
     });
   }
 
@@ -345,7 +369,7 @@ export const diagnoseGovernmentDisease = async (req, res) => {
   if (!isSupportedImage(req.file)) {
     return res.status(400).json({
       success: false,
-      message: "The image content must be a valid JPEG or PNG file."
+      message: "The image content must be a valid JPEG or PNG or WebP file."
     });
   }
 

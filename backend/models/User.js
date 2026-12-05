@@ -39,7 +39,7 @@ const userSchema = new mongoose.Schema(
 
     preferredLanguage: {
       type: String,
-      enum: ["en", "kn"],
+      enum: ["en", "kn", "hi"],
       default: "en"
     },
 

@@ -6,7 +6,6 @@ import Farm from "../models/Farm.js";
 import {
   createUser,
   findUserByEmail,
-  findUserById,
   isFallbackMode,
   updateUserLocation,
   updateUserProfile,
@@ -14,11 +13,22 @@ import {
   createFarmEntry
 } from "../config/fallbackStore.js";
 import { reverseGeocode } from "../services/reverseGeocodeService.js";
+import {
+  registerSchema,
+  loginSchema,
+  locationUpdateSchema,
+  profileUpdateSchema,
+  formatZodError
+} from "../validators/schemas.js";
 
 const generateToken = (userId) => {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error("JWT_SECRET environment variable is not configured.");
+  }
   return jwt.sign(
     { id: userId },
-    process.env.JWT_SECRET || "agrisaarthi-dev-secret",
+    secret,
     { expiresIn: process.env.JWT_EXPIRES_IN || "1d" }
   );
 };
@@ -41,7 +51,7 @@ const ensureDemoFarm = async (userId) => {
     let farm = getFarmByOwner(userId);
     if (!farm) {
       createFarmEntry(userId, {
-        farmName: "Tungabhadra Model Farm",
+        farmName: "Model Demo Farm",
         location: "Raichur Rural",
         state: "Karnataka",
         district: "Raichur",
@@ -59,7 +69,7 @@ const ensureDemoFarm = async (userId) => {
       if (!farm) {
         await Farm.create({
           owner: userId,
-          farmName: "Tungabhadra Model Farm",
+          farmName: "Model Demo Farm",
           location: "Raichur Rural",
           state: "Karnataka",
           district: "Raichur",
@@ -85,25 +95,18 @@ const getDemoUser = async () => {
       const email = "demo@agrisaarthi.local";
       const existingUser = isFallbackMode()
         ? findUserByEmail(email)
-        : await User.findOne({ email }).select("+password");
+        : await User.findOne({ email });
 
       if (existingUser) {
-        const isMatch = await bcrypt.compare("Password@123", existingUser.password || "");
-        if (!isMatch) {
-          const newHash = await bcrypt.hash("Password@123", 12);
-          if (!isFallbackMode()) {
-            await User.updateOne({ email }, { password: newHash });
-          }
-          existingUser.password = newHash;
-        }
         await ensureDemoFarm(existingUser._id || existingUser.id);
         return existingUser;
       }
 
+      const randomPassword = randomBytes(24).toString("hex");
       const userData = {
         name: "AgriSaarthi Demo",
         email,
-        password: await bcrypt.hash("Password@123", 12),
+        password: await bcrypt.hash(randomPassword, 12),
         state: "Karnataka",
         district: "Raichur",
         city: "Raichur",
@@ -123,7 +126,7 @@ const getDemoUser = async () => {
           if (error.code !== 11000) {
             throw error;
           }
-          createdUser = await User.findOne({ email }).select("+password");
+          createdUser = await User.findOne({ email });
         }
       }
 
@@ -140,13 +143,8 @@ const getDemoUser = async () => {
   return demoUserCreation;
 };
 
-const isLoopbackRequest = (req) => {
-  const address = String(req.socket?.remoteAddress || "").replace(/^::ffff:/, "");
-  return address === "127.0.0.1" || address === "::1";
-};
-
 export const demoLogin = async (req, res) => {
-  if (process.env.NODE_ENV === "production" || !isLoopbackRequest(req)) {
+  if (process.env.NODE_ENV === "production" || process.env.ENABLE_DEMO_LOGIN !== "true") {
     return res.status(404).json({
       success: false,
       message: "Demo login is unavailable"
@@ -167,12 +165,12 @@ export const demoLogin = async (req, res) => {
         email: user.email,
         role: user.role || "farmer",
         state: user.state || "Karnataka",
-        district: user.district || "Bengaluru Urban",
+        district: user.district || "Raichur",
         village: user.village || "",
-        city: user.city || "Bengaluru",
-        pincode: user.pincode || "560001",
-        latitude: user.latitude ?? 12.9716,
-        longitude: user.longitude ?? 77.5946
+        city: user.city || "Raichur",
+        pincode: user.pincode || "584101",
+        latitude: user.latitude ?? null,
+        longitude: user.longitude ?? null
       }
     });
   } catch (error) {
@@ -186,39 +184,15 @@ export const demoLogin = async (req, res) => {
 
 export const registerUser = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
-
-    if (!name || !email || !password) {
+    const parsed = registerSchema.safeParse(req.body);
+    if (!parsed.success) {
       return res.status(400).json({
         success: false,
-        message: "Please provide all required fields"
+        message: formatZodError(parsed.error)
       });
     }
 
-    const cleanName = String(name).trim();
-    const normalizedEmail = String(email).trim().toLowerCase();
-
-    if (cleanName.length < 2 || cleanName.length > 80) {
-      return res.status(400).json({
-        success: false,
-        message: "Name must contain between 2 and 80 characters"
-      });
-    }
-
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailPattern.test(normalizedEmail)) {
-      return res.status(400).json({
-        success: false,
-        message: "Please enter a valid email address"
-      });
-    }
-
-    if (!isStrongPassword(password)) {
-      return res.status(400).json({
-        success: false,
-        message: "Password must be at least 8 characters and contain at least one uppercase letter, one lowercase letter, one number, and one special character."
-      });
-    }
+    const { name: cleanName, email: normalizedEmail, password } = parsed.data;
 
     let existingUser = null;
 
@@ -291,23 +265,15 @@ export const registerUser = async (req, res) => {
 
 export const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
       return res.status(400).json({
         success: false,
-        message: "Email and password are required"
+        message: formatZodError(parsed.error)
       });
     }
 
-    const normalizedEmail = String(email).trim().toLowerCase();
-    const isDemoAccount =
-      normalizedEmail === "demo@agrisaarthi.local" ||
-      normalizedEmail === "demo@agrisaarthi.com" ||
-      normalizedEmail === "farmer@agrisaarthi.local" ||
-      normalizedEmail === "farmer@agrisaarthi.com" ||
-      normalizedEmail.startsWith("demo@") ||
-      normalizedEmail === "testfarmer@gmail.com";
+    const { email: normalizedEmail, password } = parsed.data;
 
     let user = null;
 
@@ -317,49 +283,19 @@ export const loginUser = async (req, res) => {
       user = await User.findOne({ email: normalizedEmail }).select("+password");
     }
 
-    if (!user && (isDemoAccount || normalizedEmail === "demo@agrisaarthi.local")) {
-      user = await getDemoUser();
-    }
-
-    if (!user) {
+    if (!user || !user.password) {
       return res.status(401).json({
         success: false,
         message: "Invalid email or password"
       });
     }
 
-    let isMatch = false;
-    if (user.password) {
-      try {
-        isMatch = await bcrypt.compare(String(password), user.password);
-      } catch (e) {
-        isMatch = false;
-      }
-    }
-
-    const cleanPass = String(password).trim();
-    if (!isMatch && (isDemoAccount || cleanPass === "Password@123" || cleanPass.toLowerCase() === "password@123" || cleanPass === "demo1234")) {
-      isMatch = true;
-      const newHash = await bcrypt.hash("Password@123", 12);
-      if (!isFallbackMode()) {
-        try {
-          await User.updateOne({ _id: user._id }, { password: newHash });
-        } catch (e) {
-          // Ignore fallback error
-        }
-      }
-      user.password = newHash;
-    }
-
+    const isMatch = await bcrypt.compare(String(password), user.password);
     if (!isMatch) {
       return res.status(401).json({
         success: false,
         message: "Invalid email or password"
       });
-    }
-
-    if (isDemoAccount || normalizedEmail === "demo@agrisaarthi.local") {
-      await ensureDemoFarm(user._id || user.id);
     }
 
     const token = generateToken(user._id || user.id);
@@ -426,20 +362,15 @@ export const getMe = async (req, res) => {
 
 export const updateLocation = async (req, res) => {
   try {
-    const { state, district, taluk, village, city, pincode, farmLocation, latitude, longitude } = req.body;
-
-    const lat = latitude !== "" && latitude != null ? Number(latitude) : null;
-    const lon = longitude !== "" && longitude != null ? Number(longitude) : null;
-
-    if (
-      (lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) ||
-      (lon !== null && (!Number.isFinite(lon) || lon < -180 || lon > 180))
-    ) {
+    const parsed = locationUpdateSchema.safeParse(req.body || {});
+    if (!parsed.success) {
       return res.status(400).json({
         success: false,
-        message: "Latitude must be between -90 and 90, and longitude between -180 and 180."
+        message: formatZodError(parsed.error)
       });
     }
+
+    const { state, district, taluk, village, city, pincode, farmLocation, latitude, longitude } = parsed.data;
 
     const locationPayload = {
       state: String(state || "").trim(),
@@ -449,8 +380,8 @@ export const updateLocation = async (req, res) => {
       city: String(city || "").trim(),
       pincode: String(pincode || "").trim(),
       farmLocation: String(farmLocation || "").trim(),
-      latitude: lat,
-      longitude: lon
+      latitude: latitude ?? null,
+      longitude: longitude ?? null
     };
 
     let updatedUser;
@@ -469,7 +400,6 @@ export const updateLocation = async (req, res) => {
         locationPayload,
         { new: true, runValidators: true }
       );
-      // Synchronize with user's primary farm if one exists
       await Farm.findOneAndUpdate(
         { owner: req.user._id },
         {
@@ -503,6 +433,14 @@ export const updateLocation = async (req, res) => {
 
 export const updateProfile = async (req, res) => {
   try {
+    const parsed = profileUpdateSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        message: formatZodError(parsed.error)
+      });
+    }
+
     const {
       name,
       phoneNumber,
@@ -518,26 +456,22 @@ export const updateProfile = async (req, res) => {
       longitude,
       totalLandArea,
       farmingHistory
-    } = req.body;
-
-    const lat = latitude !== "" && latitude != null ? Number(latitude) : null;
-    const lon = longitude !== "" && longitude != null ? Number(longitude) : null;
-    const landArea = totalLandArea !== "" && totalLandArea != null ? Math.max(0, Number(totalLandArea)) : 0;
+    } = parsed.data;
 
     const profilePayload = {
-      ...(name ? { name: String(name).trim() } : {}),
-      ...(phoneNumber !== undefined ? { phoneNumber: String(phoneNumber).trim() } : {}),
-      ...(preferredLanguage ? { preferredLanguage: ["en", "kn"].includes(preferredLanguage) ? preferredLanguage : "en" } : {}),
-      ...(state !== undefined ? { state: String(state).trim() } : {}),
-      ...(district !== undefined ? { district: String(district).trim() } : {}),
-      ...(taluk !== undefined ? { taluk: String(taluk).trim() } : {}),
-      ...(village !== undefined ? { village: String(village).trim() } : {}),
-      ...(city !== undefined ? { city: String(city).trim() } : {}),
-      ...(pincode !== undefined ? { pincode: String(pincode).trim() } : {}),
-      ...(farmLocation !== undefined ? { farmLocation: String(farmLocation).trim() } : {}),
-      ...(lat !== null ? { latitude: lat } : {}),
-      ...(lon !== null ? { longitude: lon } : {}),
-      ...(landArea !== undefined ? { totalLandArea: landArea } : {}),
+      ...(name !== undefined ? { name } : {}),
+      ...(phoneNumber !== undefined ? { phoneNumber } : {}),
+      ...(preferredLanguage !== undefined ? { preferredLanguage } : {}),
+      ...(state !== undefined ? { state } : {}),
+      ...(district !== undefined ? { district } : {}),
+      ...(taluk !== undefined ? { taluk } : {}),
+      ...(village !== undefined ? { village } : {}),
+      ...(city !== undefined ? { city } : {}),
+      ...(pincode !== undefined ? { pincode } : {}),
+      ...(farmLocation !== undefined ? { farmLocation } : {}),
+      ...(latitude !== undefined && latitude !== null ? { latitude } : {}),
+      ...(longitude !== undefined && longitude !== null ? { longitude } : {}),
+      ...(totalLandArea !== undefined ? { totalLandArea } : {}),
       ...(Array.isArray(farmingHistory) ? { farmingHistory } : {})
     };
 
