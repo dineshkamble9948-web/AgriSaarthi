@@ -755,7 +755,27 @@ def enhance_crop_recommendation(
     selected_season = season.strip().title() if season else "Kharif"
 
     scored_crops = []
-    for candidate in ml_recommendations:
+    # Karnataka-relevant crop whitelist across Karnataka agro-climatic zones (semi-arid plains, transition, hill/malnad, coastal).
+    # Excludes temperate/deltaic outliers (e.g., apple, jute) if Karnataka-native crops are present in candidates.
+    karnataka_relevant_crops = set(CROP_AGRONOMIC_PROFILES.keys()) | {
+        "bajra", "chilli", "ginger", "mulberry", "onion", "potato", "tomato", "turmeric",
+        "wheat", "sunflower", "soybean", "sugarcane", "sesame", "tobacco", "grapes",
+        "pomegranate", "banana", "mango", "guava", "sapota", "watermelon", "muskmelon",
+        "papaya", "cashew", "cardamom", "pepper", "horseram", "horsegram", "mothbeans"
+    }
+    coastal_malnad_only = {"arecanut", "cardamom", "cashew", "coconut", "coffee", "pepper", "ginger"}
+    coastal_malnad_districts = {
+        "dakshina kannada", "udupi", "uttara kannada", "kodagu",
+        "chikkamagaluru", "shivamogga", "hassan"
+    }
+
+    filtered_candidates = [
+        c for c in ml_recommendations
+        if c["crop"].lower().strip() in karnataka_relevant_crops and c["crop"].lower().strip() not in {"apple", "jute"}
+    ]
+    active_candidates = filtered_candidates if filtered_candidates else ml_recommendations
+
+    for candidate in active_candidates:
         crop_id = candidate["crop"].lower().strip()
         profile = CROP_AGRONOMIC_PROFILES.get(crop_id, {
             "canonical_name": candidate["crop"].title(),
@@ -869,6 +889,11 @@ def enhance_crop_recommendation(
                 "High Moisture - Ensure Field Drainage"
             ),
             "crop_description": profile["description"],
+            "zone_relevance_note": (
+                "Coastal/Malnad belt crop — less typical for semi-arid Karnataka plains"
+                if (crop_id in coastal_malnad_only and district_clean.lower() not in coastal_malnad_districts)
+                else "Adapted to Karnataka agro-climatic zones"
+            ),
             "explanation": " ".join(reasons)
         })
 
@@ -887,6 +912,7 @@ def enhance_crop_recommendation(
             "is_actual_soil_test": is_actual_soil_test
         },
         "selected_season": selected_season,
+        "whitelist_applied": True,
         "regional_soil_profile": soil_profile,
         "regional_rainfall_profile": rain_profile,
         "top_three_recommendations": top_three,

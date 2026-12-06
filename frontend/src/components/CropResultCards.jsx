@@ -30,14 +30,23 @@ export default function CropResultCards({
       </div>
 
       {modelInfo && (
-        <div style={{ fontSize: "12px", background: "#f5f3ff", border: "1px solid #ddd6fe", color: "#4c1d95", padding: "8px 12px", borderRadius: "8px" }}>
-          <strong>{modelInfo.model_type || "RandomForestClassifier"}:</strong>{" "}
-          {typeof modelInfo.accuracy === "number"
-            ? `Model accuracy: ${(modelInfo.accuracy * 100).toFixed(1)}% (F1: ${(modelInfo.f1 * 100).toFixed(1)}%)`
-            : "Trained classification model"}
-          {modelInfo.training_date ? `, trained on ${String(modelInfo.training_date).slice(0, 10)}` : ""}
-          {modelInfo.dataset_name ? ` (${modelInfo.dataset_name})` : ""}.{" "}
-          <span>{modelInfo.advisory_disclaimer || "Predictions are advisory decision support only."}</span>
+        <div style={{ fontSize: "12px", background: "#f5f3ff", border: "1px solid #ddd6fe", color: "#4c1d95", padding: "10px 12px", borderRadius: "8px" }}>
+          <div>
+            <strong>{modelInfo.model_type || "RandomForestClassifier"}:</strong>{" "}
+            {typeof modelInfo.accuracy === "number"
+              ? `In-distribution accuracy (random stratified split${modelInfo.dataset_name ? ` on ${modelInfo.dataset_name}` : ""}): ${(modelInfo.accuracy * 100).toFixed(1)}% (F1: ${(modelInfo.f1 * 100).toFixed(1)}%)`
+              : "Trained classification model"}
+            {modelInfo.cv_accuracy_summary ? ` · ${modelInfo.cv_accuracy_summary}` : ""}
+            {modelInfo.training_date ? `, trained on ${String(modelInfo.training_date).slice(0, 10)}` : ""}.
+          </div>
+          {modelInfo.limitations && (
+            <div style={{ marginTop: "4px", color: "#6d28d9" }}>
+              <strong>Limitations:</strong> {modelInfo.limitations}
+            </div>
+          )}
+          <div style={{ marginTop: "4px" }}>
+            {modelInfo.advisory_disclaimer || "Predictions are advisory decision support only."}
+          </div>
         </div>
       )}
 

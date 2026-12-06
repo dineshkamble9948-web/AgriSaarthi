@@ -228,14 +228,27 @@ def model_info() -> dict[str, Any]:
         id2label = d_cfg.get("id2label", {})
         disease_classes = [id2label[k] for k in sorted(id2label.keys(), key=lambda x: int(x))]
 
+    metrics = metadata.get("metrics", {})
     return {
         "success": True,
         "model_type": metadata.get("model_type"),
         "training_date": metadata.get("trained_at_utc"),
-        "accuracy": metadata.get("metrics", {}).get("accuracy"),
-        "f1": metadata.get("metrics", {}).get("f1_weighted"),
+        "evaluation_protocol": metadata.get("evaluation_protocol")
+        or metrics.get("evaluation_protocol")
+        or f"in-distribution accuracy on {metadata.get('dataset', {}).get('source_file', 'dataset')} (random stratified split)",
+        "accuracy": metrics.get("accuracy"),
+        "in_distribution_accuracy": metrics.get("in_distribution_accuracy", metrics.get("accuracy")),
+        "f1": metrics.get("f1_weighted"),
+        "cv_folds": metrics.get("cv_folds"),
+        "cv_accuracy_mean": metrics.get("cv_accuracy_mean"),
+        "cv_accuracy_std": metrics.get("cv_accuracy_std"),
+        "cv_f1_weighted_mean": metrics.get("cv_f1_weighted_mean"),
+        "cv_f1_weighted_std": metrics.get("cv_f1_weighted_std"),
+        "cv_accuracy_summary": metrics.get("cv_accuracy_summary"),
         "class_list": metadata.get("class_names", []),
         "dataset_name": metadata.get("dataset", {}).get("source_file"),
+        "limitations": metadata.get("limitations"),
+        "artifacts": metadata.get("artifacts"),
         "features": FEATURES,
         "input_parameters": INPUT_RANGES,
         "supported_crops": metadata.get("class_names", []),
@@ -246,12 +259,21 @@ def model_info() -> dict[str, Any]:
             "dataset": metadata.get("dataset"),
         },
         "evaluation": {
-            name: metadata.get("metrics", {}).get(name)
+            name: metrics.get(name)
             for name in (
+                "evaluation_protocol",
                 "accuracy",
+                "in_distribution_accuracy",
                 "precision_weighted",
                 "recall_weighted",
                 "f1_weighted",
+                "cv_folds",
+                "cv_accuracy_mean",
+                "cv_accuracy_std",
+                "cv_f1_weighted_mean",
+                "cv_f1_weighted_std",
+                "cv_accuracy_summary",
+                "per_class_metrics",
                 "confusion_matrix",
                 "confusion_matrix_labels",
             )

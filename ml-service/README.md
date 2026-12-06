@@ -1,22 +1,20 @@
 # AgriSaarthi crop recommendation model
 
-The crop recommender is a Random Forest classifier trained on `Crop_recommendation.csv`. It uses the dataset features in this exact order:
+The crop recommender is a Random Forest classifier trained on `karnataka_crop_dataset_V2.csv` (21,960 rows across 39 crops and 31 Karnataka districts; expanded from the initial Kaggle `Crop_recommendation.csv` schema). It uses 11 features in this exact order:
 
-`N`, `P`, `K`, `temperature`, `humidity`, `ph`, `rainfall`
+`N`, `P`, `K`, `temperature`, `humidity`, `ph`, `rainfall`, `soil_type`, `season`, `district`, `region`
 
-The model returns the three crop labels with the highest Random Forest class scores. These scores describe model output for this dataset; they are not probabilities of farming success or yield guarantees.
+The model returns the three crop labels with the highest Random Forest class scores. In-distribution accuracy (random stratified split) is **91.26%** (**91.53% ± 0.33% 5-fold stratified CV**). These metrics reflect an in-distribution random split on a semi-synthetic dataset, not field-trial yield guarantees. `karnataka_engine.py` also filters recommendations against a Karnataka-relevant crop whitelist (excluding temperate outliers such as apple) and annotates coastal/Malnad-specific plantation crops.
 
 ## Dataset
 
 Place the dataset at:
 
-`ml-service/dataset/Crop_recommendation.csv`
+`ml-service/dataset/karnataka_crop_dataset_V2.csv`
 
-The CSV must include the seven feature columns above and a `label` column. The trainer converts invalid feature cells to missing values for median imputation, drops rows without a target label, removes duplicate records, and stops with a clear error if required columns are absent or a crop class cannot be stratified.
+You may also evaluate against Kaggle's `Crop_recommendation.csv` using `--data`. The CSV must include the numeric feature columns and a `label` column (categorical columns default cleanly when omitted).
 
 ## Install and train (Windows)
-
-From the project root:
 
 ```powershell
 cd ml-service
@@ -24,10 +22,11 @@ py -m pip install -r requirements.txt
 py train_model.py
 ```
 
-`pip install` installs FastAPI, Pandas, NumPy, scikit-learn, Joblib, and image-service dependencies. `py train_model.py` performs an 80/20 stratified split, trains a 300-tree Random Forest with a fixed random seed, evaluates the held-out test set, and writes:
+`py train_model.py` performs an 80/20 stratified split plus 5-fold stratified cross-validation, computes per-class precision/recall/F1, and writes:
 
-- `crop_model.pkl` — fitted imputer and Random Forest, feature order, and metadata
-- `model_metadata.json` — metrics, confusion matrix, class labels, feature importance, and dataset summary
+- `crop_model.pkl` — fitted preprocessor, Random Forest, feature order, and metadata
+- `model_metadata.json` — in-distribution accuracy, 5-fold CV mean ± std, per-class metrics, limitations, feature importance, and dataset summary
+- `artifacts/confusion_matrix.png` & `artifacts/confusion_matrix.json` — visual confusion matrix heatmap and structured per-class report
 
 Optional arguments:
 

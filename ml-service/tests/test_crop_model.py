@@ -54,6 +54,14 @@ class CropModelTests(unittest.TestCase):
             self.assertTrue(all(0 <= item["score"] <= 1 for item in predictions))
             self.assertGreaterEqual(predictions[0]["score"], predictions[1]["score"])
             self.assertIn("accuracy", metadata["metrics"])
+            self.assertIn("cv_accuracy_mean", metadata["metrics"])
+            self.assertIn("cv_accuracy_std", metadata["metrics"])
+            self.assertEqual(metadata["metrics"]["cv_folds"], 5)
+            self.assertIn("per_class_metrics", metadata["metrics"])
+            self.assertEqual(len(metadata["metrics"]["per_class_metrics"]), 39)
+            self.assertIn("limitations", metadata)
+            self.assertTrue((Path(temp_dir) / "artifacts" / "confusion_matrix.png").is_file())
+            self.assertTrue((Path(temp_dir) / "artifacts" / "confusion_matrix.json").is_file())
             self.assertEqual(len(metadata["metrics"]["confusion_matrix"]), 39)
 
             import main
@@ -69,6 +77,26 @@ class CropModelTests(unittest.TestCase):
             self.assertTrue(api_result["success"])
             self.assertEqual(len(api_result["recommendations"]), 3)
             self.assertEqual(len(info_result["class_list"]), 39)
+            self.assertIn("in-distribution", info_result["evaluation_protocol"].lower())
+            self.assertIn("limitations", info_result)
+            self.assertIn("cv_accuracy_mean", info_result)
+
+    def test_karnataka_engine_filters_non_typical_temperate_crops(self):
+        from karnataka_engine import enhance_crop_recommendation
+
+        result = enhance_crop_recommendation(
+            ml_recommendations=[
+                {"crop": "apple", "score_percent": 95.0},
+                {"crop": "cotton", "score_percent": 82.0},
+                {"crop": "ragi", "score_percent": 75.0},
+                {"crop": "pigeonpeas", "score_percent": 70.0},
+            ],
+            district="Raichur",
+            season="Kharif",
+        )
+        returned = {r["crop"].lower() for r in result["top_three_recommendations"]}
+        self.assertNotIn("apple", returned)
+        self.assertTrue(result["whitelist_applied"])
 
     def test_invalid_api_values_are_rejected(self):
         with self.assertRaises(ValueError):

@@ -1,6 +1,6 @@
 {
   "model_type": "RandomForestClassifier",
-  "trained_at_utc": "2026-12-05T18:38:52.545238+00:00",
+  "trained_at_utc": "2026-12-06T18:42:05.105668+00:00",
   "feature_names": [
     "N",
     "P",
@@ -132,11 +132,256 @@
       "mothbeans": 200
     }
   },
+  "evaluation_protocol": "in-distribution accuracy on karnataka_crop_dataset_V2.csv (random stratified split)",
   "metrics": {
+    "evaluation_protocol": "in-distribution accuracy on karnataka_crop_dataset_V2.csv (random stratified split)",
     "accuracy": 0.912568306010929,
+    "in_distribution_accuracy": 0.912568306010929,
     "precision_weighted": 0.9157673145155442,
     "recall_weighted": 0.912568306010929,
     "f1_weighted": 0.9119729014962955,
+    "cv_folds": 5,
+    "cv_accuracy_mean": 0.915255,
+    "cv_accuracy_std": 0.003253,
+    "cv_f1_weighted_mean": 0.914803,
+    "cv_f1_weighted_std": 0.003106,
+    "cv_accuracy_summary": "91.53% \u00b1 0.33% (5-fold stratified CV)",
+    "per_class_metrics": {
+      "arecanut": {
+        "precision": 0.7638,
+        "recall": 0.9048,
+        "f1_score": 0.8283,
+        "support": 168
+      },
+      "bajra": {
+        "precision": 0.9792,
+        "recall": 0.8393,
+        "f1_score": 0.9038,
+        "support": 56
+      },
+      "banana": {
+        "precision": 0.8691,
+        "recall": 0.9958,
+        "f1_score": 0.9282,
+        "support": 240
+      },
+      "blackgram": {
+        "precision": 0.7206,
+        "recall": 0.875,
+        "f1_score": 0.7903,
+        "support": 56
+      },
+      "cardamom": {
+        "precision": 0.8235,
+        "recall": 0.7292,
+        "f1_score": 0.7735,
+        "support": 96
+      },
+      "cashew": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 120
+      },
+      "chickpea": {
+        "precision": 0.8814,
+        "recall": 0.8125,
+        "f1_score": 0.8455,
+        "support": 64
+      },
+      "chilli": {
+        "precision": 0.8613,
+        "recall": 0.9219,
+        "f1_score": 0.8906,
+        "support": 128
+      },
+      "coconut": {
+        "precision": 0.905,
+        "recall": 0.7542,
+        "f1_score": 0.8227,
+        "support": 240
+      },
+      "coffee": {
+        "precision": 0.9206,
+        "recall": 0.9667,
+        "f1_score": 0.9431,
+        "support": 120
+      },
+      "cotton": {
+        "precision": 0.98,
+        "recall": 0.9423,
+        "f1_score": 0.9608,
+        "support": 104
+      },
+      "ginger": {
+        "precision": 0.597,
+        "recall": 0.8333,
+        "f1_score": 0.6957,
+        "support": 48
+      },
+      "grapes": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 56
+      },
+      "groundnut": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 184
+      },
+      "guava": {
+        "precision": 0.938,
+        "recall": 0.7961,
+        "f1_score": 0.8612,
+        "support": 152
+      },
+      "horsegram": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 72
+      },
+      "jowar": {
+        "precision": 0.9432,
+        "recall": 0.9881,
+        "f1_score": 0.9651,
+        "support": 168
+      },
+      "kidneybeans": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 40
+      },
+      "maize": {
+        "precision": 0.9694,
+        "recall": 0.9896,
+        "f1_score": 0.9794,
+        "support": 192
+      },
+      "mango": {
+        "precision": 0.9828,
+        "recall": 1.0,
+        "f1_score": 0.9913,
+        "support": 228
+      },
+      "mothbeans": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 40
+      },
+      "mulberry": {
+        "precision": 0.9308,
+        "recall": 0.9758,
+        "f1_score": 0.9528,
+        "support": 124
+      },
+      "mungbean": {
+        "precision": 0.7674,
+        "recall": 0.5893,
+        "f1_score": 0.6667,
+        "support": 56
+      },
+      "muskmelon": {
+        "precision": 0.6531,
+        "recall": 0.6667,
+        "f1_score": 0.6598,
+        "support": 48
+      },
+      "onion": {
+        "precision": 0.9237,
+        "recall": 0.8516,
+        "f1_score": 0.8862,
+        "support": 128
+      },
+      "papaya": {
+        "precision": 0.958,
+        "recall": 0.8155,
+        "f1_score": 0.881,
+        "support": 168
+      },
+      "pepper": {
+        "precision": 0.8433,
+        "recall": 0.7847,
+        "f1_score": 0.8129,
+        "support": 144
+      },
+      "pigeonpeas": {
+        "precision": 0.8732,
+        "recall": 0.9118,
+        "f1_score": 0.8921,
+        "support": 136
+      },
+      "pomegranate": {
+        "precision": 0.9825,
+        "recall": 1.0,
+        "f1_score": 0.9912,
+        "support": 56
+      },
+      "ragi": {
+        "precision": 0.9817,
+        "recall": 0.9907,
+        "f1_score": 0.9862,
+        "support": 108
+      },
+      "rice": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 88
+      },
+      "sapota": {
+        "precision": 0.8395,
+        "recall": 0.9444,
+        "f1_score": 0.8889,
+        "support": 144
+      },
+      "sesame": {
+        "precision": 1.0,
+        "recall": 0.9792,
+        "f1_score": 0.9895,
+        "support": 48
+      },
+      "sugarcane": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 128
+      },
+      "sunflower": {
+        "precision": 0.9583,
+        "recall": 0.9583,
+        "f1_score": 0.9583,
+        "support": 168
+      },
+      "tobacco": {
+        "precision": 1.0,
+        "recall": 0.9792,
+        "f1_score": 0.9895,
+        "support": 48
+      },
+      "tomato": {
+        "precision": 0.9583,
+        "recall": 0.9274,
+        "f1_score": 0.9426,
+        "support": 124
+      },
+      "turmeric": {
+        "precision": 0.8372,
+        "recall": 0.75,
+        "f1_score": 0.7912,
+        "support": 48
+      },
+      "watermelon": {
+        "precision": 0.7091,
+        "recall": 0.6964,
+        "f1_score": 0.7027,
+        "support": 56
+      }
+    },
     "confusion_matrix": [
       [
         152,
@@ -1780,6 +2025,11 @@
       "watermelon"
     ]
   },
+  "limitations": "Dataset is semi-synthetic (modelled on agro-climatic guidelines, not field-trial validated across all Karnataka taluks); accuracy reflects an in-distribution random stratified split rather than multi-season field performance. Some classes (e.g. apple in external Kaggle Crop_recommendation.csv splits, or grapes and plantation/coastal crops like coconut, coffee, cardamom, and pepper) are not typical for most semi-arid Karnataka districts without local KVK/RSK validation.",
+  "artifacts": {
+    "confusion_matrix_png": "artifacts/confusion_matrix.png",
+    "confusion_matrix_json": "artifacts/confusion_matrix.json"
+  },
   "feature_importance": {
     "N": 0.20383486,
     "K": 0.19591532,
@@ -1793,6 +2043,6 @@
     "district": 0.03531738,
     "soil_type": 0.02310971
   },
-  "score_note": "Random Forest class scores describe model outputs for the Karnataka V2 dataset (21,960 rows, 39 crops); they are advisory indicators, not guarantees of yield success.",
+  "score_note": "Metrics reflect in-distribution accuracy on karnataka_crop_dataset_V2.csv (random stratified split) (5-fold CV: 91.53% \u00b1 0.33%). Predictions are advisory indicators, not guarantees of field yield.",
   "scikit_learn_version": "1.7.2"
 }
