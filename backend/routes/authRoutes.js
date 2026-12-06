@@ -4,6 +4,7 @@ import express from "express";
 import {
   registerUser,
   loginUser,
+  logoutUser,
   demoLogin,
   getMe,
   updateLocation,
@@ -21,6 +22,8 @@ router.post("/register", authLimiter, registerUser);
 router.post("/login", authLimiter, loginUser);
 
 router.post("/demo-login", authLimiter, demoLogin);
+
+router.post("/logout", logoutUser);
 
 router.get("/me", protect, getMe);
 

@@ -98,8 +98,8 @@ export default function AuthPage({ onAuth, initialMode = "login" }) {
         : { email: form.email, password: form.password };
       const response = await api.post(endpoint, payload);
 
-      const { token, user } = response.data;
-      onAuth(token, user);
+      const { user } = response.data;
+      onAuth(user);
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -118,8 +118,8 @@ export default function AuthPage({ onAuth, initialMode = "login" }) {
 
     try {
       const response = await api.post("/auth/demo-login");
-      const { token, user } = response.data;
-      onAuth(token, user);
+      const { user } = response.data;
+      onAuth(user);
     } catch (err) {
       setError(
         err.response?.data?.message ||

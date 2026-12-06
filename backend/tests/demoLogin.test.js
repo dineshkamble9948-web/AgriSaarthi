@@ -35,6 +35,11 @@ const setDemoTestEnvironment = (t, { enableDemo = "true" } = {}) => {
 const createResponse = () => ({
   statusCode: 200,
   body: null,
+  cookies: {},
+  cookie(name, val, options) {
+    this.cookies[name] = { val, options };
+    return this;
+  },
   status(code) {
     this.statusCode = code;
     return this;
@@ -53,7 +58,8 @@ test("demo login works only when ENABLE_DEMO_LOGIN is true and uses random passw
 
   assert.equal(firstResponse.statusCode, 200);
   assert.equal(firstResponse.body.user.email, "demo@agrisaarthi.local");
-  assert.ok(firstResponse.body.token);
+  assert.ok(firstResponse.cookies.agrisaarthi_auth?.val);
+  assert.equal(firstResponse.cookies.agrisaarthi_auth?.options?.httpOnly, true);
 
   const demoUser = findUserByEmail("demo@agrisaarthi.local");
   assert.ok(demoUser);

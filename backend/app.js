@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import logger from "./utils/logger.js";
 import { isFallbackMode } from "./config/fallbackStore.js";
-import { globalLimiter, mongoSanitizeMiddleware } from "./middleware/securityMiddleware.js";
+import { globalLimiter, csrfProtectionMiddleware, mongoSanitizeMiddleware } from "./middleware/securityMiddleware.js";
 import authRoutes from "./routes/authRoutes.js";
 import farmRoutes from "./routes/farmRoutes.js";
 import agriculturalRecordRoutes from "./routes/agriculturalRecordRoutes.js";
@@ -69,7 +69,14 @@ export function createCorsOptions() {
 
       return callback(new Error(`CORS blocked for origin: ${origin}`));
     },
-    credentials: true
+    credentials: true,
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Requested-With",
+      "X-CSRF-Token",
+      "x-diagnostic-engine"
+    ]
   };
 }
 
@@ -82,6 +89,7 @@ export function createApp() {
   app.use(express.json({ limit: "2mb" }));
   app.use(mongoSanitizeMiddleware);
   app.use("/api", globalLimiter);
+  app.use("/api", csrfProtectionMiddleware);
 
   app.get("/", (req, res) => {
     res.json({

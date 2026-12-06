@@ -1,7 +1,6 @@
 import { Navigate, useLocation } from "react-router-dom";
 
 export default function ProtectedRoute({
-  token,
   user,
   farm,
   requireFarm = true,
@@ -9,7 +8,7 @@ export default function ProtectedRoute({
 }) {
   const location = useLocation();
 
-  if (!token || !user) {
+  if (!user) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

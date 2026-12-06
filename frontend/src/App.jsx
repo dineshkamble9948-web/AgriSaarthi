@@ -71,48 +71,52 @@ function AuthenticatedShell({ mobileOpen, setMobileOpen, user, onLogout }) {
 
 export function AppRoutes() {
   const navigate = useNavigate();
-  const [token, setToken] = useState(() => localStorage.getItem("agrisaarthi_token"));
   const [user, setUser] = useState(null);
   const [farm, setFarm] = useState(null);
   const [loading, setLoading] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const handleLogout = useCallback(() => {
-    localStorage.removeItem("agrisaarthi_token");
-    setToken(null);
+  const handleLogout = useCallback(async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      // Clear local session state even if logout request fails
+    }
     setUser(null);
     setFarm(null);
     navigate("/login", { replace: true });
   }, [navigate]);
 
   useEffect(() => {
-    const onUnauthorized = () => handleLogout();
+    const onUnauthorized = () => {
+      setUser(null);
+      setFarm(null);
+      navigate("/login", { replace: true });
+    };
     window.addEventListener("agrisaarthi:unauthorized", onUnauthorized);
     return () => window.removeEventListener("agrisaarthi:unauthorized", onUnauthorized);
-  }, [handleLogout]);
+  }, [navigate]);
 
   useEffect(() => {
     let active = true;
 
     const initializeApp = async () => {
-      if (!token) {
-        if (active) setLoading(false);
-        return;
-      }
-
       if (active) setLoading(true);
       try {
-        const [userResponse, farmResponse] = await Promise.all([
-          api.get("/auth/me"),
-          api.get("/farms/me")
-        ]);
+        const userResponse = await api.get("/auth/me");
         if (!active) return;
-        setUser(userResponse.data.user);
-        setFarm(farmResponse.data.farm || null);
+        const me = userResponse.data?.user || null;
+        setUser(me);
+        if (me) {
+          try {
+            const farmResponse = await api.get("/farms/me");
+            if (active) setFarm(farmResponse.data?.farm || null);
+          } catch {
+            if (active) setFarm(null);
+          }
+        }
       } catch {
         if (!active) return;
-        localStorage.removeItem("agrisaarthi_token");
-        setToken(null);
         setUser(null);
         setFarm(null);
       } finally {
@@ -122,12 +126,18 @@ export function AppRoutes() {
 
     initializeApp();
     return () => { active = false; };
-  }, [token]);
+  }, []);
 
-  const handleAuth = useCallback((newToken, newUser) => {
-    localStorage.setItem("agrisaarthi_token", newToken);
-    setToken(newToken);
-    setUser(newUser);
+  const handleAuth = useCallback(async (authenticatedUser) => {
+    setUser(authenticatedUser || null);
+    if (authenticatedUser) {
+      try {
+        const farmResponse = await api.get("/farms/me");
+        setFarm(farmResponse.data?.farm || null);
+      } catch {
+        setFarm(null);
+      }
+    }
   }, []);
 
   const handleFarmSaved = useCallback((savedFarm) => {
@@ -151,16 +161,16 @@ export function AppRoutes() {
         <Routes>
           <Route
             path="/login"
-            element={token && user ? <Navigate to={farm ? "/" : "/farm-setup"} replace /> : <AuthPage onAuth={handleAuth} initialMode="login" />}
+            element={user ? <Navigate to={farm ? "/" : "/farm-setup"} replace /> : <AuthPage onAuth={handleAuth} initialMode="login" />}
           />
           <Route
             path="/register"
-            element={token && user ? <Navigate to={farm ? "/" : "/farm-setup"} replace /> : <AuthPage onAuth={handleAuth} initialMode="register" />}
+            element={user ? <Navigate to={farm ? "/" : "/farm-setup"} replace /> : <AuthPage onAuth={handleAuth} initialMode="register" />}
           />
           <Route
             path="/farm-setup"
             element={(
-              <ProtectedRoute token={token} user={user} farm={farm} requireFarm={false}>
+              <ProtectedRoute user={user} farm={farm} requireFarm={false}>
                 <FarmSetup onFarmSaved={handleFarmSaved} userLocation={user} />
               </ProtectedRoute>
             )}
@@ -168,7 +178,7 @@ export function AppRoutes() {
 
           <Route
             element={(
-              <ProtectedRoute token={token} user={user} farm={farm}>
+              <ProtectedRoute user={user} farm={farm}>
                 <AuthenticatedShell
                   mobileOpen={mobileOpen}
                   setMobileOpen={setMobileOpen}

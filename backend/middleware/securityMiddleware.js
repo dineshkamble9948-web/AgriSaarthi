@@ -62,3 +62,44 @@ export const createAuthLimiter = (maxRequests = 10) =>
 
 export const globalLimiter = createGlobalLimiter(300);
 export const authLimiter = createAuthLimiter(10);
+
+const CSRF_SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+const CSRF_PUBLIC_AUTH_PATHS = new Set([
+  "/auth/login",
+  "/auth/register",
+  "/auth/demo-login"
+]);
+
+/**
+ * Enforce custom-header CSRF protection on state-changing API requests.
+ * Accepts requests with non-empty X-Requested-With / X-CSRF-Token headers,
+ * or non-cookie Bearer-authenticated API requests when ENABLE_BEARER_AUTH=true.
+ */
+export const csrfProtectionMiddleware = (req, res, next) => {
+  if (CSRF_SAFE_METHODS.has(String(req.method || "").toUpperCase())) {
+    return next();
+  }
+
+  const normalizedPath = String(req.path || "").replace(/^\/v1/, "");
+  if (CSRF_PUBLIC_AUTH_PATHS.has(normalizedPath)) {
+    return next();
+  }
+
+  const hasCustomCsrfHeader = Boolean(
+    req.get("X-Requested-With")?.trim() || req.get("X-CSRF-Token")?.trim()
+  );
+  if (hasCustomCsrfHeader) {
+    return next();
+  }
+
+  const hasAuthCookie = String(req.headers?.cookie || "").includes("agrisaarthi_auth=");
+  const hasBearerHeader = String(req.headers?.authorization || "").startsWith("Bearer ");
+  if (!hasAuthCookie && hasBearerHeader && process.env.ENABLE_BEARER_AUTH === "true") {
+    return next();
+  }
+
+  return res.status(403).json({
+    success: false,
+    message: "CSRF check failed: missing X-Requested-With or X-CSRF-Token header."
+  });
+};

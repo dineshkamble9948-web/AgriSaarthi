@@ -61,6 +61,8 @@ Render will prompt you for the un-synced environment variables. Fill in your cre
 * **`CDSE_CLIENT_ID`**: Copernicus CDSE Client ID (for Sentinel-2 satellite data).
 * **`CDSE_CLIENT_SECRET`**: Copernicus CDSE Client Secret.
 
+> **Cross-Domain Cookie Authentication & CSRF on Render:** Because `agrisaarthi-frontend` and `agrisaarthi-backend` run on separate `*.onrender.com` origins, `NODE_ENV=production` sets the JWT session cookie `agrisaarthi_auth` with **`HttpOnly; Secure; SameSite=None`**, requires CORS `credentials: true` against the exact `CLIENT_URL` origin, and enforces the `X-Requested-With: AgriSaarthi` CSRF header on state-changing requests. Keep `ENABLE_BEARER_AUTH=false` in production browser deployments.
+
 ### Step 4: Click "Apply"
 Render will build and deploy all three services in order:
 1. `agrisaarthi-ml` installs Python dependencies and starts Uvicorn.

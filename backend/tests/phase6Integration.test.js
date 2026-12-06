@@ -43,9 +43,10 @@ test("Phase 6 Supertest: register validation errors return 400 and datasets requ
 test("Phase 6 Supertest: authenticated flow covers datasets pagination max=100, backdoor removal, actions, simulator, irrigation, calendar, records, and reports", async () => {
   setFallbackMode(true);
   const app = createApp();
+  const agent = request.agent(app);
 
   const email = `phase6_${Date.now()}@example.com`;
-  const registerRes = await request(app)
+  const registerRes = await agent
     .post("/api/auth/register")
     .send({
       name: "Kavitha Gowda",
@@ -55,8 +56,11 @@ test("Phase 6 Supertest: authenticated flow covers datasets pagination max=100, 
     });
 
   assert.equal(registerRes.status, 201);
-  const token = registerRes.body.token;
-  assert.ok(token);
+  assert.ok(
+    Array.isArray(registerRes.headers["set-cookie"]) &&
+    registerRes.headers["set-cookie"].some((c) => c.startsWith("agrisaarthi_auth=")),
+    "Register must set httpOnly agrisaarthi_auth cookie"
+  );
 
   // Backdoor attempt with known demo/default password must be rejected with 401
   const backdoorAttempt = await request(app)
@@ -65,17 +69,15 @@ test("Phase 6 Supertest: authenticated flow covers datasets pagination max=100, 
   assert.equal(backdoorAttempt.status, 401);
 
   // Dataset route enforces max limit 100
-  const dsRes = await request(app)
-    .get("/api/datasets/market?limit=500&page=1")
-    .set("Authorization", `Bearer ${token}`);
+  const dsRes = await agent.get("/api/datasets/market?limit=500&page=1");
   assert.equal(dsRes.status, 200);
   assert.ok(dsRes.body.limit <= 100);
   assert.ok(dsRes.body.data.length <= 100);
 
-  // Save a farm then exercise core protected endpoints
-  const farmRes = await request(app)
+  // Save a farm then exercise core protected endpoints (with CSRF header)
+  const farmRes = await agent
     .post("/api/farms")
-    .set("Authorization", `Bearer ${token}`)
+    .set("X-Requested-With", "AgriSaarthi")
     .send({
       farmName: "Raichur Plot 1",
       location: "Raichur, Karnataka",
@@ -88,16 +90,14 @@ test("Phase 6 Supertest: authenticated flow covers datasets pagination max=100, 
   assert.ok(farmRes.status === 200 || farmRes.status === 201);
   const farmId = farmRes.body.farm._id;
 
-  const actionsRes = await request(app)
-    .get("/api/v1/actions/next")
-    .set("Authorization", `Bearer ${token}`);
+  const actionsRes = await agent.get("/api/v1/actions/next");
   assert.equal(actionsRes.status, 200);
   assert.ok(Array.isArray(actionsRes.body.actions));
   assert.ok(actionsRes.body.actions.length <= 5);
 
-  const simRes = await request(app)
+  const simRes = await agent
     .post("/api/v1/simulate")
-    .set("Authorization", `Bearer ${token}`)
+    .set("X-Requested-With", "AgriSaarthi")
     .send({
       options: [{ crop: "Rice" }, { crop: "Cotton" }],
       area: 4,
@@ -111,13 +111,13 @@ test("Phase 6 Supertest: authenticated flow covers datasets pagination max=100, 
   assert.ok(simRes.body.highlights.bestByProfit);
 
   const [irrRes, calRes, schemeRes, officerRes, recCreate] = await Promise.all([
-    request(app).get(`/api/farms/${farmId}/irrigation`).set("Authorization", `Bearer ${token}`),
-    request(app).get("/api/calendar?crop=cotton").set("Authorization", `Bearer ${token}`),
-    request(app).get("/api/schemes?district=Raichur").set("Authorization", `Bearer ${token}`),
-    request(app).get("/api/officers?district=Raichur").set("Authorization", `Bearer ${token}`),
-    request(app)
+    agent.get(`/api/farms/${farmId}/irrigation`),
+    agent.get("/api/calendar?crop=cotton"),
+    agent.get("/api/schemes?district=Raichur"),
+    agent.get("/api/officers?district=Raichur"),
+    agent
       .post("/api/records")
-      .set("Authorization", `Bearer ${token}`)
+      .set("X-Requested-With", "AgriSaarthi")
       .send({
         farmId,
         activityType: "Planting",
@@ -134,9 +134,7 @@ test("Phase 6 Supertest: authenticated flow covers datasets pagination max=100, 
   assert.equal(officerRes.status, 200);
   assert.equal(recCreate.status, 201);
 
-  const listRecs = await request(app)
-    .get(`/api/records?farmId=${farmId}`)
-    .set("Authorization", `Bearer ${token}`);
+  const listRecs = await agent.get(`/api/records?farmId=${farmId}`);
   assert.equal(listRecs.status, 200);
   assert.ok(Array.isArray(listRecs.body.records));
 });

@@ -12,7 +12,12 @@ const mockResponse = () => {
   const res = {
     statusCode: 200,
     headers: {},
+    cookies: {},
     body: null,
+    cookie(name, val, options) {
+      this.cookies[name] = { val, options };
+      return this;
+    },
     status(code) {
       this.statusCode = code;
       return this;
@@ -49,7 +54,9 @@ test("1 & 2: Registration password validation (valid vs invalid)", async () => {
   await registerUser({ body: { name: "Dinesh Farmer", email: "dinesh_valid@example.com", password: "KisanSecure#2026" } }, resValid);
   assert.equal(resValid.statusCode, 201);
   assert.equal(resValid.body.success, true);
-  assert.ok(resValid.body.token);
+  assert.ok(resValid.cookies.agrisaarthi_auth?.val);
+  assert.equal(resValid.cookies.agrisaarthi_auth?.options?.httpOnly, true);
+  assert.equal(resValid.body.token, undefined);
   assert.equal(resValid.body.user.email, "dinesh_valid@example.com");
   // Security check: Never expose password or hash in response
   assert.equal(resValid.body.user.password, undefined);
@@ -70,7 +77,8 @@ test("3: Login with correct and incorrect credentials", async () => {
   await loginUser({ body: { email: "dinesh_valid@example.com", password: "KisanSecure#2026" } }, resCorrect);
   assert.equal(resCorrect.statusCode, 200);
   assert.equal(resCorrect.body.success, true);
-  assert.ok(resCorrect.body.token);
+  assert.ok(resCorrect.cookies.agrisaarthi_auth?.val);
+  assert.equal(resCorrect.cookies.agrisaarthi_auth?.options?.httpOnly, true);
   assert.equal(resCorrect.body.user.name, "Dinesh Farmer");
 });
 

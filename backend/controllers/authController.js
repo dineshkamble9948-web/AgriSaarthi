@@ -20,6 +20,11 @@ import {
   profileUpdateSchema,
   formatZodError
 } from "../validators/schemas.js";
+import {
+  AUTH_COOKIE_NAME,
+  getAuthCookieOptions,
+  getClearAuthCookieOptions
+} from "../middleware/authMiddleware.js";
 
 const generateToken = (userId) => {
   const secret = process.env.JWT_SECRET;
@@ -143,6 +148,29 @@ const getDemoUser = async () => {
   return demoUserCreation;
 };
 
+const sendAuthSession = (res, { statusCode = 200, message, token, user }) => {
+  if (typeof res.cookie === "function") {
+    res.cookie(AUTH_COOKIE_NAME, token, getAuthCookieOptions());
+  }
+  const payload = {
+    success: true,
+    message,
+    user,
+    ...(process.env.ENABLE_BEARER_AUTH === "true" ? { token } : {})
+  };
+  return res.status(statusCode).json(payload);
+};
+
+export const logoutUser = (req, res) => {
+  if (typeof res.clearCookie === "function") {
+    res.clearCookie(AUTH_COOKIE_NAME, getClearAuthCookieOptions());
+  }
+  return res.status(200).json({
+    success: true,
+    message: "Logged out successfully"
+  });
+};
+
 export const demoLogin = async (req, res) => {
   if (process.env.NODE_ENV === "production" || process.env.ENABLE_DEMO_LOGIN !== "true") {
     return res.status(404).json({
@@ -155,8 +183,8 @@ export const demoLogin = async (req, res) => {
     const user = await getDemoUser();
     const token = generateToken(user._id || user.id);
 
-    return res.status(200).json({
-      success: true,
+    return sendAuthSession(res, {
+      statusCode: 200,
       message: "Demo login successful",
       token,
       user: {
@@ -229,8 +257,8 @@ export const registerUser = async (req, res) => {
 
     const token = generateToken(user._id || user.id);
 
-    return res.status(201).json({
-      success: true,
+    return sendAuthSession(res, {
+      statusCode: 201,
       message: "Account created successfully",
       token,
       user: {
@@ -300,8 +328,8 @@ export const loginUser = async (req, res) => {
 
     const token = generateToken(user._id || user.id);
 
-    return res.status(200).json({
-      success: true,
+    return sendAuthSession(res, {
+      statusCode: 200,
       message: "Login successful",
       token,
       user: {

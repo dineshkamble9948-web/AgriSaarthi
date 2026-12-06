@@ -11,6 +11,9 @@ test.describe("AgriSaarthi Smoke E2E", () => {
       () => document.documentElement.scrollWidth > window.innerWidth + 1
     );
     expect(overflow).toBe(false);
+
+    const storedToken = await page.evaluate(() => localStorage.getItem("agrisaarthi_token"));
+    expect(storedToken).toBeNull();
   });
 
   test("404 fallback renders clean navigation home link", async ({ page }) => {

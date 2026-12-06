@@ -7,17 +7,11 @@ const baseURL = rawBaseUrl.endsWith("/api")
 
 const api = axios.create({
   baseURL,
+  withCredentials: true,
   headers: {
-    "Content-Type": "application/json"
+    "Content-Type": "application/json",
+    "X-Requested-With": "AgriSaarthi"
   }
-});
-
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("agrisaarthi_token");
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
 });
 
 api.interceptors.response.use(
@@ -25,13 +19,13 @@ api.interceptors.response.use(
   (error) => {
     const status = error?.response?.status;
     const reqUrl = String(error?.config?.url || "");
-    const isAuthAttempt =
+    const isAuthCheckOrAttempt =
       reqUrl.includes("/auth/login") ||
       reqUrl.includes("/auth/register") ||
-      reqUrl.includes("/auth/demo-login");
+      reqUrl.includes("/auth/demo-login") ||
+      reqUrl.includes("/auth/me");
 
-    if (status === 401 && !isAuthAttempt) {
-      localStorage.removeItem("agrisaarthi_token");
+    if (status === 401 && !isAuthCheckOrAttempt) {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("agrisaarthi:unauthorized"));
       }
