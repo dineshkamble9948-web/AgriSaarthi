@@ -1,6 +1,7 @@
 import { OFFICIAL_MSP_REGISTRY } from "./marketPriceService.js";
 import { loadMarketRecords } from "./datasetLoaderService.js";
 import { withCropStageEstimate } from "./cropLifecycleService.js";
+import { cropsMatch } from "../utils/cropNames.js";
 
 const PRIORITY_RANK = { high: 3, medium: 2, low: 1 };
 
@@ -19,17 +20,12 @@ function getLatestMarketSignal(commodity, district) {
   const targetCrop = String(commodity || "Cotton").trim().toLowerCase();
   const targetDist = String(district || "Raichur").trim().toLowerCase();
 
-  const mspEntry = OFFICIAL_MSP_REGISTRY.find(
-    (item) =>
-      item.commodity.toLowerCase().includes(targetCrop) ||
-      targetCrop.includes(item.commodity.toLowerCase().split(" ")[0])
-  );
+  const mspEntry = OFFICIAL_MSP_REGISTRY.find((item) => cropsMatch(item.commodity, targetCrop));
 
   try {
     const records = loadMarketRecords().filter((r) => {
-      const rc = String(r.commodity || "").toLowerCase();
       const rd = String(r.district || "").toLowerCase();
-      const cropMatch = rc.includes(targetCrop) || targetCrop.includes(rc.split(" ")[0]);
+      const cropMatch = cropsMatch(r.commodity, targetCrop);
       const distMatch = !targetDist || rd.includes(targetDist);
       return cropMatch && distMatch;
     });

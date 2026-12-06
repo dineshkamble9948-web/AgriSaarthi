@@ -16,6 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { cropsMatch, normalizeCropKey } from "../utils/cropNames.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GOV_DIR  = path.resolve(__dirname, "../../data/government");
@@ -228,10 +229,8 @@ export function getDiseaseAdvisories(crop, district) {
   const all = loadDiseaseRecords();
   let filtered = all;
   if (crop) {
-    const c = crop.trim().toLowerCase();
     filtered = filtered.filter(r =>
-      r.crop?.toLowerCase().includes(c) ||
-      c.includes(r.crop?.toLowerCase().split(" ")[0] || "")
+      cropsMatch(r.crop, crop) || cropsMatch(r.crop_key, crop)
     );
   }
   if (district) {
@@ -256,9 +255,8 @@ export function getFertilizerGuidance(crop, soilType, growthStage, district) {
   let filtered = all;
 
   if (crop) {
-    const c = crop.trim().toLowerCase();
     const match = filtered.filter(r =>
-      r.crop?.toLowerCase().includes(c) || r.crop_key?.toLowerCase().includes(c)
+      cropsMatch(r.crop, crop) || cropsMatch(r.crop_key, crop)
     );
     if (match.length > 0) filtered = match;
   }
@@ -289,9 +287,9 @@ export function getIrrigationRequirements(crop, district, method) {
   let filtered = all;
 
   if (crop) {
-    const c = crop.trim().toLowerCase();
+    const normCrop = normalizeCropKey(crop);
     filtered = filtered.filter(r =>
-      r.crop?.toLowerCase().includes(c) || r.crop_key?.toLowerCase().includes(c)
+      cropsMatch(r.crop, crop) || (normCrop && cropsMatch(r.crop_key, normCrop))
     );
   }
   if (district) {
@@ -390,9 +388,8 @@ export function getCropProductionStats(district, crop, year) {
     );
   }
   if (crop) {
-    const c = crop.trim().toLowerCase();
     filtered = filtered.filter(r =>
-      (r.Crop?.toLowerCase() || r.crop?.toLowerCase() || "").includes(c)
+      cropsMatch(r.Crop || r.crop, crop)
     );
   }
   if (year) {

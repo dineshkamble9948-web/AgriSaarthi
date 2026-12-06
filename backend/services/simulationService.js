@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { getDistrictCropYieldStatistics } from "./karnatakaAgriculturalService.js";
 import { OFFICIAL_MSP_REGISTRY } from "./marketPriceService.js";
 import { loadMarketRecords, getDiseaseAdvisories } from "./datasetLoaderService.js";
+import { normalizeCropKey, cropsMatch } from "../utils/cropNames.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FAO56_PATH = path.resolve(__dirname, "../../data/government/irrigation/icar_fao56_crop_water_requirements.json");
@@ -23,42 +24,42 @@ function loadFaoData() {
 const FAO_CROP_WATER_FALLBACK_MM = {
   cotton: 725,
   rice: 1225,
-  paddy: 1225,
   maize: 575,
   chickpea: 300,
   pigeonpea: 450,
-  tur: 450,
   groundnut: 520,
   sunflower: 500,
   soybean: 480,
   sorghum: 420,
-  jowar: 420,
   ragi: 380,
+  bajra: 350,
   tomato: 600,
   onion: 550,
   wheat: 480,
-  chilli: 620
+  chilli: 620,
+  sugarcane: 1650,
+  turmeric: 950
 };
 
 // CACP / UAS Karnataka representative cost of cultivation (A2+FL approx INR/acre)
 const CULTIVATION_COST_PER_ACRE = {
   cotton: 28500,
   rice: 34000,
-  paddy: 34000,
   maize: 21000,
   chickpea: 16500,
   pigeonpea: 18500,
-  tur: 18500,
   groundnut: 24500,
   sunflower: 18000,
   soybean: 19500,
   sorghum: 15000,
-  jowar: 15000,
   ragi: 14500,
+  bajra: 13500,
   tomato: 48000,
   onion: 36000,
   wheat: 22000,
-  chilli: 45000
+  chilli: 45000,
+  sugarcane: 52000,
+  turmeric: 42000
 };
 
 // Yield & water application multipliers by irrigation method (ICAR-IIWM efficiency norms)
@@ -84,38 +85,35 @@ const SOWING_MONTH_CONTEXT = {
   May: { season: "Pre-Kharif", monsoonHumidityRisk: 8, effectiveRainFactor: 0.25 }
 };
 
-const normalizeCropKey = (cropName = "") => {
-  const lower = String(cropName).trim().toLowerCase();
-  if (lower.includes("rice") || lower.includes("paddy")) return "rice";
-  if (lower.includes("tur") || lower.includes("pigeonpea")) return "pigeonpea";
-  if (lower.includes("gram") && lower.includes("bengal") || lower.includes("chickpea")) return "chickpea";
-  if (lower.includes("jowar") || lower.includes("sorghum")) return "sorghum";
-  if (lower.includes("ragi") || lower.includes("millet")) return "ragi";
-  return lower.split(/[\s(/]+/)[0] || "cotton";
-};
+const SUPPORTED_SIMULATION_CROPS = Object.freeze(Object.keys(CULTIVATION_COST_PER_ACRE));
+
+function resolveSupportedCropKey(cropName) {
+  const key = normalizeCropKey(cropName);
+  if (!key || !Object.hasOwn(CULTIVATION_COST_PER_ACRE, key)) {
+    const err = new Error(
+      `Unsupported crop: "${cropName}". Supported crops: ${SUPPORTED_SIMULATION_CROPS.join(", ")}.`
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+  return key;
+}
 
 function computeCropPriceStats(cropName, district) {
-  const key = normalizeCropKey(cropName);
   const marketRecords = loadMarketRecords();
 
   const matching = marketRecords.filter((r) => {
-    const rc = String(r.commodity || "").toLowerCase();
     const rd = String(r.district || "").toLowerCase();
-    const cropMatch = rc.includes(key) || (key === "rice" && rc.includes("paddy")) || (key === "pigeonpea" && rc.includes("tur")) || (key === "chickpea" && rc.includes("gram"));
+    const cropMatch = cropsMatch(r.commodity, cropName);
     const distMatch = !district || rd.includes(String(district).toLowerCase());
     return cropMatch && distMatch && Number.isFinite(Number(r.modal_price));
   });
 
   const pool = matching.length > 0
     ? matching
-    : marketRecords.filter((r) => {
-        const rc = String(r.commodity || "").toLowerCase();
-        return rc.includes(key) || (key === "rice" && rc.includes("paddy")) || (key === "pigeonpea" && rc.includes("tur"));
-      });
+    : marketRecords.filter((r) => cropsMatch(r.commodity, cropName));
 
-  const mspEntry = OFFICIAL_MSP_REGISTRY.find(
-    (m) => m.commodity.toLowerCase().includes(key) || (key === "rice" && m.commodity.toLowerCase().includes("rice"))
-  );
+  const mspEntry = OFFICIAL_MSP_REGISTRY.find((m) => cropsMatch(m.commodity, cropName));
 
   if (pool.length === 0) {
     const fallbackPrice = mspEntry?.mspPerQuintal || 3200;
@@ -147,7 +145,7 @@ function computeCropPriceStats(cropName, district) {
 }
 
 function computeWaterNeedMm(cropName, irrigationMethod, sowingMonth) {
-  const key = normalizeCropKey(cropName);
+  const key = resolveSupportedCropKey(cropName);
   const fao = loadFaoData();
   const faoKey = key === "rice" ? "paddy" : key;
   const entry = fao.crop_coefficients?.[faoKey];
@@ -186,7 +184,7 @@ function computeWaterNeedMm(cropName, irrigationMethod, sowingMonth) {
 }
 
 function computeDiseaseRiskScore(cropName, district, irrigationMethod, sowingMonth) {
-  const key = normalizeCropKey(cropName);
+  const key = resolveSupportedCropKey(cropName);
   const advisories = getDiseaseAdvisories(key, district);
   const monthCtx = SOWING_MONTH_CONTEXT[sowingMonth] || SOWING_MONTH_CONTEXT.June;
   const methodCfg = IRRIGATION_METHOD_FACTORS[irrigationMethod] || IRRIGATION_METHOD_FACTORS.Drip;
@@ -197,12 +195,15 @@ function computeDiseaseRiskScore(cropName, district, irrigationMethod, sowingMon
     cotton: 34,
     onion: 35,
     chilli: 38,
+    turmeric: 30,
+    sugarcane: 26,
     groundnut: 28,
     maize: 26,
     pigeonpea: 24,
     chickpea: 22,
     sorghum: 18,
-    ragi: 16
+    ragi: 16,
+    bajra: 17
   }[key] || 28;
 
   const drivers = [];
@@ -251,8 +252,8 @@ export function runFarmSimulation({
   const monthCtx = SOWING_MONTH_CONTEXT[sowingMonth] || SOWING_MONTH_CONTEXT.June;
 
   const results = options.slice(0, 3).map((opt) => {
-    const cropName = String(opt.crop || "Cotton").trim();
-    const key = normalizeCropKey(cropName);
+    const cropName = String(opt.crop || "").trim();
+    const key = resolveSupportedCropKey(cropName);
 
     // 1. Yield benchmark from DES Karnataka + irrigation method factor
     const yieldStats = getDistrictCropYieldStatistics(district, cropName, areaAcres);
@@ -290,6 +291,7 @@ export function runFarmSimulation({
 
     return {
       crop: cropName,
+      cropKey: key,
       expectedYield: {
         meanQtlPerAcre,
         minQtlPerAcre,

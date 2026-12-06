@@ -1,3 +1,5 @@
+import { normalizeCropKey } from "../utils/cropNames.js";
+
 const RAIN_TO_DEFER_MM = 8;
 const RAIN_TO_CHECK_MM = 2;
 const HIGH_RAIN_PROBABILITY = 70;
@@ -58,7 +60,7 @@ const FAO56_KC_STANDARDS = {
 };
 
 const getAgronomicWaterProfile = (cropName, stageName) => {
-  const cropKey = String(cropName || "").toLowerCase().trim();
+  const cropKey = normalizeCropKey(cropName) || String(cropName || "").toLowerCase().trim();
   const matchedCrop = FAO56_KC_STANDARDS[cropKey] || FAO56_KC_STANDARDS["cotton"];
   const stageKey = String(stageName || "").toLowerCase().trim();
 

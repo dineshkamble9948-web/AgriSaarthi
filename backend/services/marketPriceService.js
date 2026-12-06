@@ -2,6 +2,7 @@ import axios from "axios";
 import MarketPriceCache from "../models/MarketPriceCache.js";
 import { isFallbackMode } from "../config/fallbackStore.js";
 import { getMarketPricesFromDataset, loadMarketRecords } from "./datasetLoaderService.js";
+import { cropsMatch } from "../utils/cropNames.js";
 
 const API_BASE_URL = "https://mandi-api.onrender.com/v1";
 const REQUEST_TIMEOUT_MS = 15000;
@@ -254,10 +255,7 @@ const getFallbackMarketPrices = ({ state, commodity, market, date, district }) =
     const rd = textValue(r.district).toLowerCase();
     const rm = textValue(r.market_center).toLowerCase();
 
-    const commMatch = !normComm
-      || rc.includes(normComm)
-      || normComm.includes(rc)
-      || rc.split(/[ (]/)[0] === normComm;
+    const commMatch = !normComm || cropsMatch(rc, normComm);
     const distMatch = !normDist || rd.includes(normDist);
     const mktMatch = !normMkt || rm.includes(normMkt);
 
@@ -446,10 +444,7 @@ const getFallbackMarketHistory = ({ state, commodity, market, district, from, to
     const rd = textValue(r.district).toLowerCase();
     const rm = textValue(r.market_center).toLowerCase();
 
-    const commMatch = !normComm
-      || rc.includes(normComm)
-      || normComm.includes(rc)
-      || rc.split(/[ (]/)[0] === normComm;
+    const commMatch = !normComm || cropsMatch(rc, normComm);
     const distMatch = !normDist || rd.includes(normDist);
     const mktMatch = !normMkt || rm.includes(normMkt);
 
@@ -569,10 +564,7 @@ export const getLiveApmcTicker = async ({ district = "", commodity = "" } = {}) 
       filtered = filtered.filter(r => textValue(r.district).toLowerCase().includes(normDist));
     }
     if (normComm) {
-      filtered = filtered.filter(r => {
-        const rc = textValue(r.commodity).toLowerCase();
-        return rc.includes(normComm) || normComm.includes(rc);
-      });
+      filtered = filtered.filter(r => cropsMatch(textValue(r.commodity), normComm));
     }
 
     // Group by unique commodity (or commodity + market if filtering by a single commodity)
@@ -645,7 +637,7 @@ export const getMspBenchmarks = () => ({
  */
 export const getSellingAdvisory = ({ commodity = "Cotton", modalPrice = 7200, district = "Raichur" } = {}) => {
   const normCommodity = String(commodity).toLowerCase().trim();
-  const mspEntry = OFFICIAL_MSP_REGISTRY.find(m => normCommodity.includes(m.commodity.toLowerCase()) || m.commodity.toLowerCase().includes(normCommodity));
+  const mspEntry = OFFICIAL_MSP_REGISTRY.find(m => cropsMatch(m.commodity, normCommodity));
   const msp = mspEntry?.mspPerQuintal || 2500;
   const price = Number(modalPrice) || msp;
   const diff = price - msp;

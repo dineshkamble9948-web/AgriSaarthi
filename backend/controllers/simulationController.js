@@ -44,14 +44,24 @@ export const simulateFarm = (req, res) => {
   }
 
   const { options, area, irrigationMethod, sowingMonth, district, state } = parsed.data;
-  const output = runFarmSimulation({
-    options,
-    area,
-    irrigationMethod,
-    sowingMonth,
-    district: district || req.user?.district || "Raichur",
-    state: state || req.user?.state || "Karnataka"
-  });
+  try {
+    const output = runFarmSimulation({
+      options,
+      area,
+      irrigationMethod,
+      sowingMonth,
+      district: district || req.user?.district || "Raichur",
+      state: state || req.user?.state || "Karnataka"
+    });
 
-  return res.status(200).json(output);
+    return res.status(200).json(output);
+  } catch (err) {
+    if (err?.statusCode === 400) {
+      return res.status(400).json({
+        success: false,
+        message: err.message
+      });
+    }
+    throw err;
+  }
 };

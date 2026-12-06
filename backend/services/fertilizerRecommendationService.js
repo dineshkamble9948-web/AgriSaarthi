@@ -1,3 +1,5 @@
+import { normalizeCropKey } from "../utils/cropNames.js";
+
 const NUTRIENTS = [
   {
     key: "nitrogen",
@@ -172,7 +174,7 @@ export const createFertilizerRecommendation = ({
   soilImprovements.push("Maintain soil cover and return clean crop residues or suitable compost where practical.");
 
   // UAS Raichur & ICAR verified Package of Practices (PoP) fertilizer dosage calculation
-  const cropKey = String(crop || "").toLowerCase().trim();
+  const cropKey = normalizeCropKey(crop) || String(crop || "").toLowerCase().trim();
   const pop = UAS_RAICHUR_POP_NUTRIENTS[cropKey] || UAS_RAICHUR_POP_NUTRIENTS["rice"];
 
   // Adjustment factor based on soil nutrient status

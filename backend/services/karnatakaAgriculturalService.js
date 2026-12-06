@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { cropsMatch, normalizeCropKey } from "../utils/cropNames.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROCESSED_DATA_DIR = path.resolve(__dirname, "../../data/processed");
@@ -33,6 +34,8 @@ const STATE_FALLBACK_CROP_YIELDS = {
   sugarcane: { name: "Sugarcane", avg_yield_tonnes_ha: 89.87, avg_yield_tonnes_acre: 36.371, avg_yield_quintals_acre: 363.71, pop_potential_quintals_acre: 450.0, pop_potential_tonnes_acre: 45.0, season: "Annual" },
   sunflower: { name: "Sunflower", avg_yield_tonnes_ha: 0.42, avg_yield_tonnes_acre: 0.170, avg_yield_quintals_acre: 1.70, pop_potential_quintals_acre: 5.5, pop_potential_tonnes_acre: 0.55, season: "Kharif/Rabi" },
   sorghum: { name: "Sorghum (Jowar)", avg_yield_tonnes_ha: 0.88, avg_yield_tonnes_acre: 0.357, avg_yield_quintals_acre: 3.57, pop_potential_quintals_acre: 8.5, pop_potential_tonnes_acre: 0.85, season: "Kharif/Rabi" },
+  bajra: { name: "Bajra (Pearl Millet)", avg_yield_tonnes_ha: 1.15, avg_yield_tonnes_acre: 0.465, avg_yield_quintals_acre: 4.65, pop_potential_quintals_acre: 9.0, pop_potential_tonnes_acre: 0.90, season: "Kharif" },
+  turmeric: { name: "Turmeric", avg_yield_tonnes_ha: 4.80, avg_yield_tonnes_acre: 1.943, avg_yield_quintals_acre: 19.43, pop_potential_quintals_acre: 28.0, pop_potential_tonnes_acre: 2.80, season: "Kharif" },
   onion: { name: "Onion", avg_yield_tonnes_ha: 5.52, avg_yield_tonnes_acre: 2.235, avg_yield_quintals_acre: 22.35, pop_potential_quintals_acre: 35.0, pop_potential_tonnes_acre: 3.5, season: "Kharif/Rabi" }
 };
 
@@ -573,8 +576,13 @@ export const getDistrictCropYieldStatistics = (district = "Raichur", crop = "cot
   const distKey = Object.keys(allDistricts).find(d => d.toLowerCase() === String(district || "").trim().toLowerCase()) || "Raichur";
   const distCrops = allDistricts[distKey] || allDistricts["Raichur"] || {};
 
+  const normalizedCrop = normalizeCropKey(crop || "cotton");
   const cleanCrop = String(crop || "cotton").toLowerCase().trim();
-  const matchedCropKey = Object.keys(distCrops).find(c => c.toLowerCase() === cleanCrop || cleanCrop.includes(c) || c.includes(cleanCrop)) || "cotton";
+  const matchedDistKey = Object.keys(distCrops).find(c => cropsMatch(c, cleanCrop));
+  const matchedFallbackKey = normalizedCrop && STATE_FALLBACK_CROP_YIELDS[normalizedCrop]
+    ? normalizedCrop
+    : Object.keys(STATE_FALLBACK_CROP_YIELDS).find(k => cropsMatch(k, cleanCrop));
+  const matchedCropKey = matchedDistKey || matchedFallbackKey || "cotton";
 
   const cropData = distCrops[matchedCropKey] || STATE_FALLBACK_CROP_YIELDS[matchedCropKey] || STATE_FALLBACK_CROP_YIELDS["cotton"];
   const parsedArea = Math.max(0.01, Number(areaAcres) || 1);
