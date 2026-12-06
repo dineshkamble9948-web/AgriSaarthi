@@ -8,6 +8,7 @@ import { normalizeCropKey, cropsMatch } from "../utils/cropNames.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FAO56_PATH = path.resolve(__dirname, "../../data/government/irrigation/icar_fao56_crop_water_requirements.json");
+const SIM_CONSTANTS_PATH = path.resolve(__dirname, "../../data/government/simulation_constants.json");
 
 let _faoCache = null;
 function loadFaoData() {
@@ -21,77 +22,27 @@ function loadFaoData() {
   return _faoCache;
 }
 
-const FAO_CROP_WATER_FALLBACK_MM = {
-  cotton: 725,
-  rice: 1225,
-  maize: 575,
-  chickpea: 300,
-  pigeonpea: 450,
-  groundnut: 520,
-  sunflower: 500,
-  soybean: 480,
-  sorghum: 420,
-  ragi: 380,
-  bajra: 350,
-  tomato: 600,
-  onion: 550,
-  wheat: 480,
-  chilli: 620,
-  sugarcane: 1650,
-  turmeric: 950
-};
+let _simConstantsCache = null;
+export function loadSimulationConstants() {
+  if (!_simConstantsCache) {
+    _simConstantsCache = JSON.parse(fs.readFileSync(SIM_CONSTANTS_PATH, "utf-8"));
+  }
+  return _simConstantsCache;
+}
 
-// CACP / UAS Karnataka representative cost of cultivation (A2+FL approx INR/acre)
-const CULTIVATION_COST_PER_ACRE = {
-  cotton: 28500,
-  rice: 34000,
-  maize: 21000,
-  chickpea: 16500,
-  pigeonpea: 18500,
-  groundnut: 24500,
-  sunflower: 18000,
-  soybean: 19500,
-  sorghum: 15000,
-  ragi: 14500,
-  bajra: 13500,
-  tomato: 48000,
-  onion: 36000,
-  wheat: 22000,
-  chilli: 45000,
-  sugarcane: 52000,
-  turmeric: 42000
-};
-
-// Yield & water application multipliers by irrigation method (ICAR-IIWM efficiency norms)
-const IRRIGATION_METHOD_FACTORS = {
-  Drip: { yieldFactor: 1.15, efficiency: 0.90, costDeltaPerAcre: 3500, humidityRiskDelta: -8 },
-  Sprinkler: { yieldFactor: 1.08, efficiency: 0.75, costDeltaPerAcre: 2000, humidityRiskDelta: 6 },
-  Flood: { yieldFactor: 1.00, efficiency: 0.55, costDeltaPerAcre: 0, humidityRiskDelta: 14 },
-  Rainfed: { yieldFactor: 0.78, efficiency: 1.0, costDeltaPerAcre: -2500, humidityRiskDelta: 0 }
-};
-
-const SOWING_MONTH_CONTEXT = {
-  June: { season: "Kharif", monsoonHumidityRisk: 14, effectiveRainFactor: 0.45 },
-  July: { season: "Kharif", monsoonHumidityRisk: 18, effectiveRainFactor: 0.50 },
-  August: { season: "Kharif", monsoonHumidityRisk: 16, effectiveRainFactor: 0.40 },
-  September: { season: "Late Kharif", monsoonHumidityRisk: 12, effectiveRainFactor: 0.30 },
-  October: { season: "Rabi", monsoonHumidityRisk: 8, effectiveRainFactor: 0.22 },
-  November: { season: "Rabi", monsoonHumidityRisk: 4, effectiveRainFactor: 0.12 },
-  December: { season: "Rabi", monsoonHumidityRisk: 3, effectiveRainFactor: 0.08 },
-  January: { season: "Summer", monsoonHumidityRisk: 2, effectiveRainFactor: 0.05 },
-  February: { season: "Summer", monsoonHumidityRisk: 4, effectiveRainFactor: 0.05 },
-  March: { season: "Summer", monsoonHumidityRisk: 5, effectiveRainFactor: 0.08 },
-  April: { season: "Pre-Kharif", monsoonHumidityRisk: 6, effectiveRainFactor: 0.15 },
-  May: { season: "Pre-Kharif", monsoonHumidityRisk: 8, effectiveRainFactor: 0.25 }
-};
-
-const SUPPORTED_SIMULATION_CROPS = Object.freeze(Object.keys(CULTIVATION_COST_PER_ACRE));
+function getSupportedSimulationCrops() {
+  const constants = loadSimulationConstants();
+  return Object.keys(constants.cultivation_cost_per_acre || {});
+}
 
 function resolveSupportedCropKey(cropName) {
+  const constants = loadSimulationConstants();
+  const costTable = constants.cultivation_cost_per_acre || {};
   const key = normalizeCropKey(cropName);
-  if (!key || !Object.hasOwn(CULTIVATION_COST_PER_ACRE, key)) {
+  if (!key || !Object.hasOwn(costTable, key)) {
+    const supported = getSupportedSimulationCrops();
     const err = new Error(
-      `Unsupported crop: "${cropName}". Supported crops: ${SUPPORTED_SIMULATION_CROPS.join(", ")}.`
+      `Unsupported crop: "${cropName}". Supported crops: ${supported.join(", ")}.`
     );
     err.statusCode = 400;
     throw err;
@@ -99,9 +50,45 @@ function resolveSupportedCropKey(cropName) {
   return key;
 }
 
-function computeCropPriceStats(cropName, district) {
-  const marketRecords = loadMarketRecords();
+function computeCropPriceStats(cropName, district, liveMarketPrice = null) {
+  const mspEntry = OFFICIAL_MSP_REGISTRY.find((m) => cropsMatch(m.commodity, cropName));
 
+  // 1. Prefer live / real API price when supplied
+  if (liveMarketPrice && Number.isFinite(Number(liveMarketPrice.modalPrice)) && Number(liveMarketPrice.modalPrice) > 0) {
+    const liveMean = Math.round(Number(liveMarketPrice.modalPrice));
+    return {
+      meanPerQtl: liveMean,
+      stdPerQtl: Math.round(liveMean * 0.08),
+      minPerQtl: Math.round(liveMean * 0.90),
+      maxPerQtl: Math.round(liveMean * 1.10),
+      mspPerQtl: mspEntry?.mspPerQuintal || null,
+      sampleCount: 1,
+      price_source: "live_api",
+      confidence: "cited",
+      source: "live_api",
+      provenanceNote: liveMarketPrice.market ? `Live APMC (${liveMarketPrice.market})` : "Live Mandi API"
+    };
+  }
+
+  // 2. Prefer official Government CCEA MSP over 10k synthetic CSV
+  if (mspEntry && Number.isFinite(Number(mspEntry.mspPerQuintal))) {
+    const msp = Math.round(Number(mspEntry.mspPerQuintal));
+    return {
+      meanPerQtl: msp,
+      stdPerQtl: Math.round(msp * 0.08),
+      minPerQtl: Math.round(msp * 0.90),
+      maxPerQtl: Math.round(msp * 1.12),
+      mspPerQtl: msp,
+      sampleCount: 1,
+      price_source: "official_msp",
+      confidence: "cited",
+      source: "official_dataset",
+      provenanceNote: `${mspEntry.cceaApproval || "CCEA"} Official MSP (${mspEntry.season})`
+    };
+  }
+
+  // 3. Synthetic dataset / baseline fallback when neither live API nor MSP is available
+  const marketRecords = loadMarketRecords();
   const matching = marketRecords.filter((r) => {
     const rd = String(r.district || "").toLowerCase();
     const cropMatch = cropsMatch(r.commodity, cropName);
@@ -113,18 +100,19 @@ function computeCropPriceStats(cropName, district) {
     ? matching
     : marketRecords.filter((r) => cropsMatch(r.commodity, cropName));
 
-  const mspEntry = OFFICIAL_MSP_REGISTRY.find((m) => cropsMatch(m.commodity, cropName));
-
   if (pool.length === 0) {
-    const fallbackPrice = mspEntry?.mspPerQuintal || 3200;
+    const fallbackPrice = 3200;
     return {
       meanPerQtl: fallbackPrice,
-      stdPerQtl: Math.round(fallbackPrice * 0.08),
-      minPerQtl: Math.round(fallbackPrice * 0.88),
-      maxPerQtl: Math.round(fallbackPrice * 1.12),
-      mspPerQtl: mspEntry?.mspPerQuintal || null,
+      stdPerQtl: Math.round(fallbackPrice * 0.12),
+      minPerQtl: Math.round(fallbackPrice * 0.85),
+      maxPerQtl: Math.round(fallbackPrice * 1.15),
+      mspPerQtl: null,
       sampleCount: 0,
-      source: "official_dataset"
+      price_source: "synthetic",
+      confidence: "estimated",
+      source: "synthetic_model",
+      provenanceNote: "team estimate - verify"
     };
   }
 
@@ -138,34 +126,52 @@ function computeCropPriceStats(cropName, district) {
     stdPerQtl: Math.round(std),
     minPerQtl: Math.round(Math.min(...prices)),
     maxPerQtl: Math.round(Math.max(...prices)),
-    mspPerQtl: mspEntry?.mspPerQuintal || null,
+    mspPerQtl: null,
     sampleCount: prices.length,
-    source: "synthetic_model"
+    price_source: "synthetic",
+    confidence: "estimated",
+    source: "synthetic_model",
+    provenanceNote: "Synthetic APMC CSV (apmc_market_prices_karnataka_10k.csv) — verify local mandi rates"
   };
 }
 
 function computeWaterNeedMm(cropName, irrigationMethod, sowingMonth) {
   const key = resolveSupportedCropKey(cropName);
+  const constants = loadSimulationConstants();
   const fao = loadFaoData();
   const faoKey = key === "rice" ? "paddy" : key;
   const entry = fao.crop_coefficients?.[faoKey];
+  const fallbackEntry = constants.fao_crop_water_fallback_mm?.[key] || {
+    value: 550,
+    low: 450,
+    high: 650,
+    source: "team estimate - verify",
+    year: 2025,
+    confidence: "estimated"
+  };
 
-  let cropEtcMm = FAO_CROP_WATER_FALLBACK_MM[key] || 550;
+  let cropEtcMm = Number(fallbackEntry.value) || 550;
+  let cropEtcLowMm = Number(fallbackEntry.low) || Math.round(cropEtcMm * 0.85);
+  let cropEtcHighMm = Number(fallbackEntry.high) || Math.round(cropEtcMm * 1.15);
+
   if (entry?.total_water_requirement_mm) {
     const nums = String(entry.total_water_requirement_mm)
       .split("-")
       .map((s) => Number(s.trim()))
       .filter((n) => Number.isFinite(n));
     if (nums.length === 2) {
+      cropEtcLowMm = nums[0];
+      cropEtcHighMm = nums[1];
       cropEtcMm = Math.round((nums[0] + nums[1]) / 2);
     } else if (nums.length === 1) {
       cropEtcMm = nums[0];
     }
   }
 
-  const monthCtx = SOWING_MONTH_CONTEXT[sowingMonth] || SOWING_MONTH_CONTEXT.June;
-  const methodCfg = IRRIGATION_METHOD_FACTORS[irrigationMethod] || IRRIGATION_METHOD_FACTORS.Drip;
-  const effectiveRainMm = Math.round(cropEtcMm * monthCtx.effectiveRainFactor);
+  const monthCtx = constants.sowing_month_context?.[sowingMonth] || constants.sowing_month_context?.June;
+  const methodCfg = constants.irrigation_method_factors?.[irrigationMethod] || constants.irrigation_method_factors?.Drip;
+  const effRainFactor = Number(monthCtx.value ?? 0.45);
+  const effectiveRainMm = Math.round(cropEtcMm * effRainFactor);
   const netIrrigationMm = Math.max(0, cropEtcMm - effectiveRainMm);
   const grossIrrigationMm = irrigationMethod === "Rainfed"
     ? 0
@@ -173,21 +179,25 @@ function computeWaterNeedMm(cropName, irrigationMethod, sowingMonth) {
 
   return {
     cropEtcMm,
+    cropEtcRangeMm: { low: cropEtcLowMm, high: cropEtcHighMm },
     effectiveRainMm,
     netIrrigationMm,
     grossIrrigationMm,
     efficiencyPercent: Math.round(methodCfg.efficiency * 100),
     category: cropEtcMm >= 900 ? "High" : cropEtcMm >= 550 ? "Medium" : "Low",
     formula: entry ? "ETc = ETo * Kc (FAO-56 / ICAR-IIWM)" : "Regional ETc Crop Water Estimate",
-    source: entry ? "official_dataset" : "synthetic_model"
+    source: entry ? "official_dataset" : (fallbackEntry.confidence === "cited" ? "official_dataset" : "synthetic_model"),
+    confidence: entry ? "cited" : fallbackEntry.confidence,
+    citation: entry ? "ICAR-IIWM & FAO-56 (icar_fao56_crop_water_requirements.json)" : fallbackEntry.source
   };
 }
 
 function computeDiseaseRiskScore(cropName, district, irrigationMethod, sowingMonth) {
   const key = resolveSupportedCropKey(cropName);
+  const constants = loadSimulationConstants();
   const advisories = getDiseaseAdvisories(key, district);
-  const monthCtx = SOWING_MONTH_CONTEXT[sowingMonth] || SOWING_MONTH_CONTEXT.June;
-  const methodCfg = IRRIGATION_METHOD_FACTORS[irrigationMethod] || IRRIGATION_METHOD_FACTORS.Drip;
+  const monthCtx = constants.sowing_month_context?.[sowingMonth] || constants.sowing_month_context?.June;
+  const methodCfg = constants.irrigation_method_factors?.[irrigationMethod] || constants.irrigation_method_factors?.Drip;
 
   const baseCropSusceptibility = {
     tomato: 42,
@@ -232,7 +242,8 @@ function computeDiseaseRiskScore(cropName, district, irrigationMethod, sowingMon
     score,
     level,
     drivers,
-    source: advisories.length > 0 ? "synthetic_model" : "official_dataset"
+    confidence: "estimated",
+    source: "synthetic_model"
   };
 }
 
@@ -245,11 +256,13 @@ export function runFarmSimulation({
   irrigationMethod = "Drip",
   sowingMonth = "June",
   district = "Raichur",
-  state = "Karnataka"
+  state = "Karnataka",
+  liveMarketPrices = {}
 } = {}) {
+  const constants = loadSimulationConstants();
   const areaAcres = Math.max(0.01, Number(area) || 1);
-  const methodCfg = IRRIGATION_METHOD_FACTORS[irrigationMethod] || IRRIGATION_METHOD_FACTORS.Drip;
-  const monthCtx = SOWING_MONTH_CONTEXT[sowingMonth] || SOWING_MONTH_CONTEXT.June;
+  const methodCfg = constants.irrigation_method_factors?.[irrigationMethod] || constants.irrigation_method_factors?.Drip;
+  const monthCtx = constants.sowing_month_context?.[sowingMonth] || constants.sowing_month_context?.June;
 
   const results = options.slice(0, 3).map((opt) => {
     const cropName = String(opt.crop || "").trim();
@@ -257,37 +270,91 @@ export function runFarmSimulation({
 
     // 1. Yield benchmark from DES Karnataka + irrigation method factor
     const yieldStats = getDistrictCropYieldStatistics(district, cropName, areaAcres);
-    const baseQtlPerAcre = Number(yieldStats?.benchmarkQtlPerAcre) || Number(yieldStats?.avgYieldQuintalsPerAcre) || 8.0;
-    const popQtlPerAcre = Number(yieldStats?.popPotentialQtlPerAcre) || baseQtlPerAcre * 1.45;
+    const baseQtlPerAcre =
+      Number(yieldStats?.benchmarkQtlPerAcre) ||
+      Number(yieldStats?.avgYieldQuintalsPerAcre) ||
+      Number(yieldStats?.avgYieldQuintalsAcre) ||
+      8.0;
+    const popQtlPerAcre =
+      Number(yieldStats?.popPotentialQtlPerAcre) ||
+      Number(yieldStats?.popPotentialQuintalsAcre) ||
+      baseQtlPerAcre * 1.45;
 
-    const meanQtlPerAcre = +(baseQtlPerAcre * methodCfg.yieldFactor).toFixed(2);
-    const minQtlPerAcre = +(meanQtlPerAcre * 0.80).toFixed(2);
-    const maxQtlPerAcre = +Math.min(popQtlPerAcre * 1.05, meanQtlPerAcre * 1.25).toFixed(2);
+    const meanYieldFactor = Number(methodCfg.value ?? 1.0);
+    const lowYieldFactor = Number(methodCfg.low ?? meanYieldFactor * 0.92);
+    const highYieldFactor = Number(methodCfg.high ?? meanYieldFactor * 1.08);
+
+    const meanQtlPerAcre = +(baseQtlPerAcre * meanYieldFactor).toFixed(2);
+    const minQtlPerAcre = +(baseQtlPerAcre * lowYieldFactor * 0.85).toFixed(2);
+    const maxQtlPerAcre = +Math.min(popQtlPerAcre * 1.05, baseQtlPerAcre * highYieldFactor * 1.15).toFixed(2);
 
     const totalMeanQtl = +(meanQtlPerAcre * areaAcres).toFixed(2);
     const totalMinQtl = +(minQtlPerAcre * areaAcres).toFixed(2);
-    const totalMaxQtl = +(maxQtlPerAcre * areaAcres).toFixed(2);
+    const totalMaxQtl = +(Math.max(totalMeanQtl, maxQtlPerAcre * areaAcres)).toFixed(2);
 
-    // 2. Water requirement from FAO-56 / ICAR-IIWM
+    // 2. Water requirement from FAO-56 / ICAR-IIWM + simulation_constants.json
     const waterNeed = computeWaterNeedMm(cropName, irrigationMethod, sowingMonth);
 
     // 3. Disease risk (0-100)
     const diseaseRisk = computeDiseaseRiskScore(cropName, district, irrigationMethod, sowingMonth);
 
-    // 4. Price statistics (mean ± std)
-    const expectedPrice = computeCropPriceStats(cropName, district);
-    const effectivePrice = Number(opt.priceOverride) > 0
-      ? Number(opt.priceOverride)
-      : expectedPrice.meanPerQtl;
+    // 4. Price statistics (prefers live/MSP; falls back transparently to synthetic)
+    const liveOverride = liveMarketPrices[key] || null;
+    const expectedPrice = Number(opt.priceOverride) > 0
+      ? {
+          meanPerQtl: Math.round(Number(opt.priceOverride)),
+          stdPerQtl: 0,
+          minPerQtl: Math.round(Number(opt.priceOverride)),
+          maxPerQtl: Math.round(Number(opt.priceOverride)),
+          mspPerQtl: null,
+          sampleCount: 1,
+          price_source: "user_override",
+          confidence: "cited",
+          source: "live_api",
+          provenanceNote: "Farmer input price override"
+        }
+      : computeCropPriceStats(cropName, district, liveOverride);
 
-    // 5. Cost of cultivation & profitability
-    const baseCostPerAcre = Number(opt.costPerAcre) > 0
+    const effectivePrice = expectedPrice.meanPerQtl;
+    const lowPrice = expectedPrice.minPerQtl || effectivePrice;
+    const highPrice = expectedPrice.maxPerQtl || effectivePrice;
+
+    // 5. Cost of cultivation range & profitability range
+    const costEntry = constants.cultivation_cost_per_acre?.[key] || {
+      value: 24000,
+      low: 20000,
+      high: 28000,
+      source: "team estimate - verify",
+      year: 2025,
+      confidence: "estimated"
+    };
+
+    const hasCostOverride = Number(opt.costPerAcre) > 0;
+    const baseCostPerAcre = hasCostOverride
       ? Number(opt.costPerAcre)
-      : Math.max(8000, (CULTIVATION_COST_PER_ACRE[key] || 24000) + methodCfg.costDeltaPerAcre);
+      : Math.max(8000, costEntry.value + methodCfg.costDeltaPerAcre);
+    const lowCostPerAcre = hasCostOverride
+      ? baseCostPerAcre
+      : Math.max(8000, costEntry.low + methodCfg.costDeltaPerAcre);
+    const highCostPerAcre = hasCostOverride
+      ? baseCostPerAcre
+      : Math.max(8000, costEntry.high + methodCfg.costDeltaPerAcre);
+
     const totalCost = Math.round(baseCostPerAcre * areaAcres);
+    const lowTotalCost = Math.round(lowCostPerAcre * areaAcres);
+    const highTotalCost = Math.round(highCostPerAcre * areaAcres);
+
     const expectedRevenue = Math.round(totalMeanQtl * effectivePrice);
+    const lowRevenue = Math.round(totalMinQtl * lowPrice);
+    const highRevenue = Math.round(totalMaxQtl * highPrice);
+
     const expectedProfit = expectedRevenue - totalCost;
+    const profitLow = lowRevenue - highTotalCost;
+    const profitHigh = highRevenue - lowTotalCost;
+
     const roiPercent = totalCost > 0 ? +(((expectedProfit / totalCost) * 100).toFixed(1)) : 0;
+    const roiLow = highTotalCost > 0 ? +(((profitLow / highTotalCost) * 100).toFixed(1)) : 0;
+    const roiHigh = lowTotalCost > 0 ? +(((profitHigh / lowTotalCost) * 100).toFixed(1)) : 0;
 
     return {
       crop: cropName,
@@ -299,19 +366,42 @@ export function runFarmSimulation({
         totalMeanQtl,
         totalMinQtl,
         totalMaxQtl,
-        source: "official_dataset"
+        source: "official_dataset",
+        confidence: "cited"
       },
       waterNeed,
       diseaseRisk,
       expectedPrice,
       costOfCultivation: {
         perAcre: Math.round(baseCostPerAcre),
+        lowPerAcre: Math.round(lowCostPerAcre),
+        highPerAcre: Math.round(highCostPerAcre),
         total: totalCost,
-        source: Number(opt.costPerAcre) > 0 ? "user_override" : "synthetic_model"
+        lowTotal: lowTotalCost,
+        highTotal: highTotalCost,
+        source: hasCostOverride ? "user_override" : "synthetic_model",
+        confidence: hasCostOverride ? "cited" : costEntry.confidence,
+        citation: hasCostOverride ? "Farmer cost override" : costEntry.source,
+        year: costEntry.year
       },
       expectedRevenue,
+      expectedRevenueRange: { low: lowRevenue, mid: expectedRevenue, high: highRevenue },
       expectedProfit,
-      roiPercent
+      expectedProfitRange: { low: profitLow, mid: expectedProfit, high: profitHigh },
+      roiPercent,
+      roiRange: { low: roiLow, mid: roiPercent, high: roiHigh },
+      provenance: {
+        priceSource: expectedPrice.price_source,
+        priceConfidence: expectedPrice.confidence,
+        costSource: hasCostOverride ? "Farmer override" : costEntry.source,
+        costConfidence: hasCostOverride ? "cited" : costEntry.confidence,
+        waterSource: waterNeed.citation,
+        waterConfidence: waterNeed.confidence,
+        overallConfidence:
+          expectedPrice.confidence === "cited" && waterNeed.confidence === "cited" && hasCostOverride
+            ? "cited"
+            : "estimated"
+      }
     };
   });
 
@@ -319,9 +409,25 @@ export function runFarmSimulation({
   const bestByLowestWater = results.slice().sort((a, b) => a.waterNeed.cropEtcMm - b.waterNeed.cropEtcMm)[0]?.crop || null;
   const bestByLowestRisk = results.slice().sort((a, b) => a.diseaseRisk.score - b.diseaseRisk.score)[0]?.crop || null;
 
+  const hasSyntheticPrice = results.some((r) => r.expectedPrice.price_source === "synthetic");
+  const hasLivePrice = results.some((r) => r.expectedPrice.price_source === "live_api");
+  const priceSource = hasSyntheticPrice ? "synthetic" : (hasLivePrice ? "live_api" : "official_msp");
+  const priceWarning = hasSyntheticPrice
+    ? "Synthetic price warning: official MSP or live mandi rates were unavailable for at least one crop, so synthetic prices from data/government/market/apmc_market_prices_karnataka_10k.csv are used. Verify local APMC rates before planting."
+    : null;
+
+  const overallCited = results.every((r) => r.provenance.overallConfidence === "cited");
+
   return {
     success: true,
-    source: "synthetic_model",
+    source: overallCited ? "official_dataset" : "synthetic_model",
+    price_source: priceSource,
+    price_warning: priceWarning,
+    provenance: {
+      constantsFile: "data/government/simulation_constants.json",
+      confidence: overallCited ? "cited" : "estimated",
+      badgeLabel: overallCited ? "Based on official datasets" : "Estimated — verify local costs & yields"
+    },
     inputs: {
       areaAcres,
       irrigationMethod,
@@ -337,11 +443,13 @@ export function runFarmSimulation({
       bestByLowestRisk
     },
     assumptions: [
-      `Yield baseline is sourced from DES Karnataka historical district statistics (${district}) scaled by ICAR-IIWM irrigation method factor (${methodCfg.yieldFactor}x for ${irrigationMethod}).`,
-      `Crop water requirement uses FAO-56 / ICAR-IIWM seasonal ETc adjusted for ${sowingMonth} effective rainfall (${Math.round(monthCtx.effectiveRainFactor * 100)}%) and ${irrigationMethod} efficiency (${Math.round(methodCfg.efficiency * 100)}%).`,
-      "Expected prices are computed from APMC modal price mean ± standard deviation in the project dataset paired with CCEA Government MSP benchmarks.",
-      "Disease risk (0–100) reflects sowing month humidity overlap, irrigation canopy wetness, and regional pathology incidence rather than real-time spore trap telemetry.",
-      "Cost of cultivation uses representative A2+FL regional estimates unless overridden per crop; actual input costs and yields depend on soil fertility and farm management."
+      `Yield baseline is sourced from DES Karnataka historical district statistics (${district}) scaled by irrigation method factor (${methodCfg.value}x [${methodCfg.low}–${methodCfg.high}x] for ${irrigationMethod}, source: ${methodCfg.source}, confidence: ${methodCfg.confidence}).`,
+      `Crop water requirement uses FAO-56 / ICAR-IIWM ETc standards where cited in icar_fao56_crop_water_requirements.json and team estimates otherwise, adjusted for ${sowingMonth} effective rainfall (${Math.round(monthCtx.value * 100)}%, confidence: ${monthCtx.confidence}) and ${irrigationMethod} efficiency (${Math.round(methodCfg.efficiency * 100)}%).`,
+      hasSyntheticPrice
+        ? "Price basis mixes official CCEA MSP where available with synthetic dataset values (apmc_market_prices_karnataka_10k.csv) where MSP/live data is missing — confirm local APMC rates."
+        : "Price basis prioritizes CCEA Government MSP / live mandi rates instead of synthetic APMC CSV rows.",
+      "Disease risk (0–100) is an estimated index from sowing-month humidity overlap, irrigation canopy wetness, and regional pathology incidence.",
+      "Cultivation costs and irrigation/month multipliers are marked 'estimated' ('team estimate - verify') in data/government/simulation_constants.json; override cost per acre with your own input budget."
     ]
   };
 }

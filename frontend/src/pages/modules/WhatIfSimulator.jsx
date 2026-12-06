@@ -84,8 +84,33 @@ export default function WhatIfSimulator({ farm }) {
               <h2>Configure Scenario Assumptions</h2>
               <p>Enter landholding area, irrigation system, sowing month, and up to 3 crop options.</p>
             </div>
-            <SourceBadge source={simResult?.source || "synthetic_model"} />
+            <SourceBadge
+              source={simResult?.source || "synthetic_model"}
+              label={
+                simResult?.provenance?.confidence === "cited"
+                  ? "Based on DES & MSP"
+                  : "Estimated (verify inputs)"
+              }
+            />
           </div>
+
+          {simResult?.price_source === "synthetic" && (
+            <div
+              role="alert"
+              style={{
+                background: "#fffbeb",
+                border: "1px solid #f59e0b",
+                color: "#92400e",
+                padding: "10px 14px",
+                borderRadius: "8px",
+                marginBottom: "14px",
+                fontSize: "13px"
+              }}
+            >
+              <strong>Synthetic Price Warning:</strong>{" "}
+              {simResult.price_warning || "Live APMC or official MSP rates are unavailable for one or more crops; profits reflect synthetic market prices. Verify current mandi rates."}
+            </div>
+          )}
 
           <form onSubmit={(e) => { e.preventDefault(); runSimulation(); }}>
             <div className="what-if-global-fields">
@@ -181,11 +206,37 @@ export default function WhatIfSimulator({ farm }) {
                     </tr>
                     <tr>
                       <th>Cultivation cost</th>
-                      {results.map((r, i) => <td key={`c-${i}`}>{formatINR(r.costOfCultivation.total)}</td>)}
+                      {results.map((r, i) => (
+                        <td key={`c-${i}`}>
+                          <strong>{formatINR(r.costOfCultivation.total)}</strong>
+                          {r.costOfCultivation.lowTotal != null && r.costOfCultivation.highTotal != null && (
+                            <small style={{ display: "block" }}>
+                              Range: {formatINR(r.costOfCultivation.lowTotal)} – {formatINR(r.costOfCultivation.highTotal)}
+                            </small>
+                          )}
+                          <small style={{ display: "block", color: "#64748b" }}>
+                            {r.costOfCultivation.confidence === "cited" ? "Based on: Farmer/Official" : `Estimated (${r.costOfCultivation.citation || "team estimate - verify"})`}
+                          </small>
+                        </td>
+                      ))}
                     </tr>
                     <tr className="what-if-profit-row">
                       <th>Expected profit &amp; ROI</th>
-                      {results.map((r, i) => <td key={`pr-${i}`}><strong>{formatINR(r.expectedProfit)}</strong><small style={{ display: "block" }}>ROI: {r.roiPercent}%</small></td>)}
+                      {results.map((r, i) => (
+                        <td key={`pr-${i}`}>
+                          {r.expectedProfitRange ? (
+                            <>
+                              <strong>{formatINR(r.expectedProfitRange.low)} to {formatINR(r.expectedProfitRange.high)}</strong>
+                              <small style={{ display: "block" }}>Mid: {formatINR(r.expectedProfit)}</small>
+                            </>
+                          ) : (
+                            <strong>{formatINR(r.expectedProfit)}</strong>
+                          )}
+                          <small style={{ display: "block" }}>
+                            ROI: {r.roiRange ? `${r.roiRange.low}% to ${r.roiRange.high}%` : `${r.roiPercent}%`}
+                          </small>
+                        </td>
+                      ))}
                     </tr>
                   </tbody>
                 </table>

@@ -1,0 +1,104 @@
+{
+  "_meta": {
+    "description": "Simulation agronomic and economic parameter table with explicit provenance.",
+    "policy": "Only entries backed directly by verified local files or cited government releases are marked 'cited'. All unverified baseline assumptions are explicitly marked 'estimated' with source 'team estimate - verify'."
+  },
+  "cultivation_cost_per_acre": {
+    "cotton": { "value": 28500, "low": 24000, "high": 33000, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "rice": { "value": 34000, "low": 29000, "high": 39500, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "maize": { "value": 21000, "low": 17500, "high": 24500, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "chickpea": { "value": 16500, "low": 13500, "high": 19500, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "pigeonpea": { "value": 18500, "low": 15000, "high": 22000, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "groundnut": { "value": 24500, "low": 20500, "high": 28500, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "sunflower": { "value": 18000, "low": 15000, "high": 21000, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "soybean": { "value": 19500, "low": 16500, "high": 23000, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "sorghum": { "value": 15000, "low": 12500, "high": 17500, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "ragi": { "value": 14500, "low": 12000, "high": 17000, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "bajra": { "value": 13500, "low": 11000, "high": 16000, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "tomato": { "value": 48000, "low": 40000, "high": 58000, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "onion": { "value": 36000, "low": 30000, "high": 43000, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "wheat": { "value": 22000, "low": 18500, "high": 25500, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "chilli": { "value": 45000, "low": 38000, "high": 54000, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "sugarcane": { "value": 52000, "low": 44000, "high": 62000, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "turmeric": { "value": 42000, "low": 35000, "high": 50000, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" }
+  },
+  "fao_crop_water_fallback_mm": {
+    "cotton": { "value": 725, "low": 650, "high": 800, "source": "ICAR-IIWM & FAO-56 (icar_fao56_crop_water_requirements.json)", "year": 2024, "confidence": "cited" },
+    "rice": { "value": 1225, "low": 1100, "high": 1350, "source": "ICAR-IIWM & FAO-56 (icar_fao56_crop_water_requirements.json)", "year": 2024, "confidence": "cited" },
+    "maize": { "value": 575, "low": 500, "high": 650, "source": "ICAR-IIWM & FAO-56 (icar_fao56_crop_water_requirements.json)", "year": 2024, "confidence": "cited" },
+    "chickpea": { "value": 300, "low": 250, "high": 350, "source": "ICAR-IIWM & FAO-56 (icar_fao56_crop_water_requirements.json)", "year": 2024, "confidence": "cited" },
+    "pigeonpea": { "value": 450, "low": 380, "high": 520, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "groundnut": { "value": 520, "low": 450, "high": 600, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "sunflower": { "value": 500, "low": 420, "high": 580, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "soybean": { "value": 480, "low": 400, "high": 560, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "sorghum": { "value": 420, "low": 350, "high": 500, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "ragi": { "value": 380, "low": 320, "high": 450, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "bajra": { "value": 350, "low": 300, "high": 420, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "tomato": { "value": 600, "low": 500, "high": 720, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "onion": { "value": 550, "low": 460, "high": 650, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "wheat": { "value": 480, "low": 410, "high": 560, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "chilli": { "value": 620, "low": 520, "high": 740, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "sugarcane": { "value": 1650, "low": 1400, "high": 1950, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "turmeric": { "value": 950, "low": 800, "high": 1150, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" }
+  },
+  "irrigation_method_factors": {
+    "Drip": {
+      "value": 1.15,
+      "low": 1.08,
+      "high": 1.22,
+      "efficiency": 0.90,
+      "costDeltaPerAcre": 3500,
+      "humidityRiskDelta": -8,
+      "source": "team estimate - verify",
+      "year": 2025,
+      "confidence": "estimated"
+    },
+    "Sprinkler": {
+      "value": 1.08,
+      "low": 1.02,
+      "high": 1.14,
+      "efficiency": 0.75,
+      "costDeltaPerAcre": 2000,
+      "humidityRiskDelta": 6,
+      "source": "team estimate - verify",
+      "year": 2025,
+      "confidence": "estimated"
+    },
+    "Flood": {
+      "value": 1.00,
+      "low": 0.94,
+      "high": 1.05,
+      "efficiency": 0.55,
+      "costDeltaPerAcre": 0,
+      "humidityRiskDelta": 14,
+      "source": "team estimate - verify",
+      "year": 2025,
+      "confidence": "estimated"
+    },
+    "Rainfed": {
+      "value": 0.78,
+      "low": 0.65,
+      "high": 0.90,
+      "efficiency": 1.00,
+      "costDeltaPerAcre": -2500,
+      "humidityRiskDelta": 0,
+      "source": "team estimate - verify",
+      "year": 2025,
+      "confidence": "estimated"
+    }
+  },
+  "sowing_month_context": {
+    "January": { "season": "Summer", "monsoonHumidityRisk": 2, "value": 0.05, "low": 0.02, "high": 0.08, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "February": { "season": "Summer", "monsoonHumidityRisk": 4, "value": 0.05, "low": 0.02, "high": 0.09, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "March": { "season": "Summer", "monsoonHumidityRisk": 5, "value": 0.08, "low": 0.04, "high": 0.12, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "April": { "season": "Pre-Kharif", "monsoonHumidityRisk": 6, "value": 0.15, "low": 0.08, "high": 0.22, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "May": { "season": "Pre-Kharif", "monsoonHumidityRisk": 8, "value": 0.25, "low": 0.15, "high": 0.35, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "June": { "season": "Kharif", "monsoonHumidityRisk": 14, "value": 0.45, "low": 0.32, "high": 0.58, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "July": { "season": "Kharif", "monsoonHumidityRisk": 18, "value": 0.50, "low": 0.36, "high": 0.62, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "August": { "season": "Kharif", "monsoonHumidityRisk": 16, "value": 0.40, "low": 0.28, "high": 0.52, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "September": { "season": "Late Kharif", "monsoonHumidityRisk": 12, "value": 0.30, "low": 0.20, "high": 0.42, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "October": { "season": "Rabi", "monsoonHumidityRisk": 8, "value": 0.22, "low": 0.14, "high": 0.32, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "November": { "season": "Rabi", "monsoonHumidityRisk": 4, "value": 0.12, "low": 0.06, "high": 0.18, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" },
+    "December": { "season": "Rabi", "monsoonHumidityRisk": 3, "value": 0.08, "low": 0.04, "high": 0.12, "source": "team estimate - verify", "year": 2025, "confidence": "estimated" }
+  }
+}
