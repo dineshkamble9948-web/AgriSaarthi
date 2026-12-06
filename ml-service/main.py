@@ -22,6 +22,8 @@ from model_utils import (
 )
 from disease_detection import (
     is_disease_model_available,
+    is_disease_model_files_present,
+    is_disease_model_loaded,
     load_disease_model,
     predict_disease_mobilenet,
 )
@@ -148,40 +150,39 @@ def _heuristic_prediction(image: Image.Image) -> dict[str, Any]:
     green_ratio = float(np.mean(rgb[:, :, 1] > 100))
 
     if green_ratio > 0.55 and brightness > 115:
-        label = "Healthy leaf"
-        confidence = 0.68
-        crop = "General crop"
-        symptoms = ["Leaf appears green and relatively uniform in tone."]
-        guidance = "Continue current irrigation and nutrient management routine. Review field regularly for early stress signs."
+        observation = "Predominantly green surface pixels observed"
+        symptoms = ["Leaf colour appears mostly green; visual colour alone cannot rule out disease."]
     elif b > 140 and g < 130:
-        label = "Nutrient stress"
-        confidence = 0.61
-        crop = "General crop"
-        symptoms = ["Leaf color suggests stress or nutrient imbalance.", "Yellowing or pale patches may indicate deficiency."]
-        guidance = "Check soil nutrient levels and consider a laboratory soil test before adding fertilizer. Avoid over-application."
+        observation = "Pale or cool-tinted surface pixels observed"
+        symptoms = ["Colour balance appears pale; visual colour alone cannot diagnose nutrient or pathogen stress."]
     elif r > 135 and g < 110:
-        label = "Leaf spot / blight risk"
-        confidence = 0.72
-        crop = "General crop"
-        symptoms = ["Brown or dark lesions are consistent with disease pressure.", "Lower leaves may show early infection symptoms."]
-        guidance = "Isolate the affected leaves, avoid overhead watering, and monitor disease spread. Seek agronomic advice if symptoms intensify."
+        observation = "Reddish-brown surface pixels observed"
+        symptoms = ["Darker warm/brown patches present; laboratory or field officer inspection is required."]
     else:
-        label = "Unknown / low confidence"
-        confidence = 0.48
-        crop = "General crop"
-        symptoms = ["The image does not strongly match a known disease pattern."]
-        guidance = "A field inspection and laboratory confirmation are recommended before applying a treatment."
+        observation = "Mixed surface colour profile observed"
+        symptoms = ["Inconclusive surface colour check."]
+
+    warning_msg = (
+        "Model unavailable: this is a rough colour check, not a diagnosis. "
+        "Consult the nearest RSK/KVK officer."
+    )
 
     return {
-        "prediction": label,
-        "confidence": round(confidence, 2),
-        "crop": crop,
+        "mode": "heuristic",
+        "is_diagnosis": False,
+        "prediction": None,
+        "disease_name": None,
+        "confidence": None,
+        "confidence_percent": None,
+        "color_observation": observation,
+        "crop": "General crop",
         "symptoms": symptoms,
-        "recommendation": guidance,
+        "recommendation": "Use the Symptom Diagnostic Matrix or consult your nearest RSK/KVK agricultural officer before applying any treatment.",
+        "warning": warning_msg,
         "prediction_source": "heuristic_fallback",
         "model_loaded": False,
-        "model_name": MODEL_NAME,
-        "status": "Low-confidence heuristic fallback. A trained model is not loaded in this environment.",
+        "model_name": "Heuristic Colour Check (PyTorch model unavailable)",
+        "status": warning_msg,
         "channels": {"mean_r": round(r, 2), "mean_g": round(g, 2), "mean_b": round(b, 2), "brightness": round(brightness, 2)},
     }
 
@@ -192,7 +193,8 @@ def home() -> dict[str, Any]:
         "message": "Welcome to AgriSaarthi ML Service",
         "status": "Running",
         "crop_model_loaded": CROP_MODEL_PATH.is_file(),
-        "disease_model_loaded": is_disease_model_available(),
+        "disease_model_loaded": is_disease_model_loaded(),
+        "disease_model_files_present": is_disease_model_files_present(),
         "disease_model_architecture": "MobileNetV2 (PlantVillage 38 Classes)" if is_disease_model_available() else "Heuristic Fallback",
     }
 
@@ -204,8 +206,9 @@ def health() -> dict[str, Any]:
         "service": "ML Service",
         "message": "Python ML service is working",
         "crop_model_loaded": CROP_MODEL_PATH.is_file(),
-        "disease_model_loaded": is_disease_model_available(),
-        "disease_model_name": "MobileNetV2 PlantVillage Pretrained" if is_disease_model_available() else "Heuristic Fallback",
+        "disease_model_loaded": is_disease_model_loaded(),
+        "disease_model_files_present": is_disease_model_files_present(),
+        "disease_model_name": "MobileNetV2 PlantVillage Pretrained" if is_disease_model_loaded() else "Lazy / Heuristic Fallback",
     }
 
 
@@ -253,13 +256,16 @@ def model_info() -> dict[str, Any]:
                 "confusion_matrix_labels",
             )
         },
+        "disease_model_loaded": is_disease_model_loaded(),
         "disease_model": {
             "model_type": "MobileNetV2ForImageClassification" if is_disease_model_available() else "HeuristicColorFallback",
             "available": is_disease_model_available(),
+            "loaded": is_disease_model_loaded(),
+            "files_present": is_disease_model_files_present(),
             "dataset_name": "PlantVillage (38 classes)",
             "class_count": len(disease_classes),
             "class_list": disease_classes,
-            "note": "Pretrained HuggingFace MobileNetV2 weights; benchmark test accuracy is not independently re-evaluated locally. Advisory screening only."
+            "note": "Pretrained HuggingFace MobileNetV2 weights loaded lazily on first disease inference request when runtime memory permits."
         },
         "feature_importance": metadata.get("feature_importance"),
         "score_note": metadata.get("score_note"),
@@ -342,29 +348,39 @@ async def predict_disease(file: UploadFile = File(...)) -> dict[str, Any]:
 
         image = _image_to_rgb(image_bytes)
 
-        if is_disease_model_available():
-            prediction = predict_disease_mobilenet(image)
-            return {
-                "success": True,
-                "image_name": file.filename,
-                "prediction": prediction,
-                "model_status": {
-                    "available": True,
-                    "name": "MobileNetV2 (PlantVillage Pretrained)",
-                    "note": "Classified using MobileNetV2 across 38 crop disease & healthy conditions.",
-                },
-            }
-        else:
-            prediction = _heuristic_prediction(image)
-            return {
-                "success": True,
-                "image_name": file.filename,
-                "prediction": prediction,
-                "model_status": {
-                    "available": False,
-                    "name": MODEL_NAME,
-                    "note": "This environment does not currently include a trained plant disease checkpoint. The current inference is a transparent heuristic fallback.",
-                },
-            }
+        if is_disease_model_available() and load_disease_model() is not None:
+            try:
+                prediction = predict_disease_mobilenet(image)
+                return {
+                    "success": True,
+                    "mode": "model",
+                    "is_diagnosis": True,
+                    "image_name": file.filename,
+                    "prediction": prediction,
+                    "model_status": {
+                        "available": True,
+                        "loaded": True,
+                        "name": "MobileNetV2 (PlantVillage Pretrained)",
+                        "note": "Classified using MobileNetV2 across 38 crop disease & healthy conditions.",
+                    },
+                }
+            except (MemoryError, RuntimeError):
+                logger.warning("MobileNetV2 inference failed at runtime; falling back to rough colour heuristic.")
+
+        prediction = _heuristic_prediction(image)
+        return {
+            "success": True,
+            "mode": "heuristic",
+            "is_diagnosis": False,
+            "warning": prediction["warning"],
+            "image_name": file.filename,
+            "prediction": prediction,
+            "model_status": {
+                "available": False,
+                "loaded": False,
+                "name": "Heuristic Colour Check",
+                "note": prediction["warning"],
+            },
+        }
     except Exception as exc:  # pragma: no cover - defensive path
         raise HTTPException(status_code=400, detail=f"Image processing failed: {exc}") from exc

@@ -76,20 +76,12 @@ export default function DiseaseDetection({ farm }) {
     formData.append("file", file);
     formData.append("crop", crop);
     formData.append("district", farm?.district || "Raichur");
-    formData.append("engine", "government");
     setLoading(true);
 
     try {
-      let response;
-      try {
-        response = await api.post("/disease/diagnose-government", formData, {
-          headers: { "Content-Type": "multipart/form-data" }
-        });
-      } catch {
-        response = await api.post("/disease/analyze", formData, {
-          headers: { "Content-Type": "multipart/form-data", "x-diagnostic-engine": "government" }
-        });
-      }
+      const response = await api.post("/disease/analyze", formData, {
+        headers: { "Content-Type": "multipart/form-data" }
+      });
 
       setResult(response.data);
       if (response.data.report) {
@@ -128,6 +120,12 @@ export default function DiseaseDetection({ farm }) {
 
   const prediction = result?.prediction;
   const visualMetrics = prediction?.visual_metrics;
+  const isHeuristicMode =
+    result?.mode === "heuristic" ||
+    result?.is_diagnosis === false ||
+    prediction?.mode === "heuristic" ||
+    prediction?.is_diagnosis === false ||
+    prediction?.prediction_source === "heuristic_fallback";
 
   return (
     <ModuleLayout
@@ -215,25 +213,75 @@ export default function DiseaseDetection({ farm }) {
               </p>
 
               {prediction ? (
-                <div>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-                    <span style={{ fontWeight: 700, color: prediction.is_healthy ? "#15803d" : "#b91c1c" }}>
-                      {prediction.is_healthy ? "Healthy Foliage" : `${prediction.pathogen_type || "Pathogen"} Detected`}
-                    </span>
-                    <strong>{prediction.confidence_percent}% Confidence</strong>
-                  </div>
-                  <h2 style={{ margin: "0 0 6px 0", fontSize: "1.2rem" }}>{prediction.prediction}</h2>
-
-                  {visualMetrics && (
-                    <div style={{ background: "#f8fafc", padding: "10px", borderRadius: "8px", marginBottom: "10px", fontSize: "12px" }}>
-                      <span>Healthy: {visualMetrics.healthy_tissue_percent}% · Chlorosis: {visualMetrics.chlorosis_percent}% · Necrosis: {visualMetrics.necrosis_percent}%</span>
+                isHeuristicMode ? (
+                  <div>
+                    <div
+                      role="alert"
+                      style={{
+                        background: "#fef2f2",
+                        border: "1px solid #fecaca",
+                        color: "#991b1b",
+                        padding: "14px",
+                        borderRadius: "8px",
+                        marginBottom: "12px",
+                        display: "flex",
+                        gap: "10px",
+                        alignItems: "flex-start"
+                      }}
+                    >
+                      <ShieldAlert size={20} color="#dc2626" aria-hidden="true" style={{ flexShrink: 0, marginTop: "2px" }} />
+                      <div>
+                        <strong style={{ display: "block", marginBottom: "4px" }}>
+                          {result?.warning || prediction.warning || "Model unavailable: this is a rough colour check, not a diagnosis. Consult the nearest RSK/KVK officer."}
+                        </strong>
+                        <span style={{ fontSize: "12px" }}>
+                          Automated disease classification and confidence scores are hidden because the vision model could not be loaded.
+                        </span>
+                      </div>
                     </div>
-                  )}
 
-                  {prediction.cultural_management && <p style={{ fontSize: "12px" }}><strong>1. Cultural:</strong> {prediction.cultural_management}</p>}
-                  {prediction.biological_control && <p style={{ fontSize: "12px" }}><strong>2. Biological:</strong> {prediction.biological_control}</p>}
-                  {prediction.chemical_control && <p style={{ fontSize: "12px" }}><strong>3. CIBRC Chemical:</strong> {prediction.chemical_control}</p>}
-                </div>
+                    {visualMetrics && (
+                      <div style={{ background: "#f8fafc", padding: "10px", borderRadius: "8px", marginBottom: "10px", fontSize: "12px" }}>
+                        <span>Observed pixel share — Green: {visualMetrics.healthy_tissue_percent}% · Yellowish: {visualMetrics.chlorosis_percent}% · Brown/Dark: {visualMetrics.necrosis_percent}%</span>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => setActiveTab("symptoms")}
+                    >
+                      Switch to Symptom Diagnostic Matrix
+                    </button>
+                  </div>
+                ) : (
+                  <div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                      <span style={{ fontWeight: 700, color: prediction.is_healthy ? "#15803d" : "#b91c1c" }}>
+                        {prediction.is_healthy ? "Healthy Foliage" : `${prediction.pathogen_type || "Pathogen"} Detected`}
+                      </span>
+                      {prediction.confidence_percent != null && (
+                        <strong>{prediction.confidence_percent}% Confidence</strong>
+                      )}
+                    </div>
+                    {prediction.prediction && (
+                      <h2 style={{ margin: "0 0 6px 0", fontSize: "1.2rem" }}>{prediction.prediction}</h2>
+                    )}
+
+                    {visualMetrics && (
+                      <div style={{ background: "#f8fafc", padding: "10px", borderRadius: "8px", marginBottom: "10px", fontSize: "12px" }}>
+                        <span>Healthy: {visualMetrics.healthy_tissue_percent}% · Chlorosis: {visualMetrics.chlorosis_percent}% · Necrosis: {visualMetrics.necrosis_percent}%</span>
+                      </div>
+                    )}
+
+                    {prediction.cultural_management && <p style={{ fontSize: "12px" }}><strong>1. Cultural:</strong> {prediction.cultural_management}</p>}
+                    {prediction.biological_control && <p style={{ fontSize: "12px" }}><strong>2. Biological:</strong> {prediction.biological_control}</p>}
+                    {prediction.chemical_control && <p style={{ fontSize: "12px" }}><strong>3. CIBRC Chemical:</strong> {prediction.chemical_control}</p>}
+                    {prediction.recommendation && !prediction.cultural_management && (
+                      <p style={{ fontSize: "12px" }}><strong>Recommendation:</strong> {prediction.recommendation}</p>
+                    )}
+                  </div>
+                )
               ) : (
                 <div style={{ textAlign: "center", padding: "28px 16px", color: "#64748b" }}>
                   <ScanSearch size={36} color="#94a3b8" aria-hidden="true" />
@@ -291,7 +339,11 @@ export default function DiseaseDetection({ farm }) {
             <ul className="module-bullets" style={{ margin: 0, fontSize: "12px" }}>
               {history.slice(0, 4).map((item, idx) => (
                 <li key={item._id || item.id || idx}>
-                  <strong>{item.results?.[0]?.name || item.prediction?.prediction || "Recorded check"}</strong> — {item.crop || "Crop"} ({new Date(item.createdAt || item.analysisTime).toLocaleDateString()})
+                  <strong>
+                    {item.mode === "heuristic" || item.is_diagnosis === false
+                      ? "Rough colour check (not a diagnosis)"
+                      : item.results?.[0]?.name || item.prediction?.prediction || "Recorded check"}
+                  </strong> — {item.crop || "Crop"} ({new Date(item.createdAt || item.analysisTime).toLocaleDateString()})
                 </li>
               ))}
             </ul>

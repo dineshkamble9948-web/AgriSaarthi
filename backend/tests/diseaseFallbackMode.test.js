@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { analyzeDisease } from "../controllers/diseaseController.js";
+
+const VALID_PNG_BUFFER = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+  0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53
+]);
+
+function createResponse() {
+  return {
+    statusCode: 200,
+    body: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(payload) {
+      this.body = payload;
+      return this;
+    }
+  };
+}
+
+test("analyzeDisease preserves heuristic fallback contract without fake disease name or confidence", async () => {
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    async json() {
+      return {
+        success: true,
+        mode: "heuristic",
+        is_diagnosis: false,
+        warning: "Model unavailable: this is a rough colour check, not a diagnosis. Consult the nearest RSK/KVK officer.",
+        prediction: {
+          mode: "heuristic",
+          is_diagnosis: false,
+          prediction: null,
+          confidence: null,
+          confidence_percent: null,
+          prediction_source: "heuristic_fallback",
+          symptoms: ["Visual colour check only."]
+        }
+      };
+    }
+  });
+
+  try {
+    const req = {
+      user: { id: "user-heuristic-test" },
+      body: { crop: "Rice" },
+      file: {
+        buffer: VALID_PNG_BUFFER,
+        mimetype: "image/png",
+        originalname: "leaf.png"
+      }
+    };
+    const res = createResponse();
+    await analyzeDisease(req, res);
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.mode, "heuristic");
+    assert.equal(res.body.is_diagnosis, false);
+    assert.equal(res.body.source, "fallback");
+    assert.equal(res.body.prediction.prediction, null);
+    assert.equal(res.body.prediction.confidence, null);
+    assert.equal(res.body.prediction.confidence_percent, null);
+    assert.deepEqual(res.body.results, []);
+    assert.match(res.body.warning, /RSK\/KVK/i);
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test("analyzeDisease returns full MobileNetV2 diagnosis in model mode", async () => {
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    async json() {
+      return {
+        success: true,
+        mode: "model",
+        is_diagnosis: true,
+        prediction: {
+          mode: "model",
+          is_diagnosis: true,
+          prediction: "Tomato with Early Blight",
+          crop: "Tomato",
+          confidence: 0.92,
+          confidence_percent: 92,
+          top_predictions: [{ class: "Tomato with Early Blight", score: 0.92, score_percent: 92 }],
+          symptoms: ["Concentric rings on leaves"],
+          recommendation: "Prune lower infected leaves.",
+          prediction_source: "mobilenet_v2_deep_learning"
+        }
+      };
+    }
+  });
+
+  try {
+    const req = {
+      user: { id: "user-model-test" },
+      body: { crop: "Tomato" },
+      file: {
+        buffer: VALID_PNG_BUFFER,
+        mimetype: "image/png",
+        originalname: "tomato.png"
+      }
+    };
+    const res = createResponse();
+    await analyzeDisease(req, res);
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.mode, "model");
+    assert.equal(res.body.is_diagnosis, true);
+    assert.equal(res.body.source, "ml_model");
+    assert.equal(res.body.prediction.prediction, "Tomato with Early Blight");
+    assert.equal(res.body.prediction.confidence_percent, 92);
+    assert.ok(res.body.verifiedIcarAdvisory);
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});

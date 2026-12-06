@@ -1,16 +1,9 @@
+import gc
 import json
 import logging
+import os
 from pathlib import Path
-from typing import Any, Dict, List
-
-try:
-    import torch
-    import torchvision.models as models
-    import torchvision.transforms as transforms
-except ImportError:  # pragma: no cover - allows service/tests to run without PyTorch
-    torch = None
-    models = None
-    transforms = None
+from typing import Any, Dict
 
 from PIL import Image
 
@@ -85,56 +78,123 @@ DISEASE_GUIDANCE: Dict[str, Dict[str, Any]] = {
     }
 }
 
+_torch = None
+_models = None
+_transforms = None
+_transform = None
 _model = None
-_id2label = {}
+_id2label: Dict[str, str] = {}
+_load_attempted = False
+_load_failed = False
+_load_error_logged = False
 
-_transform = (
-    transforms.Compose([
-        transforms.Resize((224, 224)),
-        transforms.ToTensor(),
-        transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
-    ])
-    if transforms is not None
-    else None
-)
+
+def _reset_disease_model_state() -> None:
+    """Reset lazy loader state (intended for unit tests)."""
+    global _torch, _models, _transforms, _transform, _model, _id2label
+    global _load_attempted, _load_failed, _load_error_logged
+    _torch = None
+    _models = None
+    _transforms = None
+    _transform = None
+    _model = None
+    _id2label = {}
+    _load_attempted = False
+    _load_failed = False
+    _load_error_logged = False
+
+
+def _log_load_failure_once(message: str, exc: Exception | None = None) -> None:
+    global _load_error_logged
+    if not _load_error_logged:
+        if exc is not None:
+            logger.warning("%s: %s", message, exc)
+        else:
+            logger.warning("%s", message)
+        _load_error_logged = True
+
+
+def is_disease_model_files_present() -> bool:
+    return bool(MODEL_PATH.exists() and CONFIG_PATH.exists())
+
+
+def is_disease_model_loaded() -> bool:
+    return bool(_model is not None)
+
+
+def is_disease_model_available() -> bool:
+    if os.getenv("DISABLE_TORCH_DISEASE_MODEL", "").strip().lower() == "true":
+        return False
+    if _load_failed:
+        return False
+    return is_disease_model_files_present()
 
 
 def load_disease_model():
-    global _model, _id2label
+    """
+    Lazily import PyTorch and load MobileNetV2 weights on the first prediction request.
+    Safe for constrained 512 MB hosts: catches ImportError/MemoryError, logs once,
+    and avoids loading weights during service startup.
+    """
+    global _torch, _models, _transforms, _transform, _model, _id2label
+    global _load_attempted, _load_failed
+
     if _model is not None:
         return _model
-
-    if torch is None or models is None or not MODEL_PATH.exists() or not CONFIG_PATH.exists():
-        logger.warning("MobileNetV2 disease model or PyTorch runtime not available.")
+    if _load_failed:
+        return None
+    if os.getenv("DISABLE_TORCH_DISEASE_MODEL", "").strip().lower() == "true":
+        _load_attempted = True
+        _load_failed = True
+        _log_load_failure_once("PyTorch disease model disabled by DISABLE_TORCH_DISEASE_MODEL")
+        return None
+    if not is_disease_model_files_present():
+        _load_attempted = True
+        _load_failed = True
+        _log_load_failure_once("MobileNetV2 disease model checkpoint files are not present")
         return None
 
+    _load_attempted = True
     try:
-        # Load label configuration
+        import torch
+        import torchvision.models as models
+        import torchvision.transforms as transforms
+
+        if hasattr(torch, "set_num_threads"):
+            torch.set_num_threads(1)
+
         with open(CONFIG_PATH, "r", encoding="utf-8") as f:
             config = json.load(f)
         _id2label = config.get("id2label", {})
 
-        # Build MobileNetV2 architecture (38 classes)
         num_classes = len(_id2label) or 38
         model = models.mobilenet_v2(num_classes=num_classes)
         tv_state = model.state_dict()
 
-        # Load weights and remap 314 layer names from Hugging Face checkpoint
         raw_sd = torch.load(MODEL_PATH, map_location="cpu", weights_only=True)
         remapped_sd = {tv_k: raw_sd[hf_k] for hf_k, tv_k in zip(raw_sd.keys(), tv_state.keys())}
         model.load_state_dict(remapped_sd)
+        del raw_sd, remapped_sd
         model.eval()
 
+        _torch = torch
+        _models = models
+        _transforms = transforms
+        _transform = transforms.Compose([
+            transforms.Resize((224, 224)),
+            transforms.ToTensor(),
+            transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+        ])
         _model = model
-        logger.info("MobileNetV2 Plant Disease model loaded successfully (38 classes).")
+        logger.info("MobileNetV2 Plant Disease model lazily loaded (%d classes).", num_classes)
         return _model
-    except Exception as e:
-        logger.exception(f"Failed to load MobileNetV2 disease model: {e}")
+    except (ImportError, MemoryError, OSError, RuntimeError, Exception) as exc:
+        _load_failed = True
+        _model = None
+        _transform = None
+        gc.collect()
+        _log_load_failure_once("PyTorch MobileNetV2 disease model unavailable; using rough colour heuristic", exc)
         return None
-
-
-def is_disease_model_available() -> bool:
-    return bool(torch is not None and MODEL_PATH.exists() and CONFIG_PATH.exists())
 
 
 def get_guidance(label: str) -> Dict[str, Any]:
@@ -153,16 +213,16 @@ def get_guidance(label: str) -> Dict[str, Any]:
 
 def predict_disease_mobilenet(image: Image.Image) -> Dict[str, Any]:
     model = load_disease_model()
-    if model is None:
+    if model is None or _torch is None or _transform is None:
         raise RuntimeError("MobileNetV2 disease model is not loaded.")
 
     rgb_image = image.convert("RGB")
     tensor = _transform(rgb_image).unsqueeze(0)
 
-    with torch.no_grad():
+    with _torch.no_grad():
         logits = model(tensor)
-        probs = torch.softmax(logits, dim=-1)[0]
-        top3_prob, top3_idx = torch.topk(probs, 3)
+        probs = _torch.softmax(logits, dim=-1)[0]
+        top3_prob, top3_idx = _torch.topk(probs, 3)
 
     top_predictions = []
     for p, idx in zip(top3_prob, top3_idx):
@@ -179,7 +239,6 @@ def predict_disease_mobilenet(image: Image.Image) -> Dict[str, Any]:
     primary_label = primary["class"]
     is_healthy = "healthy" in primary_label.lower()
 
-    # Extract crop name if in format "Crop with Disease" or "Healthy Crop Plant"
     parts = primary_label.split(" with ")
     if len(parts) > 1:
         crop_name = parts[0].strip()
@@ -191,6 +250,8 @@ def predict_disease_mobilenet(image: Image.Image) -> Dict[str, Any]:
     guidance = get_guidance(primary_label)
 
     return {
+        "mode": "model",
+        "is_diagnosis": True,
         "prediction": primary_label,
         "crop": crop_name,
         "is_healthy": is_healthy,
@@ -201,5 +262,6 @@ def predict_disease_mobilenet(image: Image.Image) -> Dict[str, Any]:
         "recommendation": guidance["recommendation"],
         "model_architecture": "MobileNetV2 (PlantVillage Pretrained)",
         "classes_count": len(_id2label),
+        "prediction_source": "mobilenet_v2_deep_learning",
         "source": "mobilenet_v2_deep_learning"
     }

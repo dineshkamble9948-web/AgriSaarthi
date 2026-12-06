@@ -254,6 +254,63 @@ export const analyzeDisease = async (req, res) => {
 
   if (mlData?.success && mlData?.prediction) {
     const pred = mlData.prediction;
+    const isHeuristic =
+      mlData.mode === "heuristic" ||
+      mlData.is_diagnosis === false ||
+      pred.mode === "heuristic" ||
+      pred.is_diagnosis === false ||
+      pred.prediction_source === "heuristic_fallback";
+
+    if (isHeuristic) {
+      const warning =
+        pred.warning ||
+        mlData.warning ||
+        "Model unavailable: this is a rough colour check, not a diagnosis. Consult the nearest RSK/KVK officer.";
+
+      const safePrediction = {
+        ...pred,
+        mode: "heuristic",
+        is_diagnosis: false,
+        prediction: null,
+        disease_name: null,
+        confidence: null,
+        confidence_percent: null
+      };
+
+      const report = createDiseaseReport(req.user.id, {
+        fileName: req.file.originalname,
+        fileType: req.file.mimetype,
+        crop,
+        provider: "HeuristicColourCheck",
+        model: pred.model_name || "Rough Colour Check (ML model unavailable)",
+        mode: "heuristic",
+        is_diagnosis: false,
+        prediction: safePrediction,
+        results: [],
+        symptoms: pred.symptoms || [],
+        recommendation: pred.recommendation || warning,
+        success: true,
+        analysisTime: new Date().toISOString()
+      });
+
+      return res.status(200).json({
+        success: true,
+        mode: "heuristic",
+        is_diagnosis: false,
+        source: "fallback",
+        provider: "HeuristicColourCheck",
+        model: pred.model_name || "Rough Colour Check (ML model unavailable)",
+        warning,
+        message: warning,
+        crop,
+        prediction: safePrediction,
+        results: [],
+        symptoms: pred.symptoms || [],
+        recommendation: pred.recommendation || warning,
+        report
+      });
+    }
+
     const topPredictions = pred.top_predictions || [];
     const results = topPredictions.map((tp) => ({
       name: tp.class,
@@ -267,7 +324,9 @@ export const analyzeDisease = async (req, res) => {
       crop: pred.crop || crop,
       provider: "MobileNetV2",
       model: pred.model_architecture || "MobileNetV2 (PlantVillage Pretrained)",
-      prediction: pred,
+      mode: "model",
+      is_diagnosis: true,
+      prediction: { ...pred, mode: "model", is_diagnosis: true },
       results,
       symptoms: pred.symptoms || [],
       recommendation: pred.recommendation || "",
@@ -279,12 +338,14 @@ export const analyzeDisease = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      source: pred.prediction_source === "heuristic_fallback" ? "fallback" : "ml_model",
+      mode: "model",
+      is_diagnosis: true,
+      source: "ml_model",
       provider: "MobileNetV2",
       model: pred.model_architecture || "MobileNetV2 (PlantVillage Pretrained)",
       message: `Identified condition: ${pred.prediction} (${pred.confidence_percent || Math.round(pred.confidence * 100)}% confidence).`,
       crop: pred.crop || crop,
-      prediction: pred,
+      prediction: { ...pred, mode: "model", is_diagnosis: true },
       results,
       symptoms: pred.symptoms || icarAdvisory.symptoms,
       recommendation: pred.recommendation || `${icarAdvisory.culturalManagement} ${icarAdvisory.chemicalControl}`,
@@ -386,24 +447,51 @@ export const diagnoseGovernmentDisease = async (req, res) => {
     district
   });
 
+  const warning =
+    "Model unavailable: this is a rough colour check, not a diagnosis. Consult the nearest RSK/KVK officer.";
+
+  const safePrediction = {
+    mode: "heuristic",
+    is_diagnosis: false,
+    prediction: null,
+    disease_name: null,
+    confidence: null,
+    confidence_percent: null,
+    crop,
+    visual_metrics: diagnosis.prediction?.visual_metrics,
+    warning
+  };
+
   const report = createDiseaseReport(req.user?.id || req.user?._id || "anonymous", {
     fileName: req.file.originalname,
     fileType: req.file.mimetype,
     crop,
-    provider: diagnosis.provider,
-    model: diagnosis.model,
-    prediction: diagnosis.prediction,
-    results: diagnosis.results,
-    symptoms: diagnosis.symptoms,
-    recommendation: diagnosis.recommendation,
+    provider: "HeuristicColourCheck",
+    model: "Rough Spectral Colour Check (ML model unavailable)",
+    mode: "heuristic",
+    is_diagnosis: false,
+    prediction: safePrediction,
+    results: [],
+    symptoms: [],
+    recommendation: warning,
     success: true,
     analysisTime: new Date().toISOString()
   });
 
   return res.status(200).json({
-    ...diagnosis,
-    source: "synthetic_model",
-    advisory_disclaimer: "Advisory screening only. Confirm with a Raitha Samparka Kendra (RSK) or KVK agricultural officer before applying chemical sprays.",
+    success: true,
+    mode: "heuristic",
+    is_diagnosis: false,
+    source: "fallback",
+    provider: "HeuristicColourCheck",
+    model: "Rough Spectral Colour Check (ML model unavailable)",
+    warning,
+    message: warning,
+    district,
+    crop,
+    prediction: safePrediction,
+    results: [],
+    advisory_disclaimer: warning,
     report
   });
 };
