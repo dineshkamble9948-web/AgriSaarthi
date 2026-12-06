@@ -6,6 +6,9 @@ import { axe } from "vitest-axe";
 import { http, HttpResponse } from "msw";
 
 import { server } from "./setup";
+import enLocale from "../locales/en.json";
+import knLocale from "../locales/kn.json";
+import hiLocale from "../locales/hi.json";
 import { LanguageProvider } from "../utils/LanguageContext";
 import AuthPage from "../pages/AuthPage";
 import Dashboard from "../pages/Dashboard";
@@ -280,5 +283,15 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
     });
     expect(screen.queryByText(/% Confidence/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Switch to Symptom Diagnostic Matrix/i })).toBeInTheDocument();
+  });
+
+  it("en, kn, and hi locale files share identical translation key sets", () => {
+    const enKeys = Object.keys(enLocale).sort();
+    const knKeys = Object.keys(knLocale).sort();
+    const hiKeys = Object.keys(hiLocale).sort();
+
+    expect(enKeys.length).toBeGreaterThan(20);
+    expect(knKeys).toEqual(enKeys);
+    expect(hiKeys).toEqual(enKeys);
   });
 });

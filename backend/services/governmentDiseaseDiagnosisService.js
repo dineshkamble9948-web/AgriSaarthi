@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import logger from "../utils/logger.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GOV_DIR = path.resolve(__dirname, "../../data/government");
 
@@ -28,7 +29,7 @@ function getIcarAdvisoryJson() {
         _icarAdvisoryJson = JSON.parse(fs.readFileSync(p, "utf-8"));
       }
     } catch (e) {
-      console.warn("Could not load icar_plant_protection_advisory.json:", e.message);
+      logger.warn({ err: e.message }, "Could not load icar_plant_protection_advisory.json:");
     }
   }
   return _icarAdvisoryJson?.diseases || {};

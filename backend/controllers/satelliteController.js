@@ -15,6 +15,7 @@ import {
   satelliteGeometryForFarm
 } from "../services/satelliteMonitoringService.js";
 
+import logger from "../utils/logger.js";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const findOwnedFarm = async (farmId, ownerId) => (
@@ -128,7 +129,7 @@ export const getSatelliteMonitoringForFarm = async (req, res) => {
     if (error?.name === "CastError") {
       return res.status(400).json({ success: false, message: "Farm or plot ID is invalid." });
     }
-    console.error("Satellite monitoring request failed:", error);
+    logger.error({ err: error?.message || String(error) }, "Satellite monitoring request failed:");
     return res.status(500).json({
       success: false,
       message: "Satellite monitoring could not be retrieved or stored."
@@ -166,7 +167,7 @@ export const getSatelliteHistoryForFarm = async (req, res) => {
     if (error?.name === "CastError") {
       return res.status(400).json({ success: false, message: "Farm or plot ID is invalid." });
     }
-    console.error("Satellite history request failed:", error);
+    logger.error({ err: error?.message || String(error) }, "Satellite history request failed:");
     return res.status(500).json({
       success: false,
       message: "Could not retrieve satellite monitoring history."

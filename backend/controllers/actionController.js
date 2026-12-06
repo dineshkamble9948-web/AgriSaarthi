@@ -12,6 +12,7 @@ import { getWeatherForCoordinates, getWeatherForLocation } from "../services/wea
 import { createIrrigationRecommendation } from "../services/irrigationRecommendationService.js";
 import { generateNextBestActions } from "../services/nextBestActionService.js";
 
+import logger from "../utils/logger.js";
 export const getNextBestActions = async (req, res) => {
   try {
     const requestedFarmId = typeof req.query?.farmId === "string" ? req.query.farmId.trim() : "";
@@ -91,7 +92,7 @@ export const getNextBestActions = async (req, res) => {
     if (error?.name === "CastError") {
       return res.status(400).json({ success: false, message: "Farm ID is invalid." });
     }
-    console.error("Next best action error:", error);
+    logger.error({ err: error?.message || String(error) }, "Next best action error:");
     return res.status(500).json({
       success: false,
       message: "Could not compute next best actions."

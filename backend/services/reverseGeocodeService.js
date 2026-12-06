@@ -1,3 +1,4 @@
+import logger from "../utils/logger.js";
 const REQUEST_TIMEOUT_MS = 6000;
 
 export async function reverseGeocode(latitude, longitude) {
@@ -47,7 +48,7 @@ export async function reverseGeocode(latitude, longitude) {
       };
     }
   } catch (err) {
-    console.warn("Nominatim reverse geocode failed, falling back to BigDataCloud:", err.message);
+    logger.warn({ err: err.message }, "Nominatim reverse geocode failed, falling back to BigDataCloud");
   }
 
   // 2. Fallback to BigDataCloud reverse geocode
@@ -84,7 +85,7 @@ export async function reverseGeocode(latitude, longitude) {
       };
     }
   } catch (err) {
-    console.warn("BigDataCloud reverse geocode failed:", err.message);
+    logger.warn({ err: err.message }, "BigDataCloud reverse geocode failed:");
   }
 
   // 3. Fallback: Return verified coordinates with empty address fields for manual completion

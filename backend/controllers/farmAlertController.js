@@ -16,6 +16,7 @@ import {
 } from "../config/fallbackStore.js";
 import { withCropStageEstimate } from "../services/cropLifecycleService.js";
 
+import logger from "../utils/logger.js";
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
@@ -171,7 +172,7 @@ export const getFarmAlerts = async (req, res) => {
     if (error?.name === "CastError") {
       return res.status(400).json({ success: false, message: "Farm ID is invalid." });
     }
-    console.error("Farm alerts request failed:", error);
+    logger.error({ err: error?.message || String(error) }, "Farm alerts request failed:");
     return res.status(500).json({ success: false, message: "Could not retrieve farm alerts." });
   }
 };
@@ -203,7 +204,7 @@ export const acknowledgeFarmAlert = async (req, res) => {
     if (error?.name === "CastError") {
       return res.status(400).json({ success: false, message: "Farm or alert ID is invalid." });
     }
-    console.error("Farm alert acknowledgement failed:", error);
+    logger.error({ err: error?.message || String(error) }, "Farm alert acknowledgement failed:");
     return res.status(500).json({ success: false, message: "Could not acknowledge the farm alert." });
   }
 };

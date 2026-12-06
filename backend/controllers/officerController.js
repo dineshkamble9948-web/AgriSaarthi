@@ -2,6 +2,7 @@ import { getOfficers } from "../services/agriculturalOfficersService.js";
 import Farm from "../models/Farm.js";
 import { findFarmByIdAndOwner, isFallbackMode } from "../config/fallbackStore.js";
 
+import logger from "../utils/logger.js";
 export const listOfficers = async (req, res) => {
   try {
     const { district, taluk, category, farmId } = req.query;
@@ -40,7 +41,7 @@ export const listOfficers = async (req, res) => {
       provenance: "Department of Agriculture, Government of Karnataka (agri.karnataka.gov.in) & ICAR-ATARI KVK Directory."
     });
   } catch (error) {
-    console.error("Officers directory lookup error:", error);
+    logger.error({ err: error?.message || String(error) }, "Officers directory lookup error:");
     return res.status(500).json({
       success: false,
       message: "Could not retrieve agricultural officers directory."

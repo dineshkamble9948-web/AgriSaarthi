@@ -14,6 +14,7 @@ import {
 } from "../services/governmentDiseaseDiagnosisService.js";
 import { getMlServiceHeaders } from "./cropRecommendationController.js";
 
+import logger from "../utils/logger.js";
 // Verified ICAR & CIBRC Plant Protection Advisory Knowledge Base
 const ICAR_DISEASE_ADVISORY = {
   "Early Blight": {
@@ -190,7 +191,7 @@ const sendProviderError = (res, error, action) => {
     });
   }
 
-  console.error(`${action} error:`, error);
+  logger.error({ err: error?.message || String(error) }, `${action} error:`);
   return res.status(502).json({
     success: false,
     message: "Disease detection is temporarily unavailable. Please try again."
@@ -249,7 +250,7 @@ export const analyzeDisease = async (req, res) => {
       mlData = await mlResponse.json();
     }
   } catch (mlErr) {
-    console.warn("MobileNetV2 ML service call did not succeed, checking fallback:", mlErr.message);
+    logger.warn({ err: mlErr.message }, "MobileNetV2 ML service call did not succeed, checking fallback");
   }
 
   if (mlData?.success && mlData?.prediction) {
@@ -415,7 +416,7 @@ export const getDiseaseHistory = async (req, res) => {
       history: reports
     });
   } catch (error) {
-    console.error("Disease history error:", error);
+    logger.error({ err: error?.message || String(error) }, "Disease history error:");
     return res.status(500).json({
       success: false,
       message: "Could not fetch disease history."
@@ -512,7 +513,7 @@ export const diagnoseSymptoms = async (req, res) => {
       advisory_disclaimer: "Advisory screening only. Confirm with an agricultural officer before chemical application."
     });
   } catch (error) {
-    console.error("Symptom diagnosis error:", error);
+    logger.error({ err: error?.message || String(error) }, "Symptom diagnosis error:");
     return res.status(500).json({ success: false, message: "Error performing symptom-based diagnosis" });
   }
 };
@@ -531,7 +532,7 @@ export const getGovernmentDiseaseCatalog = async (req, res) => {
       catalog
     });
   } catch (error) {
-    console.error("Catalog fetch error:", error);
+    logger.error({ err: error?.message || String(error) }, "Catalog fetch error:");
     return res.status(500).json({ success: false, message: "Error fetching catalog" });
   }
 };

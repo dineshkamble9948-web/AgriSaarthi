@@ -14,6 +14,7 @@ import {
   WeatherProviderError
 } from "../services/weatherService.js";
 
+import logger from "../utils/logger.js";
 const hasQueryValue = (value) => value !== undefined && value !== "";
 
 const findOwnedFarm = async (farmId, ownerId) => (
@@ -175,7 +176,7 @@ export const getWeather = async (req, res) => {
       return res.status(400).json({ success: false, message: "Farm ID is invalid." });
     }
 
-    console.error("Weather request failed:", error);
+    logger.error({ err: error?.message || String(error) }, "Weather request failed:");
     return res.status(502).json({
       success: false,
       message: "Weather data could not be retrieved or saved. Please retry."
@@ -205,7 +206,7 @@ export const getWeatherHistory = async (req, res) => {
     if (error?.name === "CastError") {
       return res.status(400).json({ success: false, message: "Farm ID is invalid." });
     }
-    console.error("Weather history request failed:", error);
+    logger.error({ err: error?.message || String(error) }, "Weather history request failed:");
     return res.status(500).json({
       success: false,
       message: "Could not retrieve weather history."

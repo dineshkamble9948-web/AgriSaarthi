@@ -18,6 +18,7 @@ import { getWeatherForCoordinates } from "../services/weatherService.js";
 import { createFertilizerRecommendation } from "../services/fertilizerRecommendationService.js";
 import { createIrrigationRecommendation } from "../services/irrigationRecommendationService.js";
 
+import logger from "../utils/logger.js";
 export const getUnifiedPlotDashboard = async (req, res) => {
   try {
     const { plotId } = req.params;
@@ -267,7 +268,7 @@ export const getUnifiedPlotDashboard = async (req, res) => {
       ...payload
     });
   } catch (error) {
-    console.error("Unified plot dashboard error:", error);
+    logger.error({ err: error?.message || String(error) }, "Unified plot dashboard error:");
     return res.status(500).json({
       success: false,
       message: "Could not generate unified plot dashboard."

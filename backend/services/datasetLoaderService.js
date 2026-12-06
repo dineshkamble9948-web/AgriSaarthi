@@ -18,6 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cropsMatch, normalizeCropKey } from "../utils/cropNames.js";
 
+import logger from "../utils/logger.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GOV_DIR  = path.resolve(__dirname, "../../data/government");
 const PROC_DIR = path.resolve(__dirname, "../../data/processed");
@@ -25,7 +26,7 @@ const PROC_DIR = path.resolve(__dirname, "../../data/processed");
 // ── CSV parser (no external dependency) ────────────────────────────────────
 function parseCSV(filePath) {
   if (!fs.existsSync(filePath)) {
-    console.warn(`[DatasetLoader] File not found: ${filePath}`);
+    logger.warn(`[DatasetLoader] File not found: ${filePath}`);
     return [];
   }
   const text = fs.readFileSync(filePath, "utf-8");
@@ -82,7 +83,7 @@ let _marketCache   = null;
 export function loadSoilRecords() {
   if (!_soilCache) {
     _soilCache = parseCSV(path.join(PROC_DIR, "soil_health_karnataka_10k.csv"));
-    console.info(`[DatasetLoader] Soil records loaded: ${_soilCache.length.toLocaleString()}`);
+    logger.info(`[DatasetLoader] Soil records loaded: ${_soilCache.length.toLocaleString()}`);
   }
   return _soilCache;
 }
@@ -90,7 +91,7 @@ export function loadSoilRecords() {
 export function loadDiseaseRecords() {
   if (!_diseaseCache) {
     _diseaseCache = parseCSV(path.join(GOV_DIR, "disease", "disease_pest_karnataka_10k.csv"));
-    console.info(`[DatasetLoader] Disease/Pest records loaded: ${_diseaseCache.length.toLocaleString()}`);
+    logger.info(`[DatasetLoader] Disease/Pest records loaded: ${_diseaseCache.length.toLocaleString()}`);
   }
   return _diseaseCache;
 }
@@ -98,7 +99,7 @@ export function loadDiseaseRecords() {
 export function loadFertilizerRecords() {
   if (!_fertCache) {
     _fertCache = parseCSV(path.join(GOV_DIR, "fertilizer", "fertilizer_guidance_karnataka_10k.csv"));
-    console.info(`[DatasetLoader] Fertilizer records loaded: ${_fertCache.length.toLocaleString()}`);
+    logger.info(`[DatasetLoader] Fertilizer records loaded: ${_fertCache.length.toLocaleString()}`);
   }
   return _fertCache;
 }
@@ -106,7 +107,7 @@ export function loadFertilizerRecords() {
 export function loadIrrigationRecords() {
   if (!_irrigCache) {
     _irrigCache = parseCSV(path.join(GOV_DIR, "irrigation", "irrigation_requirements_karnataka_10k.csv"));
-    console.info(`[DatasetLoader] Irrigation records loaded: ${_irrigCache.length.toLocaleString()}`);
+    logger.info(`[DatasetLoader] Irrigation records loaded: ${_irrigCache.length.toLocaleString()}`);
   }
   return _irrigCache;
 }
@@ -114,7 +115,7 @@ export function loadIrrigationRecords() {
 export function loadSchemesRecords() {
   if (!_schemesCache) {
     _schemesCache = parseCSV(path.join(GOV_DIR, "schemes", "schemes_karnataka_taluk_10k.csv"));
-    console.info(`[DatasetLoader] Schemes records loaded: ${_schemesCache.length.toLocaleString()}`);
+    logger.info(`[DatasetLoader] Schemes records loaded: ${_schemesCache.length.toLocaleString()}`);
   }
   return _schemesCache;
 }
@@ -122,7 +123,7 @@ export function loadSchemesRecords() {
 export function loadOfficersRecords() {
   if (!_officersCache) {
     _officersCache = parseCSV(path.join(GOV_DIR, "agricultural_research", "officers_directory_karnataka_10k.csv"));
-    console.info(`[DatasetLoader] Officer/KVK records loaded: ${_officersCache.length.toLocaleString()}`);
+    logger.info(`[DatasetLoader] Officer/KVK records loaded: ${_officersCache.length.toLocaleString()}`);
   }
   return _officersCache;
 }
@@ -130,7 +131,7 @@ export function loadOfficersRecords() {
 export function loadRainfallRecords() {
   if (!_rainfallCache) {
     _rainfallCache = parseCSV(path.join(GOV_DIR, "rainfall", "rainfall_normals_karnataka_10k.csv"));
-    console.info(`[DatasetLoader] Rainfall records loaded: ${_rainfallCache.length.toLocaleString()}`);
+    logger.info(`[DatasetLoader] Rainfall records loaded: ${_rainfallCache.length.toLocaleString()}`);
   }
   return _rainfallCache;
 }
@@ -138,7 +139,7 @@ export function loadRainfallRecords() {
 export function loadCropProductionRecords() {
   if (!_cropProdCache) {
     _cropProdCache = parseCSV(path.join(PROC_DIR, "clean_crop_production.csv"));
-    console.info(`[DatasetLoader] Crop production records loaded: ${_cropProdCache.length.toLocaleString()}`);
+    logger.info(`[DatasetLoader] Crop production records loaded: ${_cropProdCache.length.toLocaleString()}`);
   }
   return _cropProdCache;
 }
@@ -146,7 +147,7 @@ export function loadCropProductionRecords() {
 export function loadMarketRecords() {
   if (!_marketCache) {
     _marketCache = parseCSV(path.join(GOV_DIR, "market", "apmc_market_prices_karnataka_10k.csv"));
-    console.info(`[DatasetLoader] APMC Market records loaded: ${_marketCache.length.toLocaleString()}`);
+    logger.info(`[DatasetLoader] APMC Market records loaded: ${_marketCache.length.toLocaleString()}`);
   }
   return _marketCache;
 }

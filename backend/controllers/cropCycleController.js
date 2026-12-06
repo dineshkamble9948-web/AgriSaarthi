@@ -14,6 +14,7 @@ import {
   withCropStageEstimate
 } from "../services/cropLifecycleService.js";
 
+import logger from "../utils/logger.js";
 const findOwnedFarm = async (farmId, ownerId) => (
   isFallbackMode()
     ? findFarmByIdAndOwner(farmId, ownerId)
@@ -30,7 +31,7 @@ const handleError = (res, error, message) => {
   if (error?.name === "CastError") {
     return res.status(400).json({ success: false, message: "Farm, plot, or crop cycle ID is invalid." });
   }
-  console.error(message, error);
+  logger.error({ err: error?.message || String(error) }, message);
   return res.status(500).json({ success: false, message });
 };
 

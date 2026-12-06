@@ -16,6 +16,7 @@ import {
 } from "../services/soilDataService.js";
 import { createFertilizerRecommendation } from "../services/fertilizerRecommendationService.js";
 
+import logger from "../utils/logger.js";
 const isNumberInRange = (value, minimum, maximum) => (
   typeof value === "number" && Number.isFinite(value) && value >= minimum && value <= maximum
 );
@@ -92,7 +93,7 @@ export const lookupSoil = async (req, res) => {
   try {
     scope = await resolveFarmScope(req.body, req.user._id);
   } catch (error) {
-    console.error("Farm lookup for soil assessment failed:", error);
+    logger.error({ err: error?.message || String(error) }, "Farm lookup for soil assessment failed:");
     return res.status(500).json({ success: false, message: "Could not verify the selected farm." });
   }
   if (scope.error) {
@@ -128,7 +129,7 @@ export const lookupSoil = async (req, res) => {
     if (error instanceof SoilProviderError) {
       return res.status(error.statusCode).json({ success: false, message: error.message });
     }
-    console.error("Soil assessment storage failed:", error);
+    logger.error({ err: error?.message || String(error) }, "Soil assessment storage failed:");
     return res.status(500).json({
       success: false,
       message: "Soil data was retrieved but could not be saved. Please retry."
@@ -199,7 +200,7 @@ export const getFertilizerRecommendations = async (req, res) => {
   try {
     scope = await resolveFarmScope(req.body, req.user._id);
   } catch (error) {
-    console.error("Farm lookup for fertilizer recommendation failed:", error);
+    logger.error({ err: error?.message || String(error) }, "Farm lookup for fertilizer recommendation failed:");
     return res.status(500).json({ success: false, message: "Could not verify the selected farm." });
   }
   if (scope.error) {
@@ -276,7 +277,7 @@ export const getFertilizerRecommendations = async (req, res) => {
       recommendation
     });
   } catch (error) {
-    console.error("Fertilizer recommendation storage failed:", error);
+    logger.error({ err: error?.message || String(error) }, "Fertilizer recommendation storage failed:");
     return res.status(500).json({
       success: false,
       message: "The recommendation could not be saved. Please retry."
@@ -305,7 +306,7 @@ export const getSoilHistory = async (req, res) => {
         .lean();
     return res.status(200).json({ success: true, history });
   } catch (error) {
-    console.error("Soil history request failed:", error);
+    logger.error({ err: error?.message || String(error) }, "Soil history request failed:");
     return res.status(500).json({
       success: false,
       message: "Could not retrieve soil assessment history."

@@ -11,6 +11,7 @@ import {
   updateRecordEntry
 } from "../config/fallbackStore.js";
 
+import logger from "../utils/logger.js";
 const getUserFarm = async (userId, farmId = "") => {
   if (isFallbackMode()) {
     if (farmId) return findFarmByIdAndOwner(farmId, userId);
@@ -73,7 +74,7 @@ export const createRecord = async (req, res) => {
       record
     });
   } catch (error) {
-    console.error("Create agricultural record error:", error);
+    logger.error({ err: error?.message || String(error) }, "Create agricultural record error:");
     if (error.name === "CastError") {
       return res.status(400).json({
         success: false,
@@ -138,7 +139,7 @@ export const getRecords = async (req, res) => {
       records
     });
   } catch (error) {
-    console.error("Get agricultural records error:", error);
+    logger.error({ err: error?.message || String(error) }, "Get agricultural records error:");
     if (error.name === "CastError") {
       return res.status(400).json({
         success: false,
@@ -198,7 +199,7 @@ export const updateRecord = async (req, res) => {
       record
     });
   } catch (error) {
-    console.error("Update agricultural record error:", error);
+    logger.error({ err: error?.message || String(error) }, "Update agricultural record error:");
     if (error.name === "CastError") {
       return res.status(400).json({
         success: false,
@@ -238,7 +239,7 @@ export const deleteRecord = async (req, res) => {
       message: "Agricultural record deleted successfully."
     });
   } catch (error) {
-    console.error("Delete agricultural record error:", error);
+    logger.error({ err: error?.message || String(error) }, "Delete agricultural record error:");
 
     if (error.name === "CastError") {
       return res.status(400).json({

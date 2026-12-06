@@ -12,6 +12,7 @@ import { getWeatherForCoordinates } from "../services/weatherService.js";
 import { createFertilizerRecommendation } from "../services/fertilizerRecommendationService.js";
 import { createIrrigationRecommendation } from "../services/irrigationRecommendationService.js";
 
+import logger from "../utils/logger.js";
 export const getPlotHealthReport = async (req, res) => {
   try {
     const { plotId } = req.params;
@@ -153,7 +154,7 @@ export const getPlotHealthReport = async (req, res) => {
       ...reportData
     });
   } catch (error) {
-    console.error("Health report generation error:", error);
+    logger.error({ err: error?.message || String(error) }, "Health report generation error:");
     return res.status(500).json({
       success: false,
       message: "Could not generate farm health report."

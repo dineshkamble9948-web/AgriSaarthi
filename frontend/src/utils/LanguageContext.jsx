@@ -1,12 +1,22 @@
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { translations, SUPPORTED_LANGUAGES } from "./translations";
+import en from "../locales/en.json";
+import kn from "../locales/kn.json";
+import hi from "../locales/hi.json";
+
+const TRANSLATIONS = { en, kn, hi };
+
+export const SUPPORTED_LANGUAGES = [
+  { code: "en", label: "English (EN)", speechLocale: "en-IN" },
+  { code: "kn", label: "ಕನ್ನಡ (KN)", speechLocale: "kn-IN" },
+  { code: "hi", label: "हिन्दी (HI)", speechLocale: "hi-IN" }
+];
 
 const LanguageContext = createContext();
 
 export function LanguageProvider({ children }) {
   const [lang, setLangState] = useState(() => {
     const saved = localStorage.getItem("agrisaarthi_lang");
-    return saved && translations[saved] ? saved : "en";
+    return saved && TRANSLATIONS[saved] ? saved : "en";
   });
 
   useEffect(() => {
@@ -15,7 +25,7 @@ export function LanguageProvider({ children }) {
   }, [lang]);
 
   const setLang = useCallback((nextLang) => {
-    if (translations[nextLang]) {
+    if (TRANSLATIONS[nextLang]) {
       setLangState(nextLang);
     }
   }, []);
@@ -29,7 +39,7 @@ export function LanguageProvider({ children }) {
   }, []);
 
   const t = useCallback((key) => {
-    return translations[lang]?.[key] || translations.en?.[key] || key;
+    return TRANSLATIONS[lang]?.[key] || TRANSLATIONS.en?.[key] || key;
   }, [lang]);
 
   return (
@@ -47,7 +57,7 @@ export function useLanguage() {
       setLang: () => {},
       toggleLanguage: () => {},
       supportedLanguages: SUPPORTED_LANGUAGES,
-      t: (key) => translations.en?.[key] || key
+      t: (key) => TRANSLATIONS.en?.[key] || key
     };
   }
   return context;

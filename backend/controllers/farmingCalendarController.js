@@ -3,6 +3,7 @@ import FarmPlot from "../models/FarmPlot.js";
 import CropCycle from "../models/CropCycle.js";
 import { findFarmPlotById, isFallbackMode, listCropCyclesByFarm } from "../config/fallbackStore.js";
 
+import logger from "../utils/logger.js";
 // In-memory completed tasks storage for demo/fallback mode
 const completedTaskSet = new Set();
 
@@ -44,7 +45,7 @@ export const getFarmingCalendar = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error("Farming calendar error:", error);
+    logger.error({ err: error?.message || String(error) }, "Farming calendar error:");
     return res.status(500).json({
       success: false,
       message: "Could not generate farming calendar."

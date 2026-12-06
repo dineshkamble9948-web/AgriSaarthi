@@ -8,6 +8,7 @@ import {
   MandiApiError
 } from "../services/marketPriceService.js";
 
+import logger from "../utils/logger.js";
 const FILTER_FIELDS = ["state", "district", "commodity", "market"];
 
 const invalidRequest = (res, message) => res.status(400).json({
@@ -48,7 +49,7 @@ const sendServiceError = (res, error, label) => {
     });
   }
 
-  console.error(`${label} failed:`, error);
+  logger.error({ err: error?.message || String(error) }, `${label} failed:`);
   return res.status(502).json({
     success: false,
     message: "Market prices are temporarily unavailable. Please try again."
@@ -135,7 +136,7 @@ export const getLiveTicker = async (req, res) => {
       source: "synthetic_model"
     });
   } catch (error) {
-    console.error("Live ticker error:", error);
+    logger.error({ err: error?.message || String(error) }, "Live ticker error:");
     return res.status(500).json({ success: false, message: "Could not load live APMC ticker." });
   }
 };
@@ -151,7 +152,7 @@ export const getMsp = (req, res) => {
       source: "official_dataset"
     });
   } catch (error) {
-    console.error("MSP query error:", error);
+    logger.error({ err: error?.message || String(error) }, "MSP query error:");
     return res.status(500).json({ success: false, message: "Could not load MSP benchmarks." });
   }
 };
@@ -168,7 +169,7 @@ export const getAdvisory = (req, res) => {
       source: "official_dataset"
     });
   } catch (error) {
-    console.error("Selling advisory error:", error);
+    logger.error({ err: error?.message || String(error) }, "Selling advisory error:");
     return res.status(500).json({ success: false, message: "Could not generate selling advisory." });
   }
 };

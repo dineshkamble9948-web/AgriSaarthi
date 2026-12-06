@@ -2,6 +2,7 @@ import { getSchemes, getSchemeById } from "../services/governmentSchemesService.
 import Farm from "../models/Farm.js";
 import { findFarmByIdAndOwner, isFallbackMode } from "../config/fallbackStore.js";
 
+import logger from "../utils/logger.js";
 export const listSchemes = async (req, res) => {
   try {
     const { category, state, crop, landArea, farmId } = req.query;
@@ -41,7 +42,7 @@ export const listSchemes = async (req, res) => {
       provenance: "Official Government of India (myScheme) & Government of Karnataka (agri.karnataka.gov.in) agricultural portals."
     });
   } catch (error) {
-    console.error("Schemes lookup error:", error);
+    logger.error({ err: error?.message || String(error) }, "Schemes lookup error:");
     return res.status(500).json({
       success: false,
       message: "Could not retrieve government schemes."

@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cropsMatch, normalizeCropKey } from "../utils/cropNames.js";
 
+import logger from "../utils/logger.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROCESSED_DATA_DIR = path.resolve(__dirname, "../../data/processed");
 const GOV_DATA_DIR = path.resolve(__dirname, "../../data/government");
@@ -17,7 +18,7 @@ function loadDistrictYieldData() {
         _districtYieldData = JSON.parse(fs.readFileSync(p, "utf-8"));
       }
     } catch (e) {
-      console.warn("Could not load district_crop_yield_benchmarks.json:", e.message);
+      logger.warn({ err: e.message }, "Could not load district_crop_yield_benchmarks.json:");
     }
   }
   return _districtYieldData?.districts || {};

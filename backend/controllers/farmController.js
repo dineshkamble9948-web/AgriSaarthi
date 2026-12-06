@@ -30,6 +30,7 @@ import {
   formatZodError
 } from "../validators/schemas.js";
 
+import logger from "../utils/logger.js";
 const SQUARE_METERS_PER_ACRE = 4046.8564224;
 const SQUARE_METERS_PER_HECTARE = 10000;
 const irrigationTypes = ["Drip", "Sprinkler", "Flood", "Rainfed", "Other", "Unknown"];
@@ -161,7 +162,7 @@ function sendControllerError(res, error, fallbackMessage) {
       message: "Farm storage still has the legacy one-farm-per-owner index. Run npm run migrate:farms before adding another farm."
     });
   }
-  console.error(fallbackMessage, error);
+  logger.error({ err: error?.message || String(error) }, fallbackMessage);
   return res.status(500).json({ success: false, message: fallbackMessage });
 }
 

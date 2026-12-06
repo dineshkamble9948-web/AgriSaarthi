@@ -26,6 +26,7 @@ import {
   getClearAuthCookieOptions
 } from "../middleware/authMiddleware.js";
 
+import logger from "../utils/logger.js";
 const generateToken = (userId) => {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
@@ -87,7 +88,7 @@ const ensureDemoFarm = async (userId) => {
         });
       }
     } catch (e) {
-      console.warn("Could not auto-create demo farm:", e.message);
+      logger.warn({ err: e.message }, "Could not auto-create demo farm:");
     }
   }
 };
@@ -202,7 +203,7 @@ export const demoLogin = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error("Demo login error:", error);
+    logger.error({ err: error?.message || String(error) }, "Demo login error:");
     return res.status(500).json({
       success: false,
       message: "Demo login failed"
@@ -283,7 +284,7 @@ export const registerUser = async (req, res) => {
       });
     }
 
-    console.error("Registration error:", error);
+    logger.error({ err: error?.message || String(error) }, "Registration error:");
     return res.status(500).json({
       success: false,
       message: "Registration failed"
@@ -347,7 +348,7 @@ export const loginUser = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error("Login error:", error);
+    logger.error({ err: error?.message || String(error) }, "Login error:");
     return res.status(500).json({
       success: false,
       message: "Login failed"
@@ -451,7 +452,7 @@ export const updateLocation = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error("Location update error:", error);
+    logger.error({ err: error?.message || String(error) }, "Location update error:");
     return res.status(500).json({
       success: false,
       message: "Could not save location details."
@@ -542,7 +543,7 @@ export const updateProfile = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error("Profile update error:", error);
+    logger.error({ err: error?.message || String(error) }, "Profile update error:");
     return res.status(500).json({
       success: false,
       message: "Could not update farmer profile."

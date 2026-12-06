@@ -17,6 +17,7 @@ import {
 import { createIrrigationRecommendation } from "../services/irrigationRecommendationService.js";
 import { withCropStageEstimate } from "../services/cropLifecycleService.js";
 
+import logger from "../utils/logger.js";
 const findOwnedFarm = async (farmId, ownerId) => (
   isFallbackMode()
     ? findFarmByIdAndOwner(farmId, ownerId)
@@ -141,7 +142,7 @@ export const getIrrigationGuidance = async (req, res) => {
     if (error?.name === "CastError") {
       return res.status(400).json({ success: false, message: "Farm or plot ID is invalid." });
     }
-    console.error("Irrigation guidance request failed:", error);
+    logger.error({ err: error?.message || String(error) }, "Irrigation guidance request failed:");
     return res.status(500).json({
       success: false,
       message: "Could not generate irrigation guidance."

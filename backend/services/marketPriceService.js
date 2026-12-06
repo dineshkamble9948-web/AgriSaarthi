@@ -4,6 +4,7 @@ import { isFallbackMode } from "../config/fallbackStore.js";
 import { getMarketPricesFromDataset, loadMarketRecords } from "./datasetLoaderService.js";
 import { cropsMatch } from "../utils/cropNames.js";
 
+import logger from "../utils/logger.js";
 const API_BASE_URL = "https://mandi-api.onrender.com/v1";
 const REQUEST_TIMEOUT_MS = 15000;
 const CACHE_TTL_MS = 15 * 60 * 1000;
@@ -124,7 +125,7 @@ const readSnapshot = async (cacheKey) => {
   try {
     return await MarketPriceCache.findOne({ cacheKey }).lean();
   } catch (error) {
-    console.error("Market price cache read failed:", error);
+    logger.error({ err: error?.message || String(error) }, "Market price cache read failed:");
     return null;
   }
 };
@@ -154,7 +155,7 @@ const writeSnapshot = async (cacheKey, records, fetchedAt) => {
     );
     return "";
   } catch (error) {
-    console.error("Market price cache write failed:", error);
+    logger.error({ err: error?.message || String(error) }, "Market price cache write failed:");
     return "Prices were loaded, but could not be saved to the database cache.";
   }
 };
@@ -617,7 +618,7 @@ export const getLiveApmcTicker = async ({ district = "", commodity = "" } = {}) 
       tickers: tickerItems
     };
   } catch (e) {
-    console.error("Live ticker error:", e);
+    logger.error({ err: e?.message || String(e) }, "Live ticker error:");
     return { success: false, tickers: [] };
   }
 };

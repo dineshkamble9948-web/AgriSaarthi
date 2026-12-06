@@ -12,6 +12,7 @@ import {
   KARNATAKA_AGRO_CLIMATIC_ZONES
 } from "../services/karnatakaAgriculturalService.js";
 
+import logger from "../utils/logger.js";
 const REQUEST_TIMEOUT_MS = 25000;
 
 export function getMlServiceHeaders(extra = {}) {
@@ -266,10 +267,10 @@ export const recommendCrops = async (req, res) => {
     if (response.ok) {
       mlResponse = await response.json();
     } else {
-      console.warn(`Crop ML service returned HTTP ${response.status}. Using agronomic fallback.`);
+      logger.warn(`Crop ML service returned HTTP ${response.status}. Using agronomic fallback.`);
     }
   } catch (error) {
-    console.warn("Crop ML service unreachable or timed out:", error.message, "- Using agronomic fallback.");
+    logger.warn({ err: error.message }, "Crop ML service unreachable or timed out; using agronomic fallback");
   } finally {
     clearTimeout(timeout);
   }
