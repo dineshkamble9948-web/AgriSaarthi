@@ -115,7 +115,7 @@ export default function WhatIfSimulator({ farm }) {
           <form onSubmit={(e) => { e.preventDefault(); runSimulation(); }}>
             <div className="what-if-global-fields">
               <label>Area (acres)
-                <input type="number" min="0.01" step="0.1" value={area} onChange={(e) => setArea(e.target.value)} required />
+                <input type="number" min="0.01" step="0.01" value={area} onChange={(e) => setArea(e.target.value)} required />
               </label>
               <label>Irrigation method
                 <select value={irrigationMethod} onChange={(e) => setIrrigationMethod(e.target.value)}>

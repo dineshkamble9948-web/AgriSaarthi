@@ -1,6 +1,10 @@
 # AgriSaarthi — Smart Farming Decision Support Platform
 
+[![AgriSaarthi CI](https://github.com/dineshkamble9948-web/AgriSaarthi/actions/workflows/ci.yml/badge.svg)](https://github.com/dineshkamble9948-web/AgriSaarthi/actions/workflows/ci.yml)
+
 **AgriSaarthi** is a full-stack agricultural intelligence and farm management platform built with **React 19 + Vite (PWA)**, **Express 5 + MongoDB**, and a **FastAPI ML microservice**, tailored for Karnataka farming workflows and multi-language farmer accessibility (`English`, `ಕನ್ನಡ`, `हिन्दी`).
+
+**Automated Test & Coverage Gates:** Backend `>= 70%` lines via `c8` across `controllers/`, `services/`, `middleware/`, `validators/`, and `routes/` | Frontend `>= 50%` lines across tested core/module UI via Vitest `@vitest/coverage-v8` | ML Service validated with `pytest` | Production dependency audit via `npm audit --audit-level=high --omit=dev`.
 
 ---
 
@@ -102,7 +106,7 @@ python scripts/download_models.py
 docker compose up --build
 
 # Or run tests individually:
-cd backend && NODE_ENV=test npm run test:coverage   # 120 tests + c8 >= 70% coverage gate
-cd frontend && npm test && npm run lint && npm run build  # Vitest + MSW + axe a11y + oxlint + PWA build
-cd ml-service && pytest                               # 12 FastAPI & model unit tests
+cd backend && NODE_ENV=test npm run test:coverage          # 130+ tests + c8 >= 70% coverage gate
+cd frontend && npm run test:coverage && npm run lint && npm run build  # Vitest + MSW + axe a11y (>= 50% coverage gate) + oxlint + PWA build
+cd ml-service && pytest                                      # 19 FastAPI, security & model unit tests
 ```

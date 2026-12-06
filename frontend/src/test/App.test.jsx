@@ -3,11 +3,15 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { axe } from "vitest-axe";
+import { http, HttpResponse } from "msw";
 
+import { server } from "./setup";
 import { LanguageProvider } from "../utils/LanguageContext";
 import AuthPage from "../pages/AuthPage";
 import Dashboard from "../pages/Dashboard";
 import WhatIfSimulator from "../pages/modules/WhatIfSimulator";
+import NextBestAction from "../pages/modules/NextBestAction";
+import DiseaseDetection from "../pages/modules/DiseaseDetection";
 import SourceBadge from "../components/SourceBadge";
 import Header from "../components/Header";
 import ProtectedRoute from "../components/ProtectedRoute";
@@ -133,5 +137,148 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
 
     const results = await axe(container);
     expect(results.violations).toHaveLength(0);
+  });
+
+  it("renders WhatIfSimulator 3-crop highlights, synthetic price warning, and unsupported-crop error", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post(/\/api\/simulate/, () => HttpResponse.json({
+        success: true,
+        source: "synthetic_model",
+        price_source: "synthetic",
+        price_warning: "Synthetic price warning: using synthetic APMC dataset values.",
+        provenance: { confidence: "estimated" },
+        assumptions: ["Synthetic market fallback used for Tomato."],
+        highlights: { bestByProfit: "Tomato", bestByLowestWater: "Chickpea", bestByLowestRisk: "Chickpea" },
+        results: [
+          {
+            crop: "Cotton",
+            expectedYield: { totalMeanQtl: 30, totalMinQtl: 25, totalMaxQtl: 35 },
+            waterNeed: { cropEtcMm: 725, grossIrrigationMm: 800 },
+            diseaseRisk: { score: 40, level: "Medium", drivers: ["Humidity"] },
+            expectedPrice: { meanPerQtl: 7521, stdPerQtl: 600 },
+            costOfCultivation: { total: 64000, lowTotal: 55000, highTotal: 73000, confidence: "estimated", citation: "team estimate - verify" },
+            expectedRevenue: 225630,
+            expectedProfit: 161630,
+            expectedProfitRange: { low: 110000, mid: 161630, high: 210000 },
+            roiPercent: 252.5,
+            roiRange: { low: 150.7, mid: 252.5, high: 381.8 }
+          },
+          {
+            crop: "Groundnut",
+            expectedYield: { totalMeanQtl: 18, totalMinQtl: 14, totalMaxQtl: 22 },
+            waterNeed: { cropEtcMm: 520, grossIrrigationMm: 580 },
+            diseaseRisk: { score: 34, level: "Low", drivers: ["Drip lowers wetness"] },
+            expectedPrice: { meanPerQtl: 6783, stdPerQtl: 540 },
+            costOfCultivation: { total: 56000, lowTotal: 48000, highTotal: 64000, confidence: "estimated", citation: "team estimate - verify" },
+            expectedRevenue: 122094,
+            expectedProfit: 66094,
+            expectedProfitRange: { low: 35000, mid: 66094, high: 98000 },
+            roiPercent: 118.0,
+            roiRange: { low: 54.7, mid: 118.0, high: 204.2 }
+          },
+          {
+            crop: "Tomato",
+            expectedYield: { totalMeanQtl: 90, totalMinQtl: 75, totalMaxQtl: 105 },
+            waterNeed: { cropEtcMm: 600, grossIrrigationMm: 667 },
+            diseaseRisk: { score: 48, level: "Medium", drivers: ["Monsoon overlap"] },
+            expectedPrice: { meanPerQtl: 2800, stdPerQtl: 900, price_source: "synthetic" },
+            costOfCultivation: { total: 103000, lowTotal: 87000, highTotal: 123000, confidence: "estimated", citation: "team estimate - verify" },
+            expectedRevenue: 252000,
+            expectedProfit: 149000,
+            expectedProfitRange: { low: 70000, mid: 149000, high: 220000 },
+            roiPercent: 144.7,
+            roiRange: { low: 56.9, mid: 144.7, high: 252.9 }
+          }
+        ]
+      }))
+    );
+
+    renderWithProviders(<WhatIfSimulator farm={sampleFarm} />);
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/using synthetic APMC dataset values/i);
+    });
+    expect(screen.getByText(/Option 3: Tomato/i)).toBeInTheDocument();
+    expect(screen.getByText(/150\.7% to 381\.8%/i)).toBeInTheDocument();
+
+    // Now simulate server rejecting unsupported crop with HTTP 400
+    server.use(
+      http.post(/\/api\/simulate/, () =>
+        HttpResponse.json({ success: false, message: 'Unsupported crop: "turnip".' }, { status: 400 })
+      )
+    );
+    await user.click(screen.getByRole("button", { name: /Run Simulation/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Unsupported crop: "turnip"/i)).toBeInTheDocument();
+    });
+  });
+
+  it("renders NextBestAction ranked actions, empty state, and error state", async () => {
+    renderWithProviders(<NextBestAction farm={sampleFarm} />);
+    await waitFor(() => {
+      expect(screen.getByText(/Inspect Cotton bolls for moisture stress/i)).toBeInTheDocument();
+    });
+
+    server.use(
+      http.get(/\/api\/actions\/next/, () =>
+        HttpResponse.json({ success: true, source: "official_dataset", district: "Raichur", actions: [] })
+      )
+    );
+    renderWithProviders(<NextBestAction farm={sampleFarm} />);
+    await waitFor(() => {
+      expect(screen.getByText(/No urgent actions triggered right now/i)).toBeInTheDocument();
+    });
+
+    server.use(
+      http.get(/\/api\/actions\/next/, () =>
+        HttpResponse.json({ success: false, message: "Database temporarily unreachable" }, { status: 500 })
+      )
+    );
+    renderWithProviders(<NextBestAction farm={sampleFarm} />);
+    await waitFor(() => {
+      expect(screen.getByText(/Action engine unavailable/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Database temporarily unreachable/i)).toBeInTheDocument();
+  });
+
+  it("renders DiseaseDetection heuristic-warning state and hides diagnosis + confidence", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(/\/api\/disease\/history/, () => HttpResponse.json({ success: true, history: [] })),
+      http.post(/\/api\/disease\/analyze/, () =>
+        HttpResponse.json({
+          success: true,
+          mode: "heuristic",
+          is_diagnosis: false,
+          source: "fallback",
+          warning: "Model unavailable: this is a rough colour check, not a diagnosis. Consult the nearest RSK/KVK officer.",
+          crop: "Rice",
+          prediction: {
+            mode: "heuristic",
+            is_diagnosis: false,
+            prediction: null,
+            confidence: null,
+            confidence_percent: null,
+            warning: "Model unavailable: this is a rough colour check, not a diagnosis. Consult the nearest RSK/KVK officer.",
+            prediction_source: "heuristic_fallback"
+          },
+          results: []
+        })
+      )
+    );
+
+    const { container } = renderWithProviders(<DiseaseDetection farm={sampleFarm} />);
+    const fileInput = container.querySelector('input[type="file"]');
+    const mockFile = new File(["fake-png-bytes"], "leaf.png", { type: "image/png" });
+    await user.upload(fileInput, mockFile);
+    await user.click(screen.getByRole("button", { name: /Analyze Disease & Get Treatment/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /Model unavailable: this is a rough colour check, not a diagnosis/i
+      );
+    });
+    expect(screen.queryByText(/% Confidence/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Switch to Symptom Diagnostic Matrix/i })).toBeInTheDocument();
   });
 });

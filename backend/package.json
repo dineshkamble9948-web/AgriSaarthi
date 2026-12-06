@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test",
-    "test:coverage": "c8 --reporter=text --reporter=lcov --include=\"controllers/**\" --include=\"services/**\" --check-coverage --lines 70 node --test",
+    "test:coverage": "c8 --reporter=text --reporter=lcov --include=\"controllers/**\" --include=\"services/**\" --include=\"middleware/**\" --include=\"validators/**\" --include=\"routes/**\" --check-coverage --lines 70 node --test",
     "dev": "node --watch server.js",
     "start": "node server.js",
     "migrate:farms": "node scripts/migrateFarmIndexes.js"
