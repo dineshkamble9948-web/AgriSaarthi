@@ -14,6 +14,11 @@ import {
 
 const REQUEST_TIMEOUT_MS = 25000;
 
+export function getMlServiceHeaders(extra = {}) {
+  const token = process.env.ML_INTERNAL_TOKEN?.trim();
+  return token ? { ...extra, "X-Internal-Token": token } : { ...extra };
+}
+
 const featureRanges = {
   N: [0, 400],
   P: [0, 200],
@@ -246,7 +251,7 @@ export const recommendCrops = async (req, res) => {
     const mlApiUrl = (process.env.ML_API_URL || "http://localhost:8000").replace(/\/+$/, "");
     const response = await fetch(`${mlApiUrl}/recommend`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getMlServiceHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(inputs),
       signal: controller.signal
     });
@@ -340,7 +345,10 @@ export const getCropModelInfo = async (req, res) => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 3000);
     try {
-      const resp = await fetch(`${mlApiUrl}/model-info`, { signal: controller.signal });
+      const resp = await fetch(`${mlApiUrl}/model-info`, {
+        headers: getMlServiceHeaders(),
+        signal: controller.signal
+      });
       clearTimeout(timeout);
       if (resp.ok) {
         const data = await resp.json();

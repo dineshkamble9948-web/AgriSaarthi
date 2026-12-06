@@ -8,12 +8,21 @@ services:
     region: oregon
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /docs
+    healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
+      - key: ENV
+        value: production
       - key: MODEL_PATH
         value: crop_model.pkl
+      - key: ML_INTERNAL_TOKEN
+        generateValue: true
+      - key: ML_ALLOWED_ORIGINS
+        fromService:
+          type: web
+          name: agrisaarthi-backend
+          property: url
 
   # 2. Node.js Express Backend
   - type: web
@@ -42,6 +51,8 @@ services:
           type: web
           name: agrisaarthi-ml
           property: url
+      - key: ML_INTERNAL_TOKEN
+        sync: false # Sync to match agrisaarthi-ml's generated ML_INTERNAL_TOKEN in Render dashboard
       - key: MONGO_URI
         sync: false
       - key: JWT_SECRET

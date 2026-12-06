@@ -27,8 +27,9 @@ graph TD
    * Automatically wired to `agrisaarthi-ml` and `agrisaarthi-frontend`
 3. **`agrisaarthi-ml`** (Python Web Service)
    * FastAPI + Scikit-Learn crop recommendation service
-   * Health Check: `/docs`
-   * Automatically serves `/recommend`
+   * Health Check: `/health` (public; `/docs` also available; all inference routes require `X-Internal-Token` when `ENV=production`)
+   * Auto-generated `ML_INTERNAL_TOKEN` (must be synced to `agrisaarthi-backend`)
+   * Restricted CORS via `ML_ALLOWED_ORIGINS` (`allow_credentials=False`)
 
 ---
 
@@ -54,6 +55,7 @@ git push origin main
 ### Step 3: Configure Environment Secrets
 Render will prompt you for the un-synced environment variables. Fill in your credentials:
 * **`MONGO_URI`**: Your MongoDB connection string (e.g., `mongodb+srv://...`). **Required in production** (`NODE_ENV=production` refuses to start in fallback mode).
+* **`ML_INTERNAL_TOKEN`**: Shared secret authenticating `agrisaarthi-backend` requests to `agrisaarthi-ml` via the `X-Internal-Token` header. Copy the auto-generated `ML_INTERNAL_TOKEN` from `agrisaarthi-ml` and paste the same value into `agrisaarthi-backend`.
 * **`OPENWEATHER_API_KEY`**: Your OpenWeather API key.
 * **`PLANTNET_API_KEY`**: Your Pl@ntNet API key.
 * **`CDSE_CLIENT_ID`**: Copernicus CDSE Client ID (for Sentinel-2 satellite data).

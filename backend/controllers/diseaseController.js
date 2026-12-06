@@ -12,6 +12,7 @@ import {
   diagnoseBySymptoms,
   ICAR_CROP_PATHOLOGY_MATRIX
 } from "../services/governmentDiseaseDiagnosisService.js";
+import { getMlServiceHeaders } from "./cropRecommendationController.js";
 
 // Verified ICAR & CIBRC Plant Protection Advisory Knowledge Base
 const ICAR_DISEASE_ADVISORY = {
@@ -238,6 +239,7 @@ export const analyzeDisease = async (req, res) => {
 
     const mlResponse = await fetch(`${mlApiUrl}/predict-disease`, {
       method: "POST",
+      headers: getMlServiceHeaders(),
       body: formData,
       signal: controller.signal
     });

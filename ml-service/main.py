@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 import io
 import json
 import logging
@@ -8,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 from PIL import Image, ImageOps
@@ -40,12 +41,48 @@ app = FastAPI(
     version="1.1.0",
 )
 
+def get_allowed_origins() -> list[str]:
+    raw = os.getenv("ML_ALLOWED_ORIGINS", "")
+    parsed = [origin.strip() for origin in raw.split(",") if origin.strip()]
+    if parsed:
+        return parsed
+    if os.getenv("ENV", "").strip().lower() == "production":
+        return []
+    return [
+        "http://localhost:5000",
+        "http://127.0.0.1:5000",
+        "http://localhost:5173",
+    ]
+
+
+def verify_internal_token(
+    x_internal_token: str | None = Header(default=None, alias="X-Internal-Token")
+) -> None:
+    is_prod = os.getenv("ENV", "").strip().lower() == "production"
+    expected_token = os.getenv("ML_INTERNAL_TOKEN", "").strip()
+
+    if not is_prod and not expected_token:
+        return
+
+    if not expected_token or not x_internal_token:
+        raise HTTPException(
+            status_code=401,
+            detail="Unauthorized: missing or invalid X-Internal-Token.",
+        )
+
+    if not hmac.compare_digest(x_internal_token, expected_token):
+        raise HTTPException(
+            status_code=401,
+            detail="Unauthorized: missing or invalid X-Internal-Token.",
+        )
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=get_allowed_origins(),
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "X-Internal-Token"],
 )
 
 MODEL_PATH = os.getenv("MODEL_PATH")
@@ -149,7 +186,7 @@ def _heuristic_prediction(image: Image.Image) -> dict[str, Any]:
     }
 
 
-@app.get("/")
+@app.get("/", dependencies=[Depends(verify_internal_token)])
 def home() -> dict[str, Any]:
     return {
         "message": "Welcome to AgriSaarthi ML Service",
@@ -172,7 +209,7 @@ def health() -> dict[str, Any]:
     }
 
 
-@app.get("/model-info")
+@app.get("/model-info", dependencies=[Depends(verify_internal_token)])
 def model_info() -> dict[str, Any]:
     metadata_path = Path(__file__).resolve().parent / "model_metadata.json"
     if metadata_path.is_file():
@@ -230,31 +267,31 @@ def model_info() -> dict[str, Any]:
     }
 
 
-@app.get("/karnataka/districts")
+@app.get("/karnataka/districts", dependencies=[Depends(verify_internal_token)])
 def get_karnataka_districts() -> dict[str, Any]:
     districts = list_karnataka_districts()
     return {"success": True, "state": "Karnataka", "districts": districts, "count": len(districts)}
 
 
-@app.get("/karnataka/taluks")
+@app.get("/karnataka/taluks", dependencies=[Depends(verify_internal_token)])
 def get_karnataka_taluks(district: str) -> dict[str, Any]:
     taluks = list_karnataka_taluks(district)
     return {"success": True, "district": district, "taluks": taluks, "count": len(taluks)}
 
 
-@app.get("/karnataka/soil")
+@app.get("/karnataka/soil", dependencies=[Depends(verify_internal_token)])
 def get_karnataka_soil(district: str, taluk: str | None = None) -> dict[str, Any]:
     soil_profile = get_regional_soil_profile(district, taluk)
     return {"success": True, "soil_profile": soil_profile}
 
 
-@app.get("/karnataka/rainfall")
+@app.get("/karnataka/rainfall", dependencies=[Depends(verify_internal_token)])
 def get_karnataka_rainfall(district: str, taluk: str | None = None) -> dict[str, Any]:
     rainfall_profile = get_regional_rainfall(district, taluk)
     return {"success": True, "rainfall_profile": rainfall_profile}
 
 
-@app.post("/recommend")
+@app.post("/recommend", dependencies=[Depends(verify_internal_token)])
 def recommend(request: CropRecommendationRequest) -> dict[str, Any]:
     bundle = _get_crop_model()
     features = request.model_dump(by_alias=True)
@@ -289,7 +326,7 @@ def recommend(request: CropRecommendationRequest) -> dict[str, Any]:
     }
 
 
-@app.post("/predict-disease")
+@app.post("/predict-disease", dependencies=[Depends(verify_internal_token)])
 async def predict_disease(file: UploadFile = File(...)) -> dict[str, Any]:
     if not file.filename:
         raise HTTPException(status_code=400, detail="A valid image file is required.")
