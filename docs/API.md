@@ -2,10 +2,16 @@
 
 Base URL (local): `http://localhost:5000/api` (also mirrored at `http://localhost:5000/api/v1`).
 
-All protected endpoints require header:
-`Authorization: Bearer <jwt_token>`
+Browser clients authenticate automatically via the **`httpOnly` cookie (`agrisaarthi_auth`)** (`withCredentials: true`; `SameSite=Lax` in dev/test, `SameSite=None; Secure` in production) and must include custom CSRF header `X-Requested-With: AgriSaarthi` (or `X-CSRF-Token`) on state-changing routes (`POST`/`PUT`/`PATCH`/`DELETE`). `Authorization: Bearer <jwt_token>` is accepted only when `ENABLE_BEARER_AUTH=true`.
 
 Every data endpoint returns a top-level `source` classification badge (`live_api`, `official_dataset`, `synthetic_model`, `ml_model`, or `fallback`).
+
+### Standard Error Codes
+- `400 Bad Request`: Validation error (Zod schema, magic-byte upload check, or unsupported crop key in `/api/simulate`).
+- `401 Unauthorized`: Missing/expired session cookie or rejected ML `X-Internal-Token` (in `ENV=production`).
+- `403 Forbidden`: Missing CSRF custom header (`X-Requested-With` / `X-CSRF-Token`) on state-changing `/api` request, or cross-owner resource access.
+- `429 Too Many Requests`: Rate limiter triggered (`10 req/15m` on `/api/auth/login`, `/register`, `/demo-login`; `300 req/15m` global).
+- `503 Service Unavailable`: Database/external provider unavailable.
 
 ---
 
@@ -25,8 +31,9 @@ Auth mutation endpoints (`/register`, `/login`, `/demo-login`) are rate-limited 
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/auth/register` | None | `{ name, email, password (min 8, letter+digit), consentAccepted: true }` |
 | `POST` | `/api/auth/login` | None | `{ email, password }` — standard `bcrypt.compare` verification only |
-| `POST` | `/api/auth/demo-login` | None | Enabled **only** when `ENABLE_DEMO_LOGIN="true"` in non-production; creates/uses random-password demo account |
-| `GET` | `/api/auth/me` | JWT | Returns authenticated user profile |
+| `POST` | `/api/auth/demo-login` | None | Enabled **only** when `ENABLE_DEMO_LOGIN="true"` in non-production; creates/uses random-password demo account & sets cookie |
+| `POST` | `/api/auth/logout` | CSRF header | Clears `agrisaarthi_auth` session cookie cleanly (`200`) |
+| `GET` | `/api/auth/me` | Cookie / JWT | Derives authenticated user profile from session cookie (or `401` if missing/expired) |
 | `PUT` | `/api/auth/profile` | JWT | Updates validated name/phone/language (`en`, `kn`, `hi`) |
 | `PUT` | `/api/auth/location` | JWT | Saves validated `{ state, district, village, city, pincode, latitude, longitude }` |
 | `POST` | `/api/auth/reverse-geocode` | JWT | `{ latitude, longitude }` via OpenStreetMap Nominatim with BigDataCloud fallback |
@@ -50,15 +57,15 @@ Auth mutation endpoints (`/register`, `/login`, `/demo-login`) are rate-limited 
 | Method | Path | Auth | Body / Query |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/actions/next` | JWT | Optional `?farmId=...`. Returns top <= 5 ranked actions `{ id, title, reason, priority, category, dueBy, evidence[], source }` |
-| `POST` | `/api/simulate` | JWT | `{ options: [{ crop, costPerAcre? }] (1-3 items), area (>0), irrigationMethod, sowingMonth, district, state }`. Returns yield, FAO-56 water need, disease risk, price, profit, ROI, highlights & assumptions |
+| `POST` | `/api/simulate` | Cookie + CSRF | `{ options: [{ crop, costPerAcre? }] (1-3 items), area (>0), irrigationMethod, sowingMonth, district, state }`. Validates crops explicitly (`400` if unsupported); returns yield/profit/ROI ranges (`low`–`high`), `price_source` (`live_api` \| `official_msp` \| `synthetic`), `price_warning`, provenance & `assumptions[]` |
 
 ## 5. Agronomic, Weather, Market & ML Endpoints
 
 | Method | Path | Auth | Description |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/crops/recommend` | JWT | Queries FastAPI ML `/recommend` + district soil/rainfall/CACP/MSP enrichment (`source: "ml_model"` or `"fallback"`) |
-| `GET` | `/api/crops/model-info` | JWT | Proxies ML `/model-info` (`model_type`, `accuracy`, `f1`, `class_list`, `disease_model`, `advisory_disclaimer`) |
-| `POST` | `/api/disease/analyze` | JWT | Multipart upload (`image`, <= 5 MB, magic-byte verified JPEG/PNG/WebP) forwarded to ML + ICAR fallback |
+| `GET` | `/api/crops/model-info` | Cookie / JWT | Proxies ML `/model-info` (`model_type`, in-distribution accuracy on random stratified split, 5-fold CV mean ± std, per-class metrics, `limitations`, `disease_model_loaded`, `advisory_disclaimer`) |
+| `POST` | `/api/disease/analyze` | Cookie + CSRF | Multipart upload (`file`, <= 5 MB, magic-byte verified JPEG/PNG/WebP). Returns `mode: "model", is_diagnosis: true` when MobileNetV2 runs, or `mode: "heuristic", is_diagnosis: false` with disease name/confidence hidden and RSK/KVK warning |
 | `POST` | `/api/disease/symptoms` | JWT | Rule-based ICAR & CIBRC symptom matrix diagnosis (`official_dataset`) |
 | `GET` | `/api/weather/current` | JWT | `?location=...` or `?lat=...&lon=...` — returns live forecast + IMD normals (`live_api` / `fallback`) |
 | `GET` / `POST` | `/api/soil/lookup` / `/lab-report` | JWT | ISRIC SoilGrids estimates (`synthetic_model`) vs Farmer Soil Health Card upload + STCR fertilizer plan |

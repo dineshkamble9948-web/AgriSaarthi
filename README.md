@@ -32,7 +32,7 @@ flowchart LR
 - **Farm Digital Twin**: Interactive Leaflet/satellite field boundary drawing (`GeoJSON`), plot CRUD, active crop-cycle stage tracker, SoilGrids estimates, NDVI chart, and **Farm History Timeline**.
 - **AI & Agronomic Modules**:
   - **Crop Recommendation**: Random Forest (`RandomForestClassifier`, 39 Karnataka crops across 31 districts; **91.26% in-distribution accuracy (random stratified split)** on semi-synthetic `karnataka_crop_dataset_V2.csv` with 21,960 rows, and **91.53% ± 0.33% across 5-fold stratified CV**; originally prototyped on Kaggle `Crop_recommendation.csv`) combined with a Karnataka-relevant crop whitelist, district soil/rainfall benchmarks, and CACP/MSP economics. See `GET /api/crops/model-info` for full per-class metrics and limitations.
-  - **Disease Detection**: MobileNetV2 (PlantVillage 38-class pretrained model, or transparent heuristic color fallback in CPU environments) with magic-byte upload validation (JPEG/PNG/WebP ≤ 5 MB) + ICAR symptom matrix & optional Web Speech voice input.
+  - **Disease Detection**: Lazy-loaded MobileNetV2 (PlantVillage 38-class pretrained model; memory-safe for 512 MB hosts, catching `MemoryError`/`ImportError`). When unavailable, runs in transparent `mode: "heuristic"` (`is_diagnosis: false`), hiding disease names & confidence and warning growers to consult an RSK/KVK officer or use the ICAR Symptom Matrix + Web Speech voice input.
   - **Weather & Irrigation**: Live OpenWeather 5-day forecast + IMD/KSNDMC rainfall normals + FAO-56 Kc irrigation deferral guidance.
   - **Soil Intelligence & Fertilizer Schedule**: ISRIC SoilGrids lookup, lab Soil Health Card analysis, and STCR NPK schedules.
   - **Market Intelligence, Government Schemes & RSK/KVK Expert Directory**: Paginated APMC mandi comparison (with explicit cached/fallback banner if live API fails), filtered Karnataka schemes, and district extension officer contacts.
@@ -54,7 +54,9 @@ Copy `backend/.env.example` to `backend/.env` and set required secrets before st
 | `JWT_EXPIRES_IN` | No | `1d` | JWT access token expiry |
 | `CLIENT_URL` | Yes (prod) | `http://localhost:5173` | Comma-separated allowed CORS origins |
 | `ENABLE_DEMO_LOGIN` | No | `false` | Enables `POST /api/auth/demo-login` only in non-production environments |
+| `ENABLE_BEARER_AUTH` | No | `false` | Allows `Authorization: Bearer` header fallback (keep `false` in prod; enable only for API tests) |
 | `ML_API_URL` | No | `http://localhost:8000` | FastAPI ML service base URL |
+| `ML_INTERNAL_TOKEN` | Yes (prod) | — | Shared secret sent in `X-Internal-Token` header between Express and FastAPI ML service |
 | `OPENWEATHER_API_KEY` | Optional | — | Live weather forecasts and agro-meteorological irrigation triggers |
 | `PLANTNET_API_KEY` | Optional | — | PlantNet secondary species/disease matching |
 | `SOILGRIDS_API_URL` | No | `https://rest.isric.org/soilgrids/v2.0/properties/query` | ISRIC SoilGrids endpoint |
@@ -62,6 +64,11 @@ Copy `backend/.env.example` to `backend/.env` and set required secrets before st
 | `DATA_GOV_API_KEY` | Optional | — | Live Agmarknet mandi price API key (`data.gov.in`) |
 
 Frontend (`frontend/.env`): `VITE_API_URL=http://localhost:5000/api`
+ML Service (`ml-service/.env`): `ENV=development|production`, `ML_ALLOWED_ORIGINS` (comma-separated allowed origins; `allow_credentials=False`), `ML_INTERNAL_TOKEN` (required on all inference routes except `/health` and `/docs` when `ENV=production`).
+
+### Security & Authentication Notes
+- Browser authentication uses an **`httpOnly` cookie (`agrisaarthi_auth`)** (`SameSite=Lax` in dev/test; **`SameSite=None; Secure`** in production for cross-domain Render deployments) paired with `POST /api/auth/logout`.
+- State-changing `/api` requests enforce CORS `credentials: true` against `CLIENT_URL` plus custom CSRF header protection (`X-Requested-With: AgriSaarthi` or `X-CSRF-Token`; missing -> `403`). Bearer token auth is disabled unless `ENABLE_BEARER_AUTH=true`.
 
 ---
 
@@ -72,7 +79,8 @@ Both `/api/*` and `/api/v1/*` prefixes are mounted uniformly. Full reference: [`
 | Method | Endpoint | Auth | Purpose |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/health`, `/api/ready` | Public | Liveness & DB readiness checks |
-| `POST` | `/api/auth/register`, `/api/auth/login` | Public (10 req/15m) | Zod-validated signup & bcrypt login |
+| `POST` | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | Public / CSRF | Zod-validated signup, bcrypt login (`httpOnly` cookie), and logout |
+| `GET` | `/api/auth/me` | Cookie / JWT | Returns authenticated user session profile |
 | `GET` | `/api/farms/me`, `POST /api/farms` | JWT | Farm profile & GeoJSON plot digital twin |
 | `GET` | `/api/actions/next` | JWT | Ranked Top-5 deterministic farm actions |
 | `POST` | `/api/simulate` | JWT | Side-by-side 3-crop What-If simulation |
