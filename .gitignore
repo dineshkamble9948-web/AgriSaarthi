@@ -17,15 +17,15 @@ build/
 coverage/
 **/coverage/
 
-# Python & ML Artifacts
+# Python & ML Artifacts (large *.pkl/*.bin model weights are tracked via Git LFS in .gitattributes)
 __pycache__/
 **/__pycache__/
+.pytest_cache/
+**/.pytest_cache/
 *.py[cod]
 *.pyc
 *$py.class
 *.so
-*.pkl
-*.bin
 .Python
 env/
 venv/

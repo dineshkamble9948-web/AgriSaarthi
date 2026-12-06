@@ -64,6 +64,7 @@ Render will prompt you for the un-synced environment variables. Fill in your cre
 ### Step 4: Click "Apply"
 Render will build and deploy all three services in order:
 1. `agrisaarthi-ml` installs Python dependencies and starts Uvicorn.
+   * **Git LFS / Model Weights Note**: `ml-service/crop_model.pkl` and `ml-service/disease_model/pytorch_model.bin` (plus large synthetic `10k.csv` files) are tracked via **Git LFS** (`.gitattributes`). If your Render environment does not pull LFS blobs automatically during clone, run `git lfs pull` or `python ../scripts/download_models.py` as part of your build command so `crop_model.pkl` is present (disease detection gracefully falls back to heuristic colour check if PyTorch weights are absent or disabled).
 2. `agrisaarthi-backend` starts Express and connects to ML.
 3. `agrisaarthi-frontend` builds Vite assets and serves the static site on a public `*.onrender.com` URL.
 

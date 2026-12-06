@@ -1,14 +1,14 @@
-import dotenv from "dotenv";
+import dotenv from "../backend/node_modules/dotenv/lib/main.js";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getWeatherForLocation, getWeatherForCoordinates } from "./services/weatherService.js";
+import { getWeatherForLocation, getWeatherForCoordinates } from "../backend/services/weatherService.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: resolve(__dirname, ".env") });
+dotenv.config({ path: resolve(__dirname, "../backend/.env") });
 
 const apiKey = process.env.OPENWEATHER_API_KEY?.trim();
-const location = process.argv[2] || "tokyo";
-const state = process.argv[3] || "tokyo";
+const location = process.argv[2] || "Raichur";
+const state = process.argv[3] || "Karnataka";
 
 console.log("=========================================");
 console.log("   AgriSaarthi — Weather API Test");
