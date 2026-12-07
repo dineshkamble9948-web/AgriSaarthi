@@ -23,32 +23,46 @@ function FarmHealthReportPanel({ farm }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Fetch farmer plots
+  // Fetch farmer plots (fall back to farm-level report if no sub-plots exist yet)
   useEffect(() => {
     const fetchPlots = async () => {
+      if (!farm?._id) return;
+      const farmFallbackOption = {
+        _id: "__farm__",
+        plotName: farm.farmName || tx("Main Farm", "ಮುಖ್ಯ ಜಮೀನು", "मुख्य खेत"),
+        area: farm.area || 1,
+        areaUnit: farm.areaUnit || "acres"
+      };
       try {
-        if (!farm?._id) return;
         const response = await api.get(`/farms/${farm._id}/plots`);
         const list = response.data?.plots || response.data?.data || [];
-        setPlots(list);
         if (list.length > 0) {
+          setPlots(list);
           setSelectedPlotId(list[0]._id || list[0].id);
+        } else {
+          setPlots([farmFallbackOption]);
+          setSelectedPlotId("__farm__");
         }
       } catch (err) {
         console.error("Plots fetch error:", err);
+        setPlots([farmFallbackOption]);
+        setSelectedPlotId("__farm__");
       }
     };
     fetchPlots();
-  }, [farm?._id]);
+  }, [farm?._id, farm?.farmName, farm?.area, farm?.areaUnit]);
 
-  // Fetch health report for selected plot
+  // Fetch health report for selected plot (or entire farm when no sub-plots exist)
   useEffect(() => {
     const fetchReport = async () => {
-      if (!selectedPlotId) return;
+      if (!selectedPlotId || !farm?._id) return;
       setLoading(true);
       setError(null);
       try {
-        const response = await api.get(`/reports/plots/${selectedPlotId}/health-report`);
+        const endpoint = selectedPlotId === "__farm__"
+          ? `/reports/farms/${farm._id}/health-report`
+          : `/reports/plots/${selectedPlotId}/health-report`;
+        const response = await api.get(endpoint);
         setReport(response.data?.report || response.data?.data || null);
       } catch (err) {
         console.error("Report generation error:", err);
@@ -58,7 +72,7 @@ function FarmHealthReportPanel({ farm }) {
       }
     };
     fetchReport();
-  }, [selectedPlotId]);
+  }, [selectedPlotId, farm?._id]);
 
   const handlePrint = () => {
     window.print();
@@ -89,18 +103,19 @@ function FarmHealthReportPanel({ farm }) {
 
         <button
           onClick={handlePrint}
+          disabled={!report || loading}
           style={{
             display: "flex",
             alignItems: "center",
             gap: "0.5rem",
-            background: "#15803d",
+            background: !report || loading ? "#94a3b8" : "#15803d",
             color: "#ffffff",
             padding: "0.6rem 1.25rem",
             borderRadius: "8px",
             border: "none",
             fontSize: "0.9rem",
             fontWeight: "600",
-            cursor: "pointer"
+            cursor: !report || loading ? "not-allowed" : "pointer"
           }}
         >
           <Printer size={18} />
@@ -244,7 +259,7 @@ function FarmHealthReportPanel({ farm }) {
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem", marginTop: "0.4rem" }}>
                   {report.fertilizerPrescription?.commercialProducts?.map((prod, i) => (
                     <span key={i} style={{ background: "#e0f2fe", color: "#0369a1", padding: "0.3rem 0.6rem", borderRadius: "6px", fontWeight: "600" }}>
-                      {prod.product}: {prod.totalKgForLandArea} kg ({prod.bags50kg} {tx("bags", "ಚೀಲಗಳು", "बैग")})
+                      {prod.product}: {prod.totalQuantityKg ?? prod.totalKgForLandArea ?? 0} kg ({prod.bags50Kg ?? prod.bags50kg ?? 0} {tx("bags", "ಚೀಲಗಳು", "बैग")})
                     </span>
                   ))}
                 </div>
@@ -255,7 +270,10 @@ function FarmHealthReportPanel({ farm }) {
                 <ul style={{ margin: "0.3rem 0 0", paddingLeft: "1.2rem", color: "#475569" }}>
                   {report.fertilizerPrescription?.splitSchedule?.map((sched, i) => (
                     <li key={i}>
-                      <strong>{sched.stage}:</strong> {sched.nitrogenSplit} | {sched.phosphorusSplit} | {sched.potassiumSplit}
+                      <strong>{sched.stage}:</strong>{" "}
+                      {sched.advisory
+                        ? `${sched.ureaShare ? `Urea ${sched.ureaShare}` : ""}${sched.dapShare ? ` · DAP ${sched.dapShare}` : ""}${sched.mopShare ? ` · MOP ${sched.mopShare}` : ""} — ${sched.advisory}`
+                        : [sched.nitrogenSplit, sched.phosphorusSplit, sched.potassiumSplit].filter(Boolean).join(" | ")}
                     </li>
                   ))}
                 </ul>

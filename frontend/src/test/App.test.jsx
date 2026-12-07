@@ -17,6 +17,7 @@ import NextBestAction from "../pages/modules/NextBestAction";
 import DiseaseDetection from "../pages/modules/DiseaseDetection";
 import AgriculturalOfficers from "../pages/modules/AgriculturalOfficers";
 import FarmingCalendar from "../pages/modules/FarmingCalendar";
+import FarmHealthReport from "../pages/modules/FarmHealthReport";
 import navigation from "../components/navigation";
 import SourceBadge from "../components/SourceBadge";
 import Header from "../components/Header";
@@ -558,5 +559,39 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
     expect(screen.getAllByText(/मॉडल अनुमान/i).length).toBeGreaterThan(0);
 
     await user.selectOptions(select, "en");
+  });
+
+  it("generates printable FarmHealthReport at farm level when no sub-plots exist", async () => {
+    server.use(
+      http.get(/\/api\/farms\/f1\/plots/, () => HttpResponse.json({ success: true, plots: [] })),
+      http.get(/\/api\/reports\/farms\/f1\/health-report/, () =>
+        HttpResponse.json({
+          success: true,
+          report: {
+            reportId: "REP-FARM-1",
+            healthScore: 84,
+            generatedAt: "2026-12-08T00:00:00.000Z",
+            farmer: { name: "Ramesh Patil", phone: "9876543210", village: "Sirwar", taluk: "Raichur", district: "Raichur", state: "Karnataka" },
+            plot: { plotName: "Raichur Black Soil Farm", area: 5, areaUnit: "acres", soilType: "Black Soil", irrigationType: "Drip", currentCrop: "Cotton" },
+            soilCondition: { nitrogenValue: "210 kg/ha", nitrogenStatus: "Low", phosphorusValue: "18.5 kg/ha", phosphorusStatus: "Medium", potassiumValue: "310 kg/ha", potassiumStatus: "High", ph: 8.2, phStatus: "Alkaline" },
+            fertilizerPrescription: {
+              commercialProducts: [{ product: "Urea", totalQuantityKg: 420, bags50Kg: 8.4 }],
+              splitSchedule: [{ stage: "Basal (Sowing Day 0)", ureaShare: "50%", dapShare: "100%", mopShare: "100%", advisory: "Drill at sowing" }]
+            },
+            irrigationStatus: { guidance: "Inspect field today." },
+            weatherSummary: { rainfallOutlookMm: 0, condition: "Clear sky" },
+            disclaimer: "Advisory report."
+          }
+        })
+      )
+    );
+
+    renderWithProviders(<FarmHealthReport farm={sampleFarm} />);
+    await waitFor(() => {
+      expect(screen.getByText(/REP-FARM-1/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Urea: 420 kg \(8.4 bags\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Basal \(Sowing Day 0\):/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Print \/ Save PDF Report/i })).not.toBeDisabled();
   });
 });

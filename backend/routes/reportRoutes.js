@@ -7,5 +7,6 @@ const router = express.Router();
 router.use(protect);
 
 router.get("/plots/:plotId/health-report", getPlotHealthReport);
+router.get("/farms/:farmId/health-report", getPlotHealthReport);
 
 export default router;
