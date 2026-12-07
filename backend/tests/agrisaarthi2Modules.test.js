@@ -10,11 +10,11 @@ import {
 } from "../config/fallbackStore.js";
 import { getUnifiedPlotDashboard } from "../controllers/dashboardController.js";
 import { listSchemes, getSchemeDetails } from "../controllers/schemeController.js";
-import { listOfficers } from "../controllers/officerController.js";
+import { listNearbyAgroShops, listOfficers } from "../controllers/officerController.js";
 import { getFarmingCalendar, toggleCalendarTask } from "../controllers/farmingCalendarController.js";
 import { getPlotHealthReport } from "../controllers/reportController.js";
 import { getAllKarnatakaSchemes, matchPersonalizedSchemes } from "../services/governmentSchemesService.js";
-import { getKarnatakaAgriculturalOfficers } from "../services/agriculturalOfficersService.js";
+import { findNearbyAgroInputShops, getKarnatakaAgriculturalOfficers } from "../services/agriculturalOfficersService.js";
 import { generateFarmingCalendar } from "../services/farmingCalendarService.js";
 
 function mockResponse() {
@@ -148,6 +148,62 @@ test("Phase 7: Agricultural Officers Directory provides verified Karnataka RSK a
   await listOfficers(req, res);
   assert.equal(res.statusCode, 200);
   assert.ok(res.payload.total > 0);
+});
+
+test("Phase 7B: Nearby Fertilizer, Pesticide & Insecticide Shops provides live OSM lookup + verified RSK/PACS advisory links", async () => {
+  // Live API path with mocked Nominatim fetcher
+  const liveResult = await findNearbyAgroInputShops({
+    district: "Raichur",
+    latitude: 16.2076,
+    longitude: 77.3463,
+    fetcher: async () => ({
+      ok: true,
+      json: async () => [
+        {
+          place_id: 901,
+          name: "Sri Basaveshwara Agro Kendra",
+          display_name: "Sri Basaveshwara Agro Kendra, APMC Road, Raichur, Karnataka",
+          type: "agrarian",
+          lat: "16.2110",
+          lon: "77.3500"
+        }
+      ]
+    })
+  });
+
+  assert.equal(liveResult.source, "live_api");
+  assert.equal(liveResult.liveShops.length, 1);
+  assert.equal(liveResult.liveShops[0].name, "Sri Basaveshwara Agro Kendra");
+  assert.ok(liveResult.liveShops[0].distanceKm >= 0);
+  assert.ok(liveResult.rskInputCounters.length > 0);
+  assert.equal(liveResult.quickNearbySearches.length, 3);
+  assert.ok(liveResult.buyerSafetyChecklist.length >= 3);
+
+  // Offline / fallback path when external geocoder fails
+  const fallbackResult = await findNearbyAgroInputShops({
+    district: "Raichur",
+    fetcher: async () => {
+      throw new Error("Network down");
+    }
+  });
+  assert.equal(fallbackResult.source, "official_dataset");
+  assert.equal(fallbackResult.liveShops.length, 0);
+  assert.ok(fallbackResult.quickNearbySearches.some((s) => s.category.includes("Pesticides")));
+  assert.ok(fallbackResult.rskInputCounters.length > 0);
+
+  // Controller endpoint test (stubbing global fetch briefly so test stays offline)
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => [] });
+  try {
+    const req = { query: { district: "Raichur", latitude: "16.2076", longitude: "77.3463" } };
+    const res = mockResponse();
+    await listNearbyAgroShops(req, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.payload.success, true);
+    assert.equal(res.payload.quickNearbySearches.length, 3);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("Phase 8: Farming Calendar generates verified package-of-practices timeline and supports task toggle", async (t) => {

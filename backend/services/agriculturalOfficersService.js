@@ -199,3 +199,179 @@ export const getOfficers = ({ district = "", taluk = "", category = "" } = {}) =
 };
 
 export const getKarnatakaAgriculturalOfficers = getOfficers;
+
+const KARNATAKA_DISTRICT_COORDS = {
+  raichur: [16.2076, 77.3463],
+  kalaburagi: [17.3297, 76.8343],
+  belagavi: [15.8497, 74.4977],
+  dharwad: [15.4589, 75.0078],
+  "bengaluru urban": [12.9716, 77.5946],
+  mysuru: [12.2958, 76.6394],
+  ballari: [15.1394, 76.9214],
+  vijayapura: [16.8302, 75.71]
+};
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const r = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return Number((2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1));
+}
+
+function buildMapsSearchUrl(query, coords = null) {
+  if (coords && Number.isFinite(coords[0]) && Number.isFinite(coords[1])) {
+    return `https://www.google.com/maps/search/${encodeURIComponent(query)}/@${coords[0].toFixed(5)},${coords[1].toFixed(5)},13z`;
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+export function getVerifiedInputAdvisoryChannels({
+  district = "Raichur",
+  taluk = "",
+  latitude = null,
+  longitude = null
+} = {}) {
+  const cleanDistrict = String(district || "Raichur").trim() || "Raichur";
+  const cleanTaluk = String(taluk || "").trim();
+  const areaLabel = cleanTaluk ? `${cleanTaluk}, ${cleanDistrict}` : cleanDistrict;
+  const hasCoords = Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude));
+  const coords = hasCoords
+    ? [Number(latitude), Number(longitude)]
+    : KARNATAKA_DISTRICT_COORDS[cleanDistrict.toLowerCase()] || KARNATAKA_DISTRICT_COORDS.raichur;
+
+  const districtOfficers = getOfficers({ district: cleanDistrict, taluk: cleanTaluk }).filter(
+    (item) => item.category === "Raitha Samparka Kendra" || item.category === "Krishi Vigyan Kendra"
+  );
+
+  const rskInputCounters = districtOfficers.map((office) => ({
+    id: `input-counter-${office.id}`,
+    name: `${office.name} — Agri-Input & Advisory Desk`,
+    type: office.category === "Raitha Samparka Kendra" ? "Govt Subsidized Inputs & Advice" : "Scientist Pest & Nutrient Clinic",
+    advisoryTopics: ["Fertilizers & Micronutrients", "Pesticides & Bio-Control", "Insecticides & Dosage Safety"],
+    district: office.district,
+    taluk: office.taluk,
+    address: office.officeAddress,
+    phone: office.mobile || office.phone,
+    timings: office.officeTimings,
+    verifiedSource: "Department of Agriculture, Karnataka / ICAR",
+    directionsUrl: office.directionsUrl
+  }));
+
+  const quickNearbySearches = [
+    {
+      id: "search-fertilizer-shops",
+      title: "Nearby Fertilizer Shops & Agro Kendras",
+      description: `Find licensed NPK, Urea, DAP, MOP, and micronutrient dealers near ${areaLabel}.`,
+      category: "Fertilizers",
+      mapUrl: buildMapsSearchUrl(`fertilizer shop agro kendra ${areaLabel} Karnataka`, hasCoords ? coords : null)
+    },
+    {
+      id: "search-pesticide-insecticide",
+      title: "Nearby Pesticide & Insecticide Dealers",
+      description: `Locate licensed crop protection shops for fungicides, insecticides, and bio-pesticides near ${areaLabel}.`,
+      category: "Pesticides & Insecticides",
+      mapUrl: buildMapsSearchUrl(`pesticide insecticide shop ${areaLabel} Karnataka`, hasCoords ? coords : null)
+    },
+    {
+      id: "search-cooperative-pacs",
+      title: "Cooperative Fertilizer Centers (PACS / IFFCO / TAPCMS)",
+      description: `Find regulated cooperative societies supplying MRP fertilizers and agri-inputs near ${areaLabel}.`,
+      category: "Cooperative Societies",
+      mapUrl: buildMapsSearchUrl(`IFFCO PACS TAPCMS fertilizer cooperative ${areaLabel} Karnataka`, hasCoords ? coords : null)
+    }
+  ];
+
+  const buyerSafetyChecklist = [
+    "Always ask the dealer for a printed GST cash memo mentioning batch number, expiry date, and MRP.",
+    "Verify that every pesticide or insecticide bottle carries a CIBRC registration number and follow the label waiting period.",
+    "Confirm active ingredient and dose with an RSK Agricultural Officer or Kisan Call Center (1800-180-1551) before buying costly mixes."
+  ];
+
+  return {
+    locationLabel: areaLabel,
+    coordinates: { latitude: coords[0], longitude: coords[1], usingFarmCoordinates: hasCoords },
+    rskInputCounters,
+    quickNearbySearches,
+    buyerSafetyChecklist
+  };
+}
+
+export async function findNearbyAgroInputShops({
+  district = "Raichur",
+  taluk = "",
+  latitude = null,
+  longitude = null,
+  fetcher = globalThis.fetch
+} = {}) {
+  const advisory = getVerifiedInputAdvisoryChannels({ district, taluk, latitude, longitude });
+  const { latitude: lat, longitude: lng } = advisory.coordinates;
+  const cleanDistrict = String(district || "Raichur").trim() || "Raichur";
+  const areaQuery = taluk ? `${taluk} ${cleanDistrict}` : cleanDistrict;
+
+  let liveShops = [];
+  let source = "official_dataset";
+  let liveNote = "Showing verified government RSK/KVK advisory counters and live Google Maps shop searches for your area.";
+
+  if (typeof fetcher === "function") {
+    try {
+      const delta = 0.25;
+      const viewbox = `${(lng - delta).toFixed(4)},${(lat + delta).toFixed(4)},${(lng + delta).toFixed(4)},${(lat - delta).toFixed(4)}`;
+      const query = encodeURIComponent(`fertilizer agro seeds pesticide ${areaQuery} Karnataka India`);
+      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&viewbox=${viewbox}&bounded=0&q=${query}`;
+      const response = await fetcher(url, {
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "AgriSaarthi/2.0 (agricultural-support-directory)"
+        },
+        signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(4500) : undefined
+      });
+
+      if (response && response.ok) {
+        const items = await response.json();
+        if (Array.isArray(items) && items.length > 0) {
+          liveShops = items
+            .filter((item) => Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon)))
+            .map((item, index) => {
+              const sLat = Number(item.lat);
+              const sLng = Number(item.lon);
+              const dist = haversineKm(lat, lng, sLat, sLng);
+              const rawName = String(item.name || "").trim() || String(item.display_name || "").split(",")[0];
+              return {
+                id: `osm-shop-${item.place_id || index}`,
+                name: rawName,
+                address: item.display_name || `${areaQuery}, Karnataka`,
+                category: item.type || item.class || "Agro Input Shop",
+                advisoryTopics: ["Fertilizers", "Pesticides & Insecticides", "Seeds"],
+                distanceKm: dist,
+                latitude: sLat,
+                longitude: sLng,
+                source: "OpenStreetMap Live Search",
+                directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${sLat},${sLng}`
+              };
+            })
+            .filter((shop) => shop.distanceKm <= 80)
+            .sort((a, b) => a.distanceKm - b.distanceKm)
+            .slice(0, 6);
+
+          if (liveShops.length > 0) {
+            source = "live_api";
+            liveNote = `Found ${liveShops.length} mapped agro-input locations within 80 km via OpenStreetMap, alongside verified RSK/KVK counters.`;
+          }
+        }
+      }
+    } catch {
+      // Fall back cleanly to verified RSK/PACS/Google Maps proximity search without failing the endpoint
+    }
+  }
+
+  return {
+    source,
+    liveNote,
+    ...advisory,
+    liveShops
+  };
+}

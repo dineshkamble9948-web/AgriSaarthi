@@ -9,11 +9,10 @@ import {
   Mail,
   Clock,
   Compass,
-  Search,
-  Filter,
-  Building2,
+  Store,
+  ShieldCheck,
+  ExternalLink,
   Phone,
-  CheckCircle2,
   AlertCircle
 } from "lucide-react";
 
@@ -40,34 +39,55 @@ const CATEGORIES = [
 function AgriculturalOfficersPanel({ farm }) {
   const { lang } = useLanguage();
   const [district, setDistrict] = useState(farm?.district || "Raichur");
-  const [taluk, setTaluk] = useState("");
+  const [taluk] = useState(farm?.taluk || farm?.village || "");
   const [category, setCategory] = useState("All");
+  const [activeTab, setActiveTab] = useState("all");
   const [officers, setOfficers] = useState([]);
+  const [shopsData, setShopsData] = useState(null);
+  const [shopsLoading, setShopsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const fetchOfficers = async () => {
+    const fetchDirectoryAndShops = async () => {
       setLoading(true);
+      setShopsLoading(true);
       setError(null);
       try {
         const params = { district };
         if (taluk) params.taluk = taluk;
         if (category !== "All") params.category = category;
 
-        const response = await api.get("/officers", { params });
-        const list = response.data?.officers || response.data?.data || [];
+        const shopParams = {
+          district,
+          ...(taluk ? { taluk } : {}),
+          ...(farm?._id ? { farmId: farm._id } : {}),
+          ...(farm?.latitude != null ? { latitude: farm.latitude } : {}),
+          ...(farm?.longitude != null ? { longitude: farm.longitude } : {})
+        };
+
+        const [officersRes, shopsRes] = await Promise.all([
+          api.get("/officers", { params }),
+          api.get("/officers/shops", { params: shopParams }).catch(() => null)
+        ]);
+        const list = officersRes.data?.officers || officersRes.data?.data || [];
         setOfficers(list);
+        if (shopsRes?.data?.success) {
+          setShopsData(shopsRes.data);
+        } else {
+          setShopsData(null);
+        }
       } catch (err) {
         console.error("Failed to load agricultural officers:", err);
         setError("Unable to load officer directory. Please try again.");
       } finally {
         setLoading(false);
+        setShopsLoading(false);
       }
     };
 
-    fetchOfficers();
-  }, [district, taluk, category]);
+    fetchDirectoryAndShops();
+  }, [district, taluk, category, farm?._id, farm?.latitude, farm?.longitude]);
 
   return (
     <div className="panel officers-panel">
@@ -81,9 +101,36 @@ function AgriculturalOfficersPanel({ farm }) {
         </div>
         <p style={{ color: "#64748b", margin: "0.25rem 0 0" }}>
           {lang === "kn"
-            ? "ನಿಮ್ಮ ತಾಲೂಕಿನ ರೈತ ಸಂಪರ್ಕ ಕೇಂದ್ರ ಅಧಿಕಾರಿಗಳು ಮತ್ತು ಕೃಷಿ ವಿಜ್ಞಾನ ಕೇಂದ್ರ (KVK) ವಿಜ್ಞಾನಿಗಳೊಂದಿಗೆ ನೇರ ಸಂಪರ್ಕ."
-            : "Connect directly with your local Raitha Samparka Kendra (AAO), KVK Scientists, and Agricultural Officers for field guidance and seed/fertilizer queries."}
+            ? "ನಿಮ್ಮ ತಾಲೂಕಿನ ರೈತ ಸಂಪರ್ಕ ಕೇಂದ್ರ ಅಧಿಕಾರಿಗಳು, KVK ವಿಜ್ಞಾನಿಗಳು ಮತ್ತು ಹತ್ತಿರದ ಗೊಬ್ಬರ, ಕೀಟನಾಶಕ ಅಂಗಡಿಗಳ ಮಾಹಿತಿ."
+            : "Connect with Raitha Samparka Kendra (AAO), KVK Scientists, and nearby fertilizer, pesticide & insecticide advisory shops."}
         </p>
+      </div>
+
+      {/* Quick Switch Tabs */}
+      <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "1rem" }}>
+        {[
+          { id: "all", label: lang === "kn" ? "ಎಲ್ಲಾ ಅಧಿಕಾರಿಗಳು ಮತ್ತು ಅಂಗಡಿಗಳು" : "Officers & Nearby Input Shops" },
+          { id: "shops", label: lang === "kn" ? "ಹತ್ತಿರದ ಗೊಬ್ಬರ ಮತ್ತು ಕೀಟನಾಶಕ ಅಂಗಡಿಗಳು" : "Fertilizer & Pesticide Shops Nearby" },
+          { id: "officers", label: lang === "kn" ? "ಕೃಷಿ ಅಧಿಕಾರಿಗಳು ಮಾತ್ರ" : "Agricultural Officers Only" }
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            style={{
+              padding: "0.45rem 0.9rem",
+              borderRadius: "999px",
+              fontSize: "0.85rem",
+              fontWeight: "600",
+              border: activeTab === tab.id ? "1px solid #047857" : "1px solid #cbd5e1",
+              background: activeTab === tab.id ? "#047857" : "#ffffff",
+              color: activeTab === tab.id ? "#ffffff" : "#334155",
+              cursor: "pointer"
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* Toll Free Helpline Banner */}
@@ -168,7 +215,7 @@ function AgriculturalOfficersPanel({ farm }) {
         </div>
       </div>
 
-      {loading ? (
+      {activeTab !== "shops" && (loading ? (
         <div style={{ padding: "3rem", textAlign: "center", color: "#64748b" }}>
           <p>{lang === "kn" ? "ಅಧಿಕಾರಿಗಳ ವಿವರಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ..." : "Loading agricultural officers for your location..."}</p>
         </div>
@@ -296,6 +343,193 @@ function AgriculturalOfficersPanel({ farm }) {
             </div>
           ))}
         </div>
+      ))}
+
+      {/* Nearby Fertilizer, Pesticide & Insecticide Shops Section */}
+      {activeTab !== "officers" && (
+        <section style={{ marginTop: activeTab === "all" ? "2rem" : "0.5rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "0.75rem" }}>
+            <div>
+              <h3 style={{ display: "flex", alignItems: "center", gap: "0.5rem", margin: 0, fontSize: "1.15rem", color: "#0f172a" }}>
+                <Store size={20} style={{ color: "#15803d" }} />
+                {lang === "kn"
+                  ? "ಹತ್ತಿರದ ಗೊಬ್ಬರ, ಕೀಟನಾಶಕ ಮತ್ತು ಶಿಲೀಂಧ್ರನಾಶಕ ಸಲಹಾ ಕೇಂದ್ರಗಳು"
+                  : "Nearby Fertilizer, Pesticide & Insecticide Advisory Shops"}
+              </h3>
+              <p style={{ margin: "0.2rem 0 0", fontSize: "0.85rem", color: "#64748b" }}>
+                {shopsData?.liveNote || `Find licensed fertilizer, pesticide, and insecticide advice centers around ${district}.`}
+              </p>
+            </div>
+            <SourceBadge source={shopsData?.source || "official_dataset"} />
+          </div>
+
+          {shopsLoading ? (
+            <div style={{ padding: "1.5rem", textAlign: "center", color: "#64748b", background: "#f8fafc", borderRadius: "8px" }}>
+              Checking nearby agro-input shops and RSK fertilizer counters...
+            </div>
+          ) : shopsData ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+              {/* Live Google Maps Proximity Search Cards */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "0.9rem" }}>
+                {(shopsData.quickNearbySearches || []).map((searchItem) => (
+                  <a
+                    key={searchItem.id}
+                    href={searchItem.mapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      justifyContent: "space-between",
+                      padding: "1rem",
+                      borderRadius: "10px",
+                      border: "1px solid #bbf7d0",
+                      background: "#f0fdf4",
+                      textDecoration: "none",
+                      color: "#0f172a",
+                      gap: "0.5rem"
+                    }}
+                  >
+                    <div>
+                      <span style={{ fontSize: "0.72rem", fontWeight: "700", color: "#166534", textTransform: "uppercase" }}>
+                        {searchItem.category}
+                      </span>
+                      <h4 style={{ margin: "0.25rem 0", fontSize: "0.95rem", color: "#14532d" }}>{searchItem.title}</h4>
+                      <p style={{ margin: 0, fontSize: "0.8rem", color: "#475569" }}>{searchItem.description}</p>
+                    </div>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "0.8rem", fontWeight: "700", color: "#15803d" }}>
+                      <ExternalLink size={14} /> Open Nearby Shops on Map
+                    </span>
+                  </a>
+                ))}
+              </div>
+
+              {/* Live Mapped OpenStreetMap Shops (when available) */}
+              {shopsData.liveShops?.length > 0 && (
+                <div>
+                  <h4 style={{ margin: "0 0 0.65rem", fontSize: "0.95rem", color: "#1e293b" }}>
+                    Mapped Agro-Input Locations Near {shopsData.locationLabel}
+                  </h4>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: "0.9rem" }}>
+                    {shopsData.liveShops.map((shop) => (
+                      <div
+                        key={shop.id}
+                        style={{
+                          background: "#ffffff",
+                          border: "1px solid #e2e8f0",
+                          borderRadius: "10px",
+                          padding: "1rem",
+                          display: "flex",
+                          flexDirection: "column",
+                          justifyContent: "space-between",
+                          gap: "0.65rem"
+                        }}
+                      >
+                        <div>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.35rem" }}>
+                            <span style={{ fontSize: "0.72rem", fontWeight: "700", padding: "2px 7px", borderRadius: "999px", background: "#eff6ff", color: "#1d4ed8" }}>
+                              {shop.category}
+                            </span>
+                            <span style={{ fontSize: "0.75rem", fontWeight: "600", color: "#475569" }}>
+                              {shop.distanceKm} km away
+                            </span>
+                          </div>
+                          <h5 style={{ margin: "0 0 0.25rem", fontSize: "0.98rem", color: "#0f172a" }}>{shop.name}</h5>
+                          <p style={{ margin: 0, fontSize: "0.8rem", color: "#64748b" }}>{shop.address}</p>
+                        </div>
+                        <a
+                          href={shop.directionsUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            display: "inline-flex",
+                            justifyContent: "center",
+                            alignItems: "center",
+                            gap: "0.35rem",
+                            padding: "0.45rem 0.75rem",
+                            borderRadius: "6px",
+                            background: "#16a34a",
+                            color: "#ffffff",
+                            fontSize: "0.82rem",
+                            fontWeight: "600",
+                            textDecoration: "none"
+                          }}
+                        >
+                          <Compass size={14} /> Directions
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Verified RSK / KVK Input & Spray Advisory Counters */}
+              {shopsData.rskInputCounters?.length > 0 && (
+                <div>
+                  <h4 style={{ margin: "0 0 0.65rem", fontSize: "0.95rem", color: "#1e293b" }}>
+                    Verified Govt RSK & KVK Input Advice Counters ({district})
+                  </h4>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "0.9rem" }}>
+                    {shopsData.rskInputCounters.map((counter) => (
+                      <div
+                        key={counter.id}
+                        style={{
+                          background: "#ffffff",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "10px",
+                          padding: "1rem",
+                          display: "flex",
+                          flexDirection: "column",
+                          justifyContent: "space-between",
+                          gap: "0.6rem"
+                        }}
+                      >
+                        <div>
+                          <span style={{ fontSize: "0.72rem", fontWeight: "700", color: "#047857", background: "#ecfdf5", padding: "2px 7px", borderRadius: "6px" }}>
+                            {counter.type}
+                          </span>
+                          <h5 style={{ margin: "0.4rem 0 0.2rem", fontSize: "0.96rem", color: "#0f172a" }}>{counter.name}</h5>
+                          <p style={{ margin: "0 0 0.35rem", fontSize: "0.8rem", color: "#64748b" }}>{counter.address}</p>
+                          <p style={{ margin: 0, fontSize: "0.78rem", color: "#475569" }}>
+                            <strong>Advice on:</strong> {(counter.advisoryTopics || []).join(" · ")}
+                          </p>
+                        </div>
+                        <div style={{ display: "flex", gap: "0.5rem" }}>
+                          <a
+                            href={`tel:${counter.phone}`}
+                            style={{ flex: 1, display: "inline-flex", justifyContent: "center", alignItems: "center", gap: "4px", padding: "0.45rem", background: "#047857", color: "#fff", borderRadius: "6px", fontSize: "0.8rem", fontWeight: "600", textDecoration: "none" }}
+                          >
+                            <Phone size={13} /> {counter.phone}
+                          </a>
+                          <a
+                            href={counter.directionsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ display: "inline-flex", alignItems: "center", gap: "4px", padding: "0.45rem 0.7rem", background: "#f1f5f9", color: "#334155", borderRadius: "6px", fontSize: "0.8rem", fontWeight: "600", textDecoration: "none" }}
+                          >
+                            <Compass size={13} /> Map
+                          </a>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Buyer Safety Checklist */}
+              <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "10px", padding: "1rem" }}>
+                <h4 style={{ display: "flex", alignItems: "center", gap: "6px", margin: "0 0 0.45rem", fontSize: "0.92rem", color: "#92400e" }}>
+                  <ShieldCheck size={17} /> Safe Buying Checklist Before Purchasing Fertilizers or Insecticides
+                </h4>
+                <ul style={{ margin: 0, paddingLeft: "1.2rem", fontSize: "0.82rem", color: "#78350f", lineHeight: "1.5" }}>
+                  {(shopsData.buyerSafetyChecklist || []).map((tip, idx) => (
+                    <li key={idx}>{tip}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ) : null}
+        </section>
       )}
 
       {/* Official Directory Provenance */}

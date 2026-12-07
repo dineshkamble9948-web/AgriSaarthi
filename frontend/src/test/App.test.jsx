@@ -15,6 +15,7 @@ import Dashboard from "../pages/Dashboard";
 import WhatIfSimulator from "../pages/modules/WhatIfSimulator";
 import NextBestAction from "../pages/modules/NextBestAction";
 import DiseaseDetection from "../pages/modules/DiseaseDetection";
+import AgriculturalOfficers from "../pages/modules/AgriculturalOfficers";
 import SourceBadge from "../components/SourceBadge";
 import Header from "../components/Header";
 import ProtectedRoute from "../components/ProtectedRoute";
@@ -334,5 +335,80 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
     expect(box).toHaveLength(4);
     expect(hasSelfIntersection(box)).toBe(false);
     expect(calculateLandArea(box).acres).toBeCloseTo(2, 0);
+  });
+
+  it("renders AgriculturalOfficers nearby fertilizer, pesticide & insecticide advisory shops", async () => {
+    server.use(
+      http.get(/\/api\/officers\/shops/, () =>
+        HttpResponse.json({
+          success: true,
+          source: "live_api",
+          locationLabel: "Raichur",
+          liveNote: "Found 1 mapped agro-input location within 80 km via OpenStreetMap.",
+          quickNearbySearches: [
+            {
+              id: "search-fertilizer-shops",
+              title: "Nearby Fertilizer Shops & Agro Kendras",
+              description: "Find licensed NPK, Urea, DAP, MOP, and micronutrient dealers near Raichur.",
+              category: "Fertilizers",
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=fertilizer+shop"
+            }
+          ],
+          liveShops: [
+            {
+              id: "osm-1",
+              name: "Raichur Kisan Agro Fertilizers",
+              address: "APMC Road, Raichur, Karnataka",
+              category: "agrarian",
+              distanceKm: 1.4,
+              directionsUrl: "https://www.google.com/maps/dir/?api=1&destination=16.21,77.35"
+            }
+          ],
+          rskInputCounters: [
+            {
+              id: "rsk-1",
+              name: "RSK Raichur — Agri-Input & Advisory Desk",
+              type: "Govt Subsidized Inputs & Advice",
+              advisoryTopics: ["Fertilizers & Micronutrients", "Pesticides & Bio-Control", "Insecticides & Dosage Safety"],
+              address: "Near APMC Yard, Raichur",
+              phone: "9480691234",
+              directionsUrl: "https://www.google.com/maps/search/?api=1&query=RSK+Raichur"
+            }
+          ],
+          buyerSafetyChecklist: [
+            "Always ask the dealer for a printed GST cash memo mentioning batch number, expiry date, and MRP."
+          ]
+        })
+      ),
+      http.get(/\/api\/officers/, () =>
+        HttpResponse.json({
+          success: true,
+          source: "official_dataset",
+          officers: [
+            {
+              id: "rsk-raichur-kasaba",
+              name: "Raitha Samparka Kendra (RSK) Raichur Kasaba",
+              officerName: "Shri Mallikarjun",
+              designation: "Assistant Agricultural Officer",
+              department: "Department of Agriculture, Karnataka",
+              district: "Raichur",
+              taluk: "Raichur",
+              category: "Raitha Samparka Kendra",
+              officeAddress: "Near APMC Yard, Raichur",
+              officeTimings: "10:00 AM - 5:30 PM",
+              mobile: "9480691234"
+            }
+          ]
+        })
+      )
+    );
+
+    renderWithProviders(<AgriculturalOfficers farm={sampleFarm} />);
+    await waitFor(() => {
+      expect(screen.getByText(/Raichur Kisan Agro Fertilizers/i)).toBeInTheDocument();
+    });
+    expect(screen.getByRole("heading", { name: /Nearby Fertilizer, Pesticide & Insecticide Advisory Shops/i })).toBeInTheDocument();
+    expect(screen.getByText(/RSK Raichur — Agri-Input & Advisory Desk/i)).toBeInTheDocument();
+    expect(screen.getByText(/Safe Buying Checklist Before Purchasing Fertilizers or Insecticides/i)).toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { getOfficers } from "../services/agriculturalOfficersService.js";
+import { findNearbyAgroInputShops, getOfficers } from "../services/agriculturalOfficersService.js";
 import Farm from "../models/Farm.js";
 import { findFarmByIdAndOwner, isFallbackMode } from "../config/fallbackStore.js";
 
@@ -45,6 +45,54 @@ export const listOfficers = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Could not retrieve agricultural officers directory."
+    });
+  }
+};
+
+export const listNearbyAgroShops = async (req, res) => {
+  try {
+    const { district, taluk, farmId, latitude, longitude } = req.query;
+
+    let targetDistrict = district || "";
+    let targetTaluk = taluk || "";
+    let targetLat = latitude != null && latitude !== "" ? Number(latitude) : null;
+    let targetLng = longitude != null && longitude !== "" ? Number(longitude) : null;
+
+    if (farmId && req.user?._id) {
+      const farm = isFallbackMode()
+        ? findFarmByIdAndOwner(farmId, req.user._id)
+        : await Farm.findOne({ _id: farmId, owner: req.user._id });
+      if (farm) {
+        targetDistrict = targetDistrict || farm.district || "";
+        targetTaluk = targetTaluk || farm.taluk || farm.village || "";
+        if (!Number.isFinite(targetLat) && Number.isFinite(Number(farm.latitude))) {
+          targetLat = Number(farm.latitude);
+        }
+        if (!Number.isFinite(targetLng) && Number.isFinite(Number(farm.longitude))) {
+          targetLng = Number(farm.longitude);
+        }
+      }
+    } else if (!targetDistrict && req.user) {
+      targetDistrict = req.user.district || "Raichur";
+      targetTaluk = targetTaluk || req.user.taluk || req.user.village || "";
+    }
+
+    const result = await findNearbyAgroInputShops({
+      district: targetDistrict || "Raichur",
+      taluk: targetTaluk,
+      latitude: targetLat,
+      longitude: targetLng
+    });
+
+    return res.status(200).json({
+      success: true,
+      ...result
+    });
+  } catch (error) {
+    logger.error({ err: error?.message || String(error) }, "Nearby agro-input shops lookup error:");
+    return res.status(500).json({
+      success: false,
+      message: "Could not retrieve nearby fertilizer and pesticide shops."
     });
   }
 };
