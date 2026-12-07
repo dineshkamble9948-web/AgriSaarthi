@@ -6,6 +6,7 @@ import { useLanguage } from "../../utils/LanguageContext";
 import {
   FileCheck,
   Printer,
+  Download,
   AlertCircle,
   Sprout,
   CloudSun,
@@ -14,6 +15,60 @@ import {
   Info,
   RefreshCw
 } from "lucide-react";
+
+const escapeHtml = (value) => String(value ?? "")
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;");
+
+function buildPrintableHtml(report, areaText) {
+  const products = (report.fertilizerPrescription?.commercialProducts || [])
+    .map((p) => `<li><strong>${escapeHtml(p.product)}:</strong> ${escapeHtml(p.totalQuantityKg ?? p.totalKgForLandArea ?? 0)} kg (${escapeHtml(p.bags50Kg ?? p.bags50kg ?? 0)} bags)</li>`)
+    .join("");
+  const splits = (report.fertilizerPrescription?.splitSchedule || [])
+    .map((s) => `<li><strong>${escapeHtml(s.stage)}:</strong> ${escapeHtml(s.advisory || [s.nitrogenSplit, s.phosphorusSplit, s.potassiumSplit].filter(Boolean).join(" | "))}</li>`)
+    .join("");
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>AgriSaarthi Health Report - ${escapeHtml(report.reportId)}</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; color: #0f172a; max-width: 820px; margin: 24px auto; padding: 0 16px; }
+  h1 { color: #15803d; margin: 0 0 4px; }
+  .box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+  .print-btn { background: #15803d; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+  @media print { .no-print { display: none; } body { margin: 0; } }
+</style>
+</head>
+<body>
+  <div class="no-print" style="margin-bottom:16px;"><button class="print-btn" onclick="window.print()">Print / Save as PDF</button></div>
+  <h1>AgriSaarthi — Plot Health Report</h1>
+  <p><strong>Report ID:</strong> ${escapeHtml(report.reportId)} · <strong>Date:</strong> ${escapeHtml(new Date(report.generatedAt).toLocaleDateString())}</p>
+  <div class="box">
+    <p><strong>Farmer:</strong> ${escapeHtml(report.farmer?.name)} (${escapeHtml(report.farmer?.phone)}) — ${escapeHtml(report.farmer?.village)}, ${escapeHtml(report.farmer?.district)}, ${escapeHtml(report.farmer?.state)}</p>
+    <p><strong>Plot:</strong> ${escapeHtml(report.plot?.plotName || report.plot?.name)} · <strong>Crop:</strong> ${escapeHtml(report.plot?.currentCrop)} · <strong>Area:</strong> ${escapeHtml(areaText)} ${escapeHtml(report.plot?.areaUnit || "acres")} · <strong>Soil:</strong> ${escapeHtml(report.plot?.soilType)}</p>
+    <p><strong>Overall Health Score:</strong> ${escapeHtml(report.healthScore || 84)} / 100</p>
+  </div>
+  <div class="box">
+    <h3>1. Soil Fertility Benchmark</h3>
+    <p>N: ${escapeHtml(report.soilCondition?.nitrogenValue)} (${escapeHtml(report.soilCondition?.nitrogenStatus)}) · P: ${escapeHtml(report.soilCondition?.phosphorusValue)} (${escapeHtml(report.soilCondition?.phosphorusStatus)}) · K: ${escapeHtml(report.soilCondition?.potassiumValue)} (${escapeHtml(report.soilCondition?.potassiumStatus)}) · pH: ${escapeHtml(report.soilCondition?.ph)} (${escapeHtml(report.soilCondition?.phStatus)})</p>
+  </div>
+  <div class="box">
+    <h3>2. Fertilizer Prescription</h3>
+    <ul>${products}</ul>
+    <ul>${splits}</ul>
+  </div>
+  <div class="box">
+    <h3>3. Weather & Irrigation Advisory</h3>
+    <p><strong>Irrigation:</strong> ${escapeHtml(report.irrigationStatus?.guidance)}</p>
+    <p><strong>Weather:</strong> ${escapeHtml(report.weatherSummary?.rainfallOutlookMm || 0)} mm · ${escapeHtml(report.weatherSummary?.condition)}</p>
+  </div>
+  <p style="font-size:12px;color:#64748b;">${escapeHtml(report.disclaimer)}</p>
+</body>
+</html>`;
+}
 
 const formatArea = (rawArea) => {
   const num = typeof rawArea === "object" ? Number(rawArea?.value) : Number(rawArea);
@@ -106,8 +161,28 @@ function FarmHealthReportPanel({ farm }) {
     return () => { active = false; };
   }, [selectedPlotId, farm?._id, retryTick]);
 
+  const handleDownloadReport = () => {
+    if (!report) return;
+    const html = buildPrintableHtml(report, formatArea(report.plot?.area));
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `AgriSaarthi-Health-Report-${report.reportId || "plot"}.html`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const handlePrint = () => {
-    window.print();
+    if (!report) return;
+    try {
+      window.focus();
+      window.print();
+    } catch {
+      handleDownloadReport();
+    }
   };
 
   return (
@@ -133,26 +208,49 @@ function FarmHealthReportPanel({ farm }) {
           </div>
         </div>
 
-        <button
-          onClick={handlePrint}
-          disabled={!report || loading}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-            background: !report || loading ? "#94a3b8" : "#15803d",
-            color: "#ffffff",
-            padding: "0.6rem 1.25rem",
-            borderRadius: "8px",
-            border: "none",
-            fontSize: "0.9rem",
-            fontWeight: "600",
-            cursor: !report || loading ? "not-allowed" : "pointer"
-          }}
-        >
-          <Printer size={18} />
-          <span>{tx("Print / Save PDF Report", "ವರದಿ ಮುದ್ರಿಸಿ / PDF ಉಳಿಸಿ", "रिपोर्ट प्रिंट / PDF सहेजें")}</span>
-        </button>
+        <div style={{ display: "flex", gap: "0.65rem", flexWrap: "wrap", alignItems: "center" }}>
+          <button
+            type="button"
+            onClick={handlePrint}
+            disabled={!report || loading}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.5rem",
+              background: !report || loading ? "#94a3b8" : "#15803d",
+              color: "#ffffff",
+              padding: "0.6rem 1.25rem",
+              borderRadius: "8px",
+              border: "none",
+              fontSize: "0.9rem",
+              fontWeight: "600",
+              cursor: !report || loading ? "not-allowed" : "pointer"
+            }}
+          >
+            <Printer size={18} />
+            <span>{tx("Print / Save PDF Report", "ವರದಿ ಮುದ್ರಿಸಿ / PDF ಉಳಿಸಿ", "रिपोर्ट प्रिंट / PDF सहेजें")}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadReport}
+            disabled={!report || loading}
+            className="secondary-button"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.45rem",
+              padding: "0.6rem 1rem",
+              borderRadius: "8px",
+              fontSize: "0.88rem",
+              fontWeight: "600",
+              cursor: !report || loading ? "not-allowed" : "pointer"
+            }}
+          >
+            <Download size={17} />
+            <span>{tx("Download Report", "ವರದಿ ಡೌನ್‌ಲೋಡ್", "रिपोर्ट डाउनलोड करें")}</span>
+          </button>
+        </div>
       </div>
 
       {/* Setup & Completeness Guidance Banner */}

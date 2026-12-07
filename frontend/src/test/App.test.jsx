@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -632,11 +632,18 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
       )
     );
 
+    const printSpy = vi.spyOn(window, "print").mockImplementation(() => {});
+    const user = userEvent.setup();
     renderWithProviders(<FarmHealthReport farm={sampleFarm} />);
     expect(await screen.findByText(/plot1 \(2\.27 acres\)/i)).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText(/REP-RECOVER-1/i)).toBeInTheDocument();
     });
-    expect(screen.getByRole("button", { name: /Print \/ Save PDF Report/i })).not.toBeDisabled();
+    const printBtn = screen.getByRole("button", { name: /Print \/ Save PDF Report/i });
+    expect(printBtn).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: /Download Report/i })).not.toBeDisabled();
+    await user.click(printBtn);
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    printSpy.mockRestore();
   });
 });
