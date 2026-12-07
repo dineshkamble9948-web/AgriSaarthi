@@ -10,7 +10,7 @@ import ColdStartBanner from "./components/ColdStartBanner";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { CardSkeleton, FarmAppSkeleton } from "./components/SkeletonLoader";
 import { useLanguage } from "./utils/LanguageContext";
-import api from "./services/api";
+import api, { setSessionAuthToken } from "./services/api";
 
 const AuthPage = lazy(() => import("./pages/AuthPage"));
 const FarmSetup = lazy(() => import("./pages/FarmSetup"));
@@ -82,6 +82,7 @@ export function AppRoutes() {
     } catch {
       // Clear local session state even if logout request fails
     }
+    setSessionAuthToken(null);
     setUser(null);
     setFarm(null);
     navigate("/login", { replace: true });
@@ -89,6 +90,7 @@ export function AppRoutes() {
 
   useEffect(() => {
     const onUnauthorized = () => {
+      setSessionAuthToken(null);
       setUser(null);
       setFarm(null);
       navigate("/login", { replace: true });
@@ -103,20 +105,28 @@ export function AppRoutes() {
     const initializeApp = async () => {
       if (active) setLoading(true);
       try {
-        const userResponse = await api.get("/auth/me");
+        const userResponse = await api.get("/auth/me", { skipUnauthorizedEvent: true });
         if (!active) return;
         const me = userResponse.data?.user || null;
-        setUser(me);
         if (me) {
+          let loadedFarm = null;
           try {
-            const farmResponse = await api.get("/farms/me");
-            if (active) setFarm(farmResponse.data?.farm || null);
+            const farmResponse = await api.get("/farms/me", { skipUnauthorizedEvent: true });
+            loadedFarm = farmResponse.data?.farm || null;
           } catch {
-            if (active) setFarm(null);
+            loadedFarm = null;
           }
+          if (active) {
+            setFarm(loadedFarm);
+            setUser(me);
+          }
+        } else {
+          setUser(null);
+          setFarm(null);
         }
       } catch {
         if (!active) return;
+        setSessionAuthToken(null);
         setUser(null);
         setFarm(null);
       } finally {
@@ -128,16 +138,35 @@ export function AppRoutes() {
     return () => { active = false; };
   }, []);
 
-  const handleAuth = useCallback(async (authenticatedUser) => {
-    setUser(authenticatedUser || null);
-    if (authenticatedUser) {
-      try {
-        const farmResponse = await api.get("/farms/me");
-        setFarm(farmResponse.data?.farm || null);
-      } catch {
-        setFarm(null);
-      }
+  const handleAuth = useCallback(async (authenticatedUser, sessionToken = null) => {
+    if (sessionToken) {
+      setSessionAuthToken(sessionToken);
     }
+
+    if (!authenticatedUser) {
+      setUser(null);
+      setFarm(null);
+      return;
+    }
+
+    let loadedFarm = null;
+    try {
+      const farmResponse = await api.get("/farms/me", { skipUnauthorizedEvent: true });
+      loadedFarm = farmResponse.data?.farm || null;
+    } catch (err) {
+      if (err?.response?.status === 401) {
+        setSessionAuthToken(null);
+        setUser(null);
+        setFarm(null);
+        throw new Error(
+          "Your browser blocked the cross-site login cookie. Please allow cookies for this site or ensure ENABLE_BEARER_AUTH=true is set on the backend service."
+        );
+      }
+      loadedFarm = null;
+    }
+
+    setFarm(loadedFarm);
+    setUser(authenticatedUser);
   }, []);
 
   const handleFarmSaved = useCallback((savedFarm) => {

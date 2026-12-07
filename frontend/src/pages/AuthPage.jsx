@@ -98,11 +98,12 @@ export default function AuthPage({ onAuth, initialMode = "login" }) {
         : { email: form.email, password: form.password };
       const response = await api.post(endpoint, payload);
 
-      const { user } = response.data;
-      onAuth(user);
+      const { user, token } = response.data;
+      await onAuth(user, token);
     } catch (err) {
       setError(
         err.response?.data?.message ||
+        err.message ||
         (err.response
           ? "Unable to complete your request. Please verify credentials."
           : "Can't reach the AgriSaarthi server. Please make sure the service is online.")
@@ -118,11 +119,12 @@ export default function AuthPage({ onAuth, initialMode = "login" }) {
 
     try {
       const response = await api.post("/auth/demo-login");
-      const { user } = response.data;
-      onAuth(user);
+      const { user, token } = response.data;
+      await onAuth(user, token);
     } catch (err) {
       setError(
         err.response?.data?.message ||
+        err.message ||
         (err.response
           ? "Unable to open the demo account. Please try standard login or registration."
           : "Can't reach the AgriSaarthi server. Start the backend and try again.")

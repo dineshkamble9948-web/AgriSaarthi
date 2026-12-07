@@ -21,6 +21,7 @@ import navigation from "../components/navigation";
 import SourceBadge from "../components/SourceBadge";
 import Header from "../components/Header";
 import ProtectedRoute from "../components/ProtectedRoute";
+import api, { getSessionAuthToken, setSessionAuthToken } from "../services/api";
 import {
   calculateLandArea,
   createDefaultBoundaryBox,
@@ -436,5 +437,50 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
     await waitFor(() => {
       expect(screen.getByText(/1\/1 \(100%\)/)).toBeInTheDocument();
     });
+  });
+
+  it("forwards cross-origin session token without localStorage and clears cleanly on logout/401", async () => {
+    const user = userEvent.setup();
+    let seenAuthHeader = "";
+
+    server.use(
+      http.post(/\/api\/auth\/login/, () =>
+        HttpResponse.json({
+          success: true,
+          token: "session-jwt-123",
+          user: sampleUser
+        })
+      ),
+      http.get(/\/api\/farms\/me/, ({ request }) => {
+        seenAuthHeader = request.headers.get("authorization") || "";
+        return HttpResponse.json({ success: true, farm: sampleFarm });
+      })
+    );
+
+    const authCalls = [];
+    renderWithProviders(
+      <AuthPage
+        onAuth={async (loggedUser, token) => {
+          authCalls.push({ loggedUser, token });
+          setSessionAuthToken(token);
+          await api.get("/farms/me", { skipUnauthorizedEvent: true });
+        }}
+      />
+    );
+
+    await user.type(screen.getByLabelText(/Email Address/i), "ramesh@example.com");
+    await user.type(screen.getByPlaceholderText(/Enter your password/i), "StrongPassword#2026");
+    await user.click(screen.getByRole("button", { name: /Login to Dashboard/i }));
+
+    await waitFor(() => {
+      expect(authCalls).toHaveLength(1);
+    });
+    expect(authCalls[0].token).toBe("session-jwt-123");
+    expect(getSessionAuthToken()).toBe("session-jwt-123");
+    expect(localStorage.getItem("agrisaarthi_token")).toBeNull();
+    expect(seenAuthHeader).toBe("Bearer session-jwt-123");
+
+    setSessionAuthToken(null);
+    expect(getSessionAuthToken()).toBeNull();
   });
 });

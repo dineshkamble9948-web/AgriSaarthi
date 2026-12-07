@@ -59,6 +59,8 @@ services:
         generateValue: true
       - key: JWT_EXPIRES_IN
         value: 1d
+      - key: ENABLE_BEARER_AUTH
+        value: "true"
       - key: OPENWEATHER_API_KEY
         sync: false
       - key: PLANTNET_API_KEY
