@@ -1,6 +1,7 @@
 import { OFFICIAL_MSP_REGISTRY } from "./marketPriceService.js";
 import { loadMarketRecords } from "./datasetLoaderService.js";
 import { withCropStageEstimate } from "./cropLifecycleService.js";
+import { getRegionalSoilProfile } from "./karnatakaAgriculturalService.js";
 import { cropsMatch } from "../utils/cropNames.js";
 
 const PRIORITY_RANK = { high: 3, medium: 2, low: 1 };
@@ -94,7 +95,8 @@ export function generateNextBestActions({
     ? cropCycles.map((c) => (c?.currentStage ? c : withCropStageEstimate(c, now)))
     : [];
   const activeCycle = enrichedCycles.find((c) => !c.actualHarvestDate) || enrichedCycles[0] || null;
-  const activeCropName = activeCycle?.cropName || farm?.currentCrop || "Cotton";
+  const activeCropName = activeCycle?.cropName || farm?.currentCrop || farm?.primaryCrop || "Cotton";
+  const regionalSoil = getRegionalSoilProfile(district, farm?.village);
 
   // 1. Weather + Irrigation Rule
   if (!farm?.location && !farm?.district) {
@@ -105,10 +107,16 @@ export function generateNextBestActions({
       priority: "high",
       category: "Farm Profile",
       dueBy: "Today",
+      actionPath: "/digital-twin",
+      actionLabel: "Update Farm Location",
       evidence: ["Farm profile has no district or coordinates configured."],
       source: "official_dataset"
     });
-  } else if (maxRainProb >= 60 || totalRain48h >= 5) {
+  } else if (
+    irrigationGuidance?.status === "rainfall-likely"
+    || maxRainProb >= 60
+    || totalRain48h >= 5
+  ) {
     actions.push({
       id: "defer-irrigation-rain",
       title: "Delay irrigation — rain expected in 48h",
@@ -116,6 +124,8 @@ export function generateNextBestActions({
       priority: "high",
       category: "Irrigation",
       dueBy: "Before next irrigation",
+      actionPath: "/irrigation",
+      actionLabel: "Open Smart Irrigation",
       evidence: [
         `48h rain probability: ${Math.round(maxRainProb)}%`,
         `48h expected rainfall: ${totalRain48h.toFixed(1)} mm`,
@@ -123,7 +133,11 @@ export function generateNextBestActions({
       ].filter(Boolean),
       source: weather?.cacheHit ? "fallback" : "live_api"
     });
-  } else if (irrigationGuidance?.status === "irrigate-now" || (Number.isFinite(tempC) && tempC >= 35 && totalRain48h < 1)) {
+  } else if (
+    irrigationGuidance?.status === "field-check-recommended"
+    || irrigationGuidance?.status === "irrigate-now"
+    || (Number.isFinite(tempC) && tempC >= 35 && totalRain48h < 1)
+  ) {
     actions.push({
       id: "schedule-irrigation",
       title: `Irrigate ${activeCropName} root zone`,
@@ -131,6 +145,8 @@ export function generateNextBestActions({
       priority: "high",
       category: "Irrigation",
       dueBy: "Within 24 hours",
+      actionPath: "/irrigation",
+      actionLabel: "Open Smart Irrigation",
       evidence: [
         Number.isFinite(tempC) ? `Current temp: ${Math.round(tempC)}°C` : null,
         irrigationGuidance?.recommendedTiming ? `Timing: ${irrigationGuidance.recommendedTiming}` : null
@@ -148,6 +164,8 @@ export function generateNextBestActions({
       priority: humidity >= 85 ? "high" : "medium",
       category: "Crop Protection",
       dueBy: "Today",
+      actionPath: "/disease",
+      actionLabel: "Open Disease Detection",
       evidence: [
         `Humidity: ${Math.round(humidity)}% (threshold >= 75%)`,
         `Temperature: ${Math.round(tempC)}°C (favorable 20–33°C band)`,
@@ -177,6 +195,8 @@ export function generateNextBestActions({
         priority: "high",
         category: "Crop Lifecycle",
         dueBy: `Within ${Math.max(1, daysRemaining)} days`,
+        actionPath: "/calendar",
+        actionLabel: "Open Crop Farming Process",
         evidence: [
           `Current stage: ${activeCycle.currentStage}`,
           `Days since sowing: ${daysElapsed} of ${durationDays}`,
@@ -192,36 +212,63 @@ export function generateNextBestActions({
         priority: "medium",
         category: "Crop Lifecycle",
         dueBy: "This week",
+        actionPath: "/calendar",
+        actionLabel: "Open Crop Farming Process",
         evidence: [
           `Active stage: ${activeCycle.currentStage} (day ${daysElapsed ?? "—"})`,
           "ICAR/UAS package of practices marks flowering/reproductive phase as moisture-critical"
         ],
         source: "official_dataset"
       });
+    } else {
+      actions.push({
+        id: "follow-crop-process-steps",
+        title: `Check ${activeCycle.cropName} farming step checklist (${activeCycle.currentStage || "Active"})`,
+        reason: `Review step-by-step practices, common mistakes to avoid, and YouTube guides for ${activeCycle.cropName}.`,
+        priority: "medium",
+        category: "Crop Lifecycle",
+        dueBy: "This week",
+        actionPath: "/calendar",
+        actionLabel: "Open Crop Farming Process",
+        evidence: [
+          `Active stage: ${activeCycle.currentStage || "In progress"}`,
+          Number.isFinite(progress) ? `Timeline progress: ${Math.round(progress)}%` : null
+        ].filter(Boolean),
+        source: "official_dataset"
+      });
     }
   } else {
     actions.push({
       id: "register-crop-cycle",
-      title: "Log active sowing date & crop cycle",
-      reason: "Adding your sowing date unlocks FAO-56 stage water coefficients and harvest readiness alerts.",
-      priority: "low",
+      title: `Log active sowing date & crop cycle (${activeCropName})`,
+      reason: "Adding your sowing date unlocks FAO-56 stage water coefficients, stage-wise crop process alerts, and harvest readiness warnings.",
+      priority: "medium",
       category: "Crop Lifecycle",
       dueBy: "This week",
+      actionPath: "/digital-twin",
+      actionLabel: "Add Crop Cycle",
       evidence: ["No active crop cycle found for this farm."],
       source: "official_dataset"
     });
   }
 
-  // 4. Soil Assessment Rule
+  // 4. Soil Assessment & Regional Micronutrient Rule
   if (!soilAssessment) {
     actions.push({
       id: "run-soil-assessment",
       title: "Complete soil pH & nutrient check",
-      reason: "No recent soil report linked; fetch SoilGrids estimates or enter your Soil Health Card NPK values.",
+      reason: regionalSoil?.deficiencies?.length
+        ? `${district} benchmark soils commonly show ${regionalSoil.deficiencies.join(", ")} deficiency (pH ${regionalSoil.ph}). Fetch SoilGrids estimates or enter your lab Soil Health Card.`
+        : "No recent soil report linked; fetch SoilGrids estimates or enter your Soil Health Card NPK values.",
       priority: "medium",
       category: "Soil Health",
       dueBy: "Within 7 days",
-      evidence: ["0 linked SoilAssessment records for this farm."],
+      actionPath: "/soil",
+      actionLabel: "Open Fertilizer & Soil",
+      evidence: [
+        "0 linked SoilAssessment records for this farm.",
+        regionalSoil ? `${district} benchmark: pH ${regionalSoil.ph}, N ${regionalSoil.nitrogen_kg_ha} kg/ha` : null
+      ].filter(Boolean),
       source: "official_dataset"
     });
   } else {
@@ -235,6 +282,8 @@ export function generateNextBestActions({
         priority: "medium",
         category: "Soil Health",
         dueBy: "Before next basal dose",
+        actionPath: "/soil",
+        actionLabel: "Open Fertilizer & Soil",
         evidence: [`Recorded pH: ${ph.toFixed(2)}`, `Source: ${soilAssessment.source || "Soil Assessment"}`],
         source: soilAssessment.source === "SoilGrids" ? "live_api" : "official_dataset"
       });
@@ -266,6 +315,8 @@ export function generateNextBestActions({
         priority: "high",
         category: "Market Intelligence",
         dueBy: "Before mandi dispatch",
+        actionPath: "/market",
+        actionLabel: "Open Market Prices",
         evidence: [
           `Latest modal quote (${marketSignal.market}): ₹${marketSignal.modalPrice}/Q`,
           `CCEA Government MSP: ₹${marketSignal.mspBenchmark}/Q`,
@@ -281,10 +332,28 @@ export function generateNextBestActions({
         priority: "medium",
         category: "Market Intelligence",
         dueBy: "Next 5 trading days",
+        actionPath: "/market",
+        actionLabel: "Open Market Prices",
         evidence: [
           `Modal price: ₹${marketSignal.modalPrice}/Q (+₹${diff} vs MSP)`,
           marketSignal.changePct != null ? `Trend change: ${marketSignal.changePct >= 0 ? "+" : ""}${marketSignal.changePct}%` : null
         ].filter(Boolean),
+        source: marketSignal.source
+      });
+    } else {
+      actions.push({
+        id: "market-track-mandi",
+        title: `Compare ${marketSignal.commodity} mandi rates against MSP`,
+        reason: `Latest ${marketSignal.market} modal quote is ₹${marketSignal.modalPrice}/Q vs MSP ₹${marketSignal.mspBenchmark}/Q (+₹${diff}/Q). Track arrivals before selling.`,
+        priority: "low",
+        category: "Market Intelligence",
+        dueBy: "This week",
+        actionPath: "/market",
+        actionLabel: "Open Market Prices",
+        evidence: [
+          `Latest modal quote (${marketSignal.market}): ₹${marketSignal.modalPrice}/Q`,
+          `CCEA Government MSP: ₹${marketSignal.mspBenchmark}/Q`
+        ],
         source: marketSignal.source
       });
     }
@@ -299,6 +368,8 @@ export function generateNextBestActions({
       priority: "low",
       category: "Farm Records",
       dueBy: "This week",
+      actionPath: "/farm-history",
+      actionLabel: "Open Farm History",
       evidence: ["Routine agronomic monitoring rule"],
       source: "official_dataset"
     });
@@ -313,6 +384,34 @@ export function generateNextBestActions({
     count: ranked.length,
     district,
     activeCrop: activeCropName,
+    signals: {
+      weather: {
+        available: Boolean(weather),
+        temperatureC: Number.isFinite(tempC) ? Math.round(tempC) : null,
+        humidityPercent: Number.isFinite(humidity) ? Math.round(humidity) : null,
+        rain48hMm: weather ? Number(totalRain48h.toFixed(1)) : null
+      },
+      crop: {
+        cropName: activeCropName,
+        hasCycle: Boolean(activeCycle),
+        stage: activeCycle?.currentStage || null
+      },
+      soil: {
+        hasAssessment: Boolean(soilAssessment),
+        ph: soilAssessment?.soilParameters?.ph?.value ?? regionalSoil?.ph ?? null,
+        source: soilAssessment ? (soilAssessment.source || "Soil Assessment") : `${district} benchmark`
+      },
+      irrigation: {
+        status: irrigationGuidance?.status || "insufficient-data"
+      },
+      market: marketSignal
+        ? {
+            commodity: marketSignal.commodity,
+            modalPrice: marketSignal.modalPrice,
+            mspBenchmark: marketSignal.mspBenchmark
+          }
+        : null
+    },
     source: weather && !weather.cacheHit ? "live_api" : "official_dataset"
   };
 }

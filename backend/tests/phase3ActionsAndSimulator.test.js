@@ -53,6 +53,8 @@ test("Phase 3 Actions Engine: prioritizes rain delay, disease risk, soil pH, and
   }
   assert.ok(result.actions.some((a) => a.id === "defer-irrigation-rain"));
   assert.ok(result.actions.some((a) => a.id === "disease-scouting-humidity"));
+  assert.ok(result.signals?.weather?.available === true);
+  assert.ok(result.actions.every((a) => a.actionPath && a.actionLabel));
 });
 
 test("Phase 3 Actions Controller: GET /api/actions/next returns actions for authenticated user", async (t) => {

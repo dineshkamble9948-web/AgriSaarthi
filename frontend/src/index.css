@@ -2421,17 +2421,18 @@ input:focus, select:focus, textarea:focus {
 }
 
 .next-action-card-heading > strong {
-  color: #254730;
-  font-size: 12px;
-  line-height: 1.5;
+  color: #14532d;
+  font-size: 14px;
+  line-height: 1.45;
 }
 
 .next-action-priority {
   flex: 0 0 auto;
-  padding: 3px 7px;
+  padding: 3px 8px;
   border-radius: 999px;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
+  text-transform: uppercase;
 }
 
 .priority-high {
@@ -2451,16 +2452,16 @@ input:focus, select:focus, textarea:focus {
 
 .next-action-copy p {
   margin-top: 6px;
-  color: #65756a;
-  font-size: 10px;
-  line-height: 1.6;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.55;
 }
 
 .next-action-copy small {
   display: block;
   margin-top: 8px;
-  color: #87948a;
-  font-size: 9px;
+  color: #64748b;
+  font-size: 12px;
 }
 
 .next-action-disclaimer {

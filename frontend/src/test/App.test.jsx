@@ -232,10 +232,14 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
   });
 
   it("renders NextBestAction ranked actions, empty state, and error state", async () => {
+    const user = userEvent.setup();
     renderWithProviders(<NextBestAction farm={sampleFarm} />);
     await waitFor(() => {
       expect(screen.getByText(/Inspect Cotton bolls for moisture stress/i)).toBeInTheDocument();
     });
+    expect(screen.getByRole("link", { name: /Open Smart Irrigation/i })).toHaveAttribute("href", "/irrigation");
+    await user.click(screen.getByRole("button", { name: /Mark Done/i }));
+    expect(screen.getByText(/1\/1 completed today/i)).toBeInTheDocument();
 
     server.use(
       http.get(/\/api\/actions\/next/, () =>
@@ -256,6 +260,7 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
     await waitFor(() => {
       expect(screen.getByText(/Action engine unavailable/i)).toBeInTheDocument();
     });
+    expect(screen.getByRole("button", { name: /Retry/i })).toBeInTheDocument();
     expect(screen.getByText(/Database temporarily unreachable/i)).toBeInTheDocument();
   });
 
