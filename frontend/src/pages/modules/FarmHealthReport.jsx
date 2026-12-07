@@ -1,18 +1,17 @@
 import ModuleLayout from "../../components/ModuleLayout";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import api from "../../services/api";
 import { useLanguage } from "../../utils/LanguageContext";
 import {
   FileCheck,
   Printer,
-  Download,
   AlertCircle,
   Sprout,
-  ShieldCheck,
-  Droplet,
   CloudSun,
   FlaskConical,
-  Sparkles
+  Sparkles,
+  Info
 } from "lucide-react";
 
 function FarmHealthReportPanel({ farm }) {
@@ -22,6 +21,7 @@ function FarmHealthReportPanel({ farm }) {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [usingFarmFallback, setUsingFarmFallback] = useState(false);
 
   // Fetch farmer plots (fall back to farm-level report if no sub-plots exist yet)
   useEffect(() => {
@@ -39,14 +39,17 @@ function FarmHealthReportPanel({ farm }) {
         if (list.length > 0) {
           setPlots(list);
           setSelectedPlotId(list[0]._id || list[0].id);
+          setUsingFarmFallback(false);
         } else {
           setPlots([farmFallbackOption]);
           setSelectedPlotId("__farm__");
+          setUsingFarmFallback(true);
         }
       } catch (err) {
         console.error("Plots fetch error:", err);
         setPlots([farmFallbackOption]);
         setSelectedPlotId("__farm__");
+        setUsingFarmFallback(true);
       }
     };
     fetchPlots();
@@ -122,6 +125,64 @@ function FarmHealthReportPanel({ farm }) {
           <span>{tx("Print / Save PDF Report", "ವರದಿ ಮುದ್ರಿಸಿ / PDF ಉಳಿಸಿ", "रिपोर्ट प्रिंट / PDF सहेजें")}</span>
         </button>
       </div>
+
+      {/* Setup & Completeness Guidance Banner */}
+      {(!farm?._id || usingFarmFallback || !farm?.latitude || !farm?.longitude) && (
+        <div
+          className="no-print"
+          role="note"
+          style={{
+            marginBottom: "1.5rem",
+            padding: "1rem 1.25rem",
+            background: "#fffbeb",
+            border: "1px solid #fde68a",
+            borderRadius: "10px",
+            color: "#78350f",
+            fontSize: "0.88rem"
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontWeight: "700", marginBottom: "0.4rem" }}>
+            <Info size={18} />
+            <span>
+              {!farm?._id
+                ? tx("Complete Farm Setup to generate your Health Report", "ಆರೋಗ್ಯ ವರದಿ ರಚಿಸಲು ಜಮೀನಿನ ವಿವರಗಳನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ", "स्वास्थ्य रिपोर्ट बनाने के लिए खेत की जानकारी पूरी करें")
+                : tx("What to complete for a personalized Plot Health Report", "ನಿಖರವಾದ ಪ್ಲಾಟ್ ಆರೋಗ್ಯ ವರದಿಗಾಗಿ ಇವುಗಳನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ", "सटीक प्लॉट स्वास्थ्य रिपोर्ट के लिए ये चरण पूरे करें")}
+            </span>
+          </div>
+          <ul style={{ margin: "0.25rem 0 0", paddingLeft: "1.25rem", lineHeight: "1.6" }}>
+            {!farm?._id && (
+              <li>
+                {tx("Add your farm name, district, area, soil type, and map location in", "ನಿಮ್ಮ ಜಮೀನಿನ ಹೆಸರು, ಜಿಲ್ಲೆ, ವಿಸ್ತೀರ್ಣ, ಮಣ್ಣಿನ ವಿಧ ಮತ್ತು ಸ್ಥಳವನ್ನು ಸೇರಿಸಿ:", "अपने खेत का नाम, जिला, क्षेत्रफल, मिट्टी और स्थान जोड़ें:")}{" "}
+                <Link to="/farm-setup" style={{ fontWeight: "700", color: "#15803d" }}>
+                  {tx("Farm Setup", "ಜಮೀನು ಸೆಟಪ್", "खेत सेटअप")}
+                </Link>
+              </li>
+            )}
+            {farm?._id && usingFarmFallback && (
+              <li>
+                {tx("No individual sub-plots found — currently showing your main farm report. Add a Plot & Crop Cycle (crop name + sowing date) in", "ಪ್ರತ್ಯೇಕ ಪ್ಲಾಟ್‌ಗಳು ಕಂಡುಬಂದಿಲ್ಲ — ಪ್ರಸ್ತುತ ಮುಖ್ಯ ಜಮೀನಿನ ವರದಿಯನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ. ನಿಖರ ಬೆಳೆ ಮಾಹಿತಿಗಾಗಿ ಪ್ಲಾಟ್ ಮತ್ತು ಬೆಳೆ ಚಕ್ರವನ್ನು ಸೇರಿಸಿ:", "कोई अलग प्लॉट नहीं मिला — अभी आपके मुख्य खेत की रिपोर्ट दिखाई जा रही है। सटीक फसल सलाह के लिए प्लॉट और फसल चक्र जोड़ें:")}{" "}
+                <Link to="/digital-twin" style={{ fontWeight: "700", color: "#15803d" }}>
+                  {tx("Farm Digital Twin", "ಫಾರ್ಮ್ ಡಿಜಿಟಲ್ ಟ್ವಿನ್", "फ़ार्म डिजिटल ट्विन")}
+                </Link>
+              </li>
+            )}
+            {farm?._id && (farm?.latitude == null || farm?.longitude == null) && (
+              <li>
+                {tx("Save your farm map coordinates in", "ನೇರ ಹವಾಮಾನ ಮುನ್ಸೂಚನೆಗಾಗಿ ಜಮೀನಿನ ನಿರ್ದೇಶಾಂಕಗಳನ್ನು ಉಳಿಸಿ:", "लाइव मौसम पूर्वानुमान के लिए अपने खेत के निर्देशांक सहेजें:")}{" "}
+                <Link to="/digital-twin" style={{ fontWeight: "700", color: "#15803d" }}>
+                  {tx("Edit Farm Location", "ಜಮೀನು ಸ್ಥಳ ತಿದ್ದುಪಡಿ", "खेत का स्थान संपादित करें")}
+                </Link>
+              </li>
+            )}
+            <li>
+              {tx("For custom laboratory NPK fertilizer calculations beyond district averages, enter your soil test in", "ಜಿಲ್ಲಾ ಸರಾಸರಿಗಿಂತ ನಿಮ್ಮ ಸ್ವಂತ ಪ್ರಯೋಗಾಲಯದ NPK ಪರೀಕ್ಷಾ ವರದಿಯನ್ನು ನಮೂದಿಸಲು ಭೇಟಿ ನೀಡಿ:", "जिला औसत के अलावा अपनी लैब मिट्टी जांच के अनुसार उर्वरक मात्रा जानने के लिए देखें:")}{" "}
+              <Link to="/soil" style={{ fontWeight: "700", color: "#15803d" }}>
+                {tx("Fertilizer & Soil", "ಗೊಬ್ಬರ ಮತ್ತು ಮಣ್ಣು", "उर्वरक और मिट्टी")}
+              </Link>
+            </li>
+          </ul>
+        </div>
+      )}
 
       {loading ? (
         <div style={{ padding: "4rem", textAlign: "center", color: "#64748b" }}>

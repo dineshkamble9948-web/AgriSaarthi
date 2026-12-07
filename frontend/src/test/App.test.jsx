@@ -590,6 +590,8 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
     await waitFor(() => {
       expect(screen.getByText(/REP-FARM-1/i)).toBeInTheDocument();
     });
+    expect(screen.getByText(/What to complete for a personalized Plot Health Report/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Farm Digital Twin/i })).toHaveAttribute("href", "/digital-twin");
     expect(screen.getByText(/Urea: 420 kg \(8.4 bags\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Basal \(Sowing Day 0\):/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Print \/ Save PDF Report/i })).not.toBeDisabled();
