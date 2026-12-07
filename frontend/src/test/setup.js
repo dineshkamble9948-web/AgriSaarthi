@@ -58,6 +58,41 @@ export const handlers = [
   })),
   http.get(/\/api\/farms\/[^/]+\/crops/, () => HttpResponse.json({ success: true, cropCycles: [] })),
   http.get(/\/api\/farms\/[^/]+\/alerts/, () => HttpResponse.json({ success: true, alerts: [] })),
+  http.get(/\/api\/calendar/, () => HttpResponse.json({
+    success: true,
+    crop: "Cotton",
+    cropKey: "cotton",
+    totalTasks: 2,
+    completedCount: 0,
+    majorCrops: [
+      { id: "cotton", name: "Cotton" },
+      { id: "rice", name: "Paddy (Rice)" },
+      { id: "maize", name: "Maize (Corn)" }
+    ],
+    tasks: [
+      {
+        taskId: "task_cotton_1",
+        cropKey: "cotton",
+        cropName: "Cotton",
+        stage: "Land Preparation & Sowing",
+        dayRange: "Day 0–7",
+        dayOffset: 0,
+        scheduledDate: "2026-06-15",
+        activity: "Deep summer ploughing, basal DAP & MOP, and 90x60 cm sowing.",
+        howToDoIt: ["Sow treated seeds at 4–5 cm depth with 90x60 cm spacing."],
+        commonMistakes: ["Sowing deeper than 6 cm reduces germination."],
+        youtubeVideo: {
+          title: "Cotton: Land Preparation & Sowing — Video Guide",
+          url: "https://www.youtube.com/results?search_query=Cotton+sowing+ICAR",
+          kannadaUrl: "https://www.youtube.com/results?search_query=Cotton+kannada"
+        },
+        category: "Sowing",
+        isCompleted: false,
+        isCurrentStage: true
+      }
+    ]
+  })),
+  http.post(/\/api\/calendar\/toggle/, () => HttpResponse.json({ success: true, completed: true, isCompleted: true })),
   http.get(/\/api\/market\/ticker/, () => HttpResponse.json({
     success: true,
     source: "synthetic_model",

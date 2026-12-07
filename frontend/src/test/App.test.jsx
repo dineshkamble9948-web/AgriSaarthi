@@ -16,6 +16,8 @@ import WhatIfSimulator from "../pages/modules/WhatIfSimulator";
 import NextBestAction from "../pages/modules/NextBestAction";
 import DiseaseDetection from "../pages/modules/DiseaseDetection";
 import AgriculturalOfficers from "../pages/modules/AgriculturalOfficers";
+import FarmingCalendar from "../pages/modules/FarmingCalendar";
+import navigation from "../components/navigation";
 import SourceBadge from "../components/SourceBadge";
 import Header from "../components/Header";
 import ProtectedRoute from "../components/ProtectedRoute";
@@ -135,6 +137,9 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
       expect(screen.getByText(/Inspect Cotton bolls for moisture stress/i)).toBeInTheDocument();
     });
     expect(screen.getByText(/No rain forecast in next 48h/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Daily Crop Farming Process & Progress/i })).toBeInTheDocument();
+    expect(screen.getByText(/Sowing deeper than 6 cm reduces germination/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Watch Step Video \(YouTube\)/i })).toBeInTheDocument();
   });
 
   it("renders WhatIfSimulator side-by-side comparison & highlights from /api/simulate", async () => {
@@ -410,5 +415,26 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
     expect(screen.getByRole("heading", { name: /Nearby Fertilizer, Pesticide & Insecticide Advisory Shops/i })).toBeInTheDocument();
     expect(screen.getByText(/RSK Raichur — Agri-Input & Advisory Desk/i)).toBeInTheDocument();
     expect(screen.getByText(/Safe Buying Checklist Before Purchasing Fertilizers or Insecticides/i)).toBeInTheDocument();
+  });
+
+  it("places Crop Farming Process near top of main menu and renders steps, mistakes, videos, and progress tracking", async () => {
+    const user = userEvent.setup();
+    // Main Menu index 1 (right below Dashboard) must be Crop Farming Process (/calendar)
+    expect(navigation[0].items[0].path).toBe("/");
+    expect(navigation[0].items[1].path).toBe("/calendar");
+
+    renderWithProviders(<FarmingCalendar farm={sampleFarm} />);
+    await waitFor(() => {
+      expect(screen.getByText(/Land Preparation & Sowing/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/How to Do This Step Correctly/i)).toBeInTheDocument();
+    expect(screen.getByText(/Common Mistakes Farmers Make/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Watch Step Video \(YouTube\)/i })).toBeInTheDocument();
+    expect(screen.getByText(/0\/1 \(0%\)/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Mark Land Preparation & Sowing completed/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/1\/1 \(100%\)/)).toBeInTheDocument();
+    });
   });
 });

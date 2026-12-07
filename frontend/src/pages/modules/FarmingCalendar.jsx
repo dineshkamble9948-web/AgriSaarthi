@@ -2,148 +2,223 @@ import ModuleLayout from "../../components/ModuleLayout";
 import { useState, useEffect } from "react";
 import api from "../../services/api";
 import { useLanguage } from "../../utils/LanguageContext";
+import SourceBadge from "../../components/SourceBadge";
 import {
   CalendarDays,
   CheckCircle2,
   Circle,
   Clock,
-  Sprout,
   AlertTriangle,
   Sparkles,
-  Leaf,
-  Layers,
-  ChevronRight
+  BookOpen,
+  PlayCircle
 } from "lucide-react";
 
-const CROPS = [
-  { id: "cotton", name: "Cotton", kannada: "ಹತ್ತಿ" },
-  { id: "paddy", name: "Paddy (Rice)", kannada: "ಭತ್ತ" },
-  { id: "chickpea", name: "Chickpea (Bengal Gram)", kannada: "ಕಡಲೆ" },
-  { id: "maize", name: "Maize (Corn)", kannada: "ಮೆಕ್ಕೆಜೋಳ" }
+const MAJOR_CROPS = [
+  { id: "cotton", name: "Cotton", kannada: "ಹತ್ತಿ", hindi: "कपास" },
+  { id: "rice", name: "Paddy (Rice)", kannada: "ಭತ್ತ", hindi: "धान (चावल)" },
+  { id: "maize", name: "Maize (Corn)", kannada: "ಮೆಕ್ಕೆಜೋಳ", hindi: "मक्का" },
+  { id: "chickpea", name: "Chickpea (Bengal Gram)", kannada: "ಕಡಲೆ", hindi: "चना" },
+  { id: "groundnut", name: "Groundnut", kannada: "ಶೇಂಗಾ", hindi: "मूंगफली" },
+  { id: "pigeonpea", name: "Tur (Pigeonpea)", kannada: "ತೊಗರಿ", hindi: "अरहर / तुअर" },
+  { id: "ragi", name: "Ragi (Finger Millet)", kannada: "ರಾಗಿ", hindi: "रागी" },
+  { id: "sugarcane", name: "Sugarcane", kannada: "ಕಬ್ಬು", hindi: "गन्ना" }
 ];
 
 function FarmingCalendarPanel({ farm }) {
   const { lang } = useLanguage();
-  const [selectedCrop, setSelectedCrop] = useState("cotton");
+  const initialCrop = MAJOR_CROPS.find(
+    (c) => c.id === String(farm?.currentCrop || "").toLowerCase() || c.name.toLowerCase().includes(String(farm?.currentCrop || "").toLowerCase())
+  )?.id || "cotton";
+
+  const [selectedCrop, setSelectedCrop] = useState(initialCrop);
   const [sowingDate, setSowingDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [tasks, setTasks] = useState([]);
+  const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [togglingId, setTogglingId] = useState(null);
 
   useEffect(() => {
+    let active = true;
     const fetchCalendar = async () => {
-      setLoading(true);
       try {
         const response = await api.get("/calendar", {
           params: { crop: selectedCrop, sowingDate }
         });
+        if (!active) return;
         const list = response.data?.tasks || [];
         setTasks(list);
       } catch (err) {
         console.error("Calendar fetch error:", err);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     fetchCalendar();
+    return () => { active = false; };
   }, [selectedCrop, sowingDate]);
 
   const handleToggleTask = async (taskId, currentStatus) => {
     setTogglingId(taskId);
     const newStatus = !currentStatus;
 
-    // Optimistic UI update
-    setTasks(prev => prev.map(t => t.taskId === taskId ? { ...t, isCompleted: newStatus } : t));
+    setTasks((prev) => prev.map((t) => (t.taskId === taskId ? { ...t, isCompleted: newStatus } : t)));
 
     try {
       await api.post("/calendar/toggle", { taskId, isCompleted: newStatus });
     } catch (err) {
       console.error("Task toggle failed:", err);
-      // Revert on error
-      setTasks(prev => prev.map(t => t.taskId === taskId ? { ...t, isCompleted: currentStatus } : t));
+      setTasks((prev) => prev.map((t) => (t.taskId === taskId ? { ...t, isCompleted: currentStatus } : t)));
     } finally {
       setTogglingId(null);
     }
   };
 
-  const completedCount = tasks.filter(t => t.isCompleted).length;
+  const completedCount = tasks.filter((t) => t.isCompleted).length;
   const progressPercent = tasks.length > 0 ? Math.round((completedCount / tasks.length) * 100) : 0;
+  const visibleTasks = tasks.filter((t) => {
+    if (statusFilter === "pending") return !t.isCompleted;
+    if (statusFilter === "completed") return t.isCompleted;
+    return true;
+  });
 
   return (
     <div className="panel farming-calendar-panel">
-      <div className="panel-header" style={{ marginBottom: "1.5rem" }}>
-        <h2 style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-          <CalendarDays size={24} className="text-emerald-600" />
-          {lang === "kn" ? "ಬೆಳೆ ಚಟುವಟಿಕೆಗಳ ವೇಳಾಪಟ್ಟಿ (ಕೃಷಿ ಕ್ಯಾಲೆಂಡರ್)" : "Package of Practices Farming Calendar"}
-        </h2>
+      <div className="panel-header" style={{ marginBottom: "1.25rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+          <h2 style={{ display: "flex", alignItems: "center", gap: "0.5rem", margin: 0 }}>
+            <CalendarDays size={24} className="text-emerald-600" />
+            {lang === "kn"
+              ? "ಪ್ರಮುಖ ಬೆಳೆಗಳ ಕೃಷಿ ಪ್ರಕ್ರಿಯೆ ಮತ್ತು ಪ್ರಗತಿ ಟ್ರ್ಯಾಕರ್"
+              : lang === "hi"
+                ? "प्रमुख फसलों की खेती प्रक्रिया और प्रगति ट्रैकर"
+                : "Major Crops Farming Process & Progress Tracker"}
+          </h2>
+          <SourceBadge source="official_dataset" label="UAS / ICAR Guide" />
+        </div>
         <p style={{ color: "#64748b", margin: "0.25rem 0 0" }}>
           {lang === "kn"
-            ? "ರಾಯಚೂರು ಕೃಷಿ ವಿವಿ (UAS Raichur) & ICAR ಶಿಫಾರಸು ಮಾಡಿದ ವೈಜ್ಞಾನಿಕ ಹಂತವಾರು ಚಟುವಟಿಕೆಗಳು."
-            : "Stage-by-stage agronomic timeline and fertilizer/irrigation interventions based on UAS Raichur & ICAR package of practices."}
+            ? "ಪ್ರಮುಖ ಬೆಳೆಗಳ ಹಂತ-ಹಂತದ ಮಾರ್ಗದರ್ಶಿ, ತಪ್ಪುಗಳ ಎಚ್ಚರಿಕೆ, ವೀಡಿಯೊ ಟ್ಯುಟೋರಿಯಲ್ ಮತ್ತು ಪ್ರಗತಿ ಟ್ರ್ಯಾಕಿಂಗ್."
+            : "Clear step-by-step farming guide for major crops—how to perform each step, common mistakes to avoid, YouTube videos, and progress tracking."}
         </p>
       </div>
 
-      {/* Controls: Crop and Sowing Date */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "1rem", marginBottom: "1.5rem", background: "#f8fafc", padding: "1.25rem", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
+      {/* Major Crop Quick Chips */}
+      <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap", marginBottom: "1rem" }}>
+        {MAJOR_CROPS.map((crop) => {
+          const isSelected = selectedCrop === crop.id;
+          const label = lang === "kn" ? crop.kannada : lang === "hi" ? crop.hindi : crop.name;
+          return (
+            <button
+              key={crop.id}
+              type="button"
+              onClick={() => setSelectedCrop(crop.id)}
+              style={{
+                padding: "0.4rem 0.85rem",
+                borderRadius: "999px",
+                fontSize: "0.85rem",
+                fontWeight: "600",
+                border: isSelected ? "1px solid #047857" : "1px solid #cbd5e1",
+                background: isSelected ? "#047857" : "#ffffff",
+                color: isSelected ? "#ffffff" : "#334155",
+                cursor: "pointer"
+              }}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Controls: Crop, Sowing Date, and Progress */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "1rem", marginBottom: "1rem", background: "#f8fafc", padding: "1.1rem", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
         <div>
-          <label style={{ display: "block", fontSize: "0.85rem", fontWeight: "600", color: "#334155", marginBottom: "0.4rem" }}>
-            {lang === "kn" ? "ಬೆಳೆ ಆಯ್ಕೆಮಾಡಿ" : "Select Target Crop"}
+          <label htmlFor="process-crop-select" style={{ display: "block", fontSize: "0.8rem", fontWeight: "600", color: "#334155", marginBottom: "0.35rem" }}>
+            {lang === "kn" ? "ಪ್ರಮುಖ ಬೆಳೆ ಆಯ್ಕೆಮಾಡಿ" : "Select Major Crop"}
           </label>
           <select
+            id="process-crop-select"
             value={selectedCrop}
             onChange={(e) => setSelectedCrop(e.target.value)}
-            style={{ width: "100%", padding: "0.6rem", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "0.95rem", background: "#ffffff" }}
+            style={{ width: "100%", padding: "0.55rem", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "0.92rem", background: "#ffffff" }}
           >
-            {CROPS.map(c => (
+            {MAJOR_CROPS.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name} {lang === "kn" ? `(${c.kannada})` : ""}
+                {c.name} {lang === "kn" ? `(${c.kannada})` : lang === "hi" ? `(${c.hindi})` : ""}
               </option>
             ))}
           </select>
         </div>
 
         <div>
-          <label style={{ display: "block", fontSize: "0.85rem", fontWeight: "600", color: "#334155", marginBottom: "0.4rem" }}>
+          <label htmlFor="process-sowing-date" style={{ display: "block", fontSize: "0.8rem", fontWeight: "600", color: "#334155", marginBottom: "0.35rem" }}>
             {lang === "kn" ? "ಬಿತ್ತನೆ ದಿನಾಂಕ" : "Sowing Date"}
           </label>
           <input
+            id="process-sowing-date"
             type="date"
             value={sowingDate}
             onChange={(e) => setSowingDate(e.target.value)}
-            style={{ width: "100%", padding: "0.55rem", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "0.95rem", background: "#ffffff" }}
-          >
-          </input>
+            style={{ width: "100%", padding: "0.52rem", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "0.92rem", background: "#ffffff" }}
+          />
         </div>
 
         <div>
-          <label style={{ display: "block", fontSize: "0.85rem", fontWeight: "600", color: "#334155", marginBottom: "0.4rem" }}>
-            {lang === "kn" ? "ಪ್ರಗತಿ" : "Practices Completed"}
-          </label>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", height: "42px" }}>
+          <span style={{ display: "block", fontSize: "0.8rem", fontWeight: "600", color: "#334155", marginBottom: "0.35rem" }}>
+            {lang === "kn" ? "ಕೃಷಿ ಪ್ರಗತಿ" : "Process Progress"}
+          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.65rem", height: "38px" }}>
             <div style={{ flex: 1, height: "10px", background: "#e2e8f0", borderRadius: "5px", overflow: "hidden" }}>
               <div style={{ width: `${progressPercent}%`, height: "100%", background: "#16a34a", transition: "width 0.3s ease" }} />
             </div>
-            <span style={{ fontSize: "0.9rem", fontWeight: "700", color: "#15803d", minWidth: "60px" }}>
-              {completedCount} / {tasks.length} ({progressPercent}%)
+            <span style={{ fontSize: "0.88rem", fontWeight: "700", color: "#15803d", minWidth: "74px" }}>
+              {completedCount}/{tasks.length} ({progressPercent}%)
             </span>
           </div>
         </div>
       </div>
 
+      {/* Step Filter Tabs */}
+      <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1.25rem", flexWrap: "wrap" }}>
+        {[
+          { id: "all", label: `All Steps (${tasks.length})` },
+          { id: "pending", label: `Remaining (${tasks.length - completedCount})` },
+          { id: "completed", label: `Completed (${completedCount})` }
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setStatusFilter(tab.id)}
+            style={{
+              padding: "0.35rem 0.8rem",
+              borderRadius: "6px",
+              fontSize: "0.8rem",
+              fontWeight: "600",
+              border: statusFilter === tab.id ? "1px solid #16a34a" : "1px solid #cbd5e1",
+              background: statusFilter === tab.id ? "#f0fdf4" : "#ffffff",
+              color: statusFilter === tab.id ? "#166534" : "#475569",
+              cursor: "pointer"
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {loading ? (
         <div style={{ padding: "3rem", textAlign: "center", color: "#64748b" }}>
           <Sparkles className="animate-spin" size={28} style={{ margin: "0 auto 0.5rem", color: "#16a34a" }} />
-          <p>{lang === "kn" ? "ವೇಳಾಪಟ್ಟಿಯನ್ನು ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ..." : "Generating agronomic timeline..."}</p>
+          <p>{lang === "kn" ? "ವೇಳಾಪಟ್ಟಿಯನ್ನು ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ..." : "Loading step-by-step crop farming process..."}</p>
         </div>
       ) : (
-        <div style={{ position: "relative", paddingLeft: "1.5rem" }}>
-          {/* Vertical timeline spine */}
-          <div style={{ position: "absolute", left: "28px", top: "15px", bottom: "15px", width: "2px", background: "#cbd5e1" }} />
+        <div style={{ position: "relative", paddingLeft: "1.25rem" }}>
+          <div style={{ position: "absolute", left: "24px", top: "15px", bottom: "15px", width: "2px", background: "#cbd5e1" }} />
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-            {tasks.map((task, idx) => {
+          <div style={{ display: "flex", flexDirection: "column", gap: "1.2rem" }}>
+            {visibleTasks.map((task, idx) => {
               const isChecked = task.isCompleted;
+              const isCurrent = task.isCurrentStage && !isChecked;
               return (
                 <div
                   key={task.taskId}
@@ -151,18 +226,18 @@ function FarmingCalendarPanel({ farm }) {
                     position: "relative",
                     display: "flex",
                     alignItems: "flex-start",
-                    gap: "1.25rem",
-                    padding: "1rem",
-                    background: isChecked ? "#f0fdf4" : "#ffffff",
-                    border: "1px solid",
-                    borderColor: isChecked ? "#bbf7d0" : "#e2e8f0",
-                    borderRadius: "10px",
-                    boxShadow: "0 2px 4px rgba(0,0,0,0.02)",
-                    transition: "all 0.2s ease"
+                    gap: "1rem",
+                    padding: "1.1rem",
+                    background: isChecked ? "#f0fdf4" : isCurrent ? "#fefce8" : "#ffffff",
+                    border: "1.5px solid",
+                    borderColor: isChecked ? "#86efac" : isCurrent ? "#facc15" : "#e2e8f0",
+                    borderRadius: "12px",
+                    boxShadow: "0 2px 4px rgba(0,0,0,0.03)"
                   }}
                 >
-                  {/* Timeline node */}
                   <button
+                    type="button"
+                    disabled={togglingId === task.taskId}
                     onClick={() => handleToggleTask(task.taskId, isChecked)}
                     style={{
                       background: "none",
@@ -172,31 +247,28 @@ function FarmingCalendarPanel({ farm }) {
                       zIndex: 1,
                       marginTop: "2px"
                     }}
-                    title={isChecked ? "Mark as pending" : "Mark as completed"}
+                    aria-label={isChecked ? `Mark ${task.stage} pending` : `Mark ${task.stage} completed`}
+                    title={isChecked ? "Mark as pending" : "Mark step as completed"}
                   >
                     {isChecked ? (
                       <CheckCircle2 size={24} style={{ color: "#16a34a", background: "#ffffff", borderRadius: "50%" }} />
                     ) : (
-                      <Circle size={24} style={{ color: "#94a3b8", background: "#ffffff", borderRadius: "50%" }} />
+                      <Circle size={24} style={{ color: isCurrent ? "#ca8a04" : "#94a3b8", background: "#ffffff", borderRadius: "50%" }} />
                     )}
                   </button>
 
                   <div style={{ flex: 1 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "0.5rem" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                        <span
-                          style={{
-                            fontSize: "0.75rem",
-                            fontWeight: "700",
-                            padding: "0.2rem 0.5rem",
-                            borderRadius: "4px",
-                            backgroundColor: "#f1f5f9",
-                            color: "#334155"
-                          }}
-                        >
-                          Day {task.dayOffset}
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                        <span style={{ fontSize: "0.75rem", fontWeight: "700", padding: "0.2rem 0.55rem", borderRadius: "4px", backgroundColor: "#0f172a", color: "#ffffff" }}>
+                          Step {idx + 1} · {task.dayRange || `Day ${task.dayOffset}`}
                         </span>
-                        <strong style={{ fontSize: "0.95rem", color: isChecked ? "#15803d" : "#0f172a" }}>
+                        {isCurrent && (
+                          <span style={{ fontSize: "0.72rem", fontWeight: "700", padding: "0.2rem 0.5rem", borderRadius: "999px", background: "#fef08a", color: "#854d0e" }}>
+                            Active Stage Today
+                          </span>
+                        )}
+                        <strong style={{ fontSize: "1rem", color: isChecked ? "#15803d" : "#0f172a" }}>
                           {task.stage}
                         </strong>
                       </div>
@@ -221,9 +293,87 @@ function FarmingCalendarPanel({ farm }) {
                       </div>
                     </div>
 
-                    <p style={{ margin: "0.5rem 0 0", fontSize: "0.88rem", color: isChecked ? "#475569" : "#334155", lineHeight: "1.4" }}>
+                    <p style={{ margin: "0.5rem 0 0.75rem", fontSize: "0.9rem", color: "#334155", lineHeight: "1.45" }}>
                       {task.activity}
                     </p>
+
+                    {/* How to Do This Step + Mistakes to Avoid */}
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "0.75rem", marginBottom: "0.75rem" }}>
+                      {task.howToDoIt?.length > 0 && (
+                        <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "0.75rem" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "0.8rem", fontWeight: "700", color: "#166534", marginBottom: "0.35rem" }}>
+                            <BookOpen size={14} /> How to Do This Step Correctly
+                          </div>
+                          <ul style={{ margin: 0, paddingLeft: "1.1rem", fontSize: "0.8rem", color: "#334155", lineHeight: "1.45" }}>
+                            {task.howToDoIt.map((point, pIdx) => (
+                              <li key={pIdx}>{point}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {task.commonMistakes?.length > 0 && (
+                        <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "8px", padding: "0.75rem" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "0.8rem", fontWeight: "700", color: "#b45309", marginBottom: "0.35rem" }}>
+                            <AlertTriangle size={14} /> Common Mistakes Farmers Make
+                          </div>
+                          <ul style={{ margin: 0, paddingLeft: "1.1rem", fontSize: "0.8rem", color: "#78350f", lineHeight: "1.45" }}>
+                            {task.commonMistakes.map((mistake, mIdx) => (
+                              <li key={mIdx}>{mistake}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Step-by-Step YouTube Tutorial Buttons */}
+                    {task.youtubeVideo && (
+                      <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
+                        <a
+                          href={task.youtubeVideo.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            padding: "0.42rem 0.8rem",
+                            borderRadius: "6px",
+                            background: "#dc2626",
+                            color: "#ffffff",
+                            fontSize: "0.8rem",
+                            fontWeight: "600",
+                            textDecoration: "none"
+                          }}
+                        >
+                          <PlayCircle size={15} />
+                          Watch Step Video (YouTube)
+                        </a>
+                        {task.youtubeVideo.kannadaUrl && (
+                          <a
+                            href={task.youtubeVideo.kannadaUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "6px",
+                              padding: "0.42rem 0.8rem",
+                              borderRadius: "6px",
+                              background: "#ffffff",
+                              border: "1px solid #fca5a5",
+                              color: "#b91c1c",
+                              fontSize: "0.8rem",
+                              fontWeight: "600",
+                              textDecoration: "none"
+                            }}
+                          >
+                            <PlayCircle size={15} />
+                            ಕನ್ನಡ ವೀಡಿಯೊ ನೋಡಿ (Kannada Video)
+                          </a>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -235,10 +385,10 @@ function FarmingCalendarPanel({ farm }) {
       {/* Package of Practices Provenance */}
       <div style={{ marginTop: "2rem", padding: "1rem", background: "#f8fafc", border: "1px dashed #cbd5e1", borderRadius: "8px", fontSize: "0.8rem", color: "#64748b", textAlign: "center" }}>
         <p style={{ margin: "0 0 0.35rem", fontWeight: "600", color: "#334155" }}>
-          Official Provenance: University of Agricultural Sciences, Raichur (UAS Raichur) & ICAR Package of Practices
+          Official Provenance: University of Agricultural Sciences, Raichur / Dharwad & ICAR Package of Practices
         </p>
         <p style={{ margin: 0, lineHeight: "1.4" }}>
-          All activity recommendations, split application dosages, and pest intervention milestones are digitized from certified state agricultural university extension manuals. Sowing dates synchronize activity alerts for the crop's vegetative, reproductive, and harvesting phases.
+          Step-by-step operations cover Karnataka’s major crops with practical field mistakes highlighted so growers follow exact depth, spacing, and split nutrition schedules.
         </p>
       </div>
     </div>
@@ -248,8 +398,8 @@ function FarmingCalendarPanel({ farm }) {
 export default function FarmingCalendar({ farm }) {
   return (
     <ModuleLayout
-      title="Farming Calendar"
-      subtitle="Stage-by-stage agronomic timeline and fertilizer/irrigation interventions based on UAS Raichur & ICAR practices."
+      title="Crop Farming Process"
+      subtitle="Step-by-step major crop cultivation guide, common mistake alerts, YouTube video tutorials, and progress tracking."
       icon={CalendarDays}
     >
       <FarmingCalendarPanel farm={farm} />

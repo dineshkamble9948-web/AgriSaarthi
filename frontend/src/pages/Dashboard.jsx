@@ -9,6 +9,9 @@ import {
   AlertTriangle,
   CloudSun,
   CheckCircle2,
+  Circle,
+  CalendarDays,
+  PlayCircle,
   Lightbulb,
   X
 } from "lucide-react";
@@ -57,6 +60,8 @@ export default function Dashboard({ setActivePage, farm, user }) {
   const [cropCycles, setCropCycles] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [marketTickers, setMarketTickers] = useState([]);
+  const [processData, setProcessData] = useState({ loading: true, tasks: [], majorCrops: [] });
+  const [spotlightIdx, setSpotlightIdx] = useState(0);
   const [fieldMoistureRecord, setFieldMoistureRecord] = useState(() => {
     if (!farm?._id) return null;
     try {
@@ -117,6 +122,44 @@ export default function Dashboard({ setActivePage, farm, user }) {
   }, [farm?._id, districtName]);
 
   const activeCycle = cropCycles.find((c) => !c.actualHarvestDate) || cropCycles[0] || null;
+
+  useEffect(() => {
+    let active = true;
+    const targetCrop = activeCycle?.cropName || selectedCrop || "cotton";
+    const sowingDate = activeCycle?.sowingDate ? String(activeCycle.sowingDate).split("T")[0] : "";
+
+    api.get("/calendar", { params: { crop: targetCrop, ...(sowingDate ? { sowingDate } : {}) } })
+      .then((res) => {
+        if (!active) return;
+        const tasks = Array.isArray(res.data?.tasks) ? res.data.tasks : [];
+        const majorCrops = Array.isArray(res.data?.majorCrops) ? res.data.majorCrops : [];
+        const firstPending = tasks.findIndex((t) => t.isCurrentStage && !t.isCompleted);
+        const anyPending = tasks.findIndex((t) => !t.isCompleted);
+        setProcessData({ loading: false, tasks, majorCrops });
+        setSpotlightIdx(firstPending >= 0 ? firstPending : anyPending >= 0 ? anyPending : 0);
+      })
+      .catch(() => {
+        if (active) setProcessData((prev) => ({ ...prev, loading: false }));
+      });
+
+    return () => { active = false; };
+  }, [activeCycle?.cropName, activeCycle?.sowingDate, selectedCrop]);
+
+  const handleToggleDashboardStep = async (taskId, currentStatus) => {
+    const nextStatus = !currentStatus;
+    setProcessData((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) => (t.taskId === taskId ? { ...t, isCompleted: nextStatus } : t))
+    }));
+    try {
+      await api.post("/calendar/toggle", { taskId, isCompleted: nextStatus });
+    } catch {
+      setProcessData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) => (t.taskId === taskId ? { ...t, isCompleted: currentStatus } : t))
+      }));
+    }
+  };
   const cycleProgress = useMemo(() => {
     if (!activeCycle?.sowingDate || !activeCycle?.expectedHarvestDate) return null;
     const start = new Date(activeCycle.sowingDate).getTime();
@@ -329,6 +372,180 @@ export default function Dashboard({ setActivePage, farm, user }) {
           </p>
         )}
       </section>
+
+      {/* 2. DAILY CROP FARMING PROCESS & STAGE TRACKER */}
+      {(() => {
+        const tasks = processData.tasks;
+        const completedSteps = tasks.filter((t) => t.isCompleted).length;
+        const progressPct = tasks.length > 0 ? Math.round((completedSteps / tasks.length) * 100) : 0;
+        const safeIdx = tasks.length > 0 ? Math.min(Math.max(spotlightIdx, 0), tasks.length - 1) : 0;
+        const currentStep = tasks[safeIdx] || null;
+        return (
+          <section className="panel" aria-label="Daily Crop Farming Process" style={{ borderLeft: "4px solid #047857" }}>
+            <div className="panel-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "12px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <CalendarDays size={20} color="#047857" aria-hidden="true" />
+                <h2 style={{ margin: 0, fontSize: "18px", color: "#064e3b" }}>Daily Crop Farming Process &amp; Progress</h2>
+                <SourceBadge source="official_dataset" label="UAS / ICAR Steps" />
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <select
+                  aria-label="Select major crop for farming process"
+                  value={currentStep?.cropKey || "cotton"}
+                  onChange={(e) => setSelectedCrop(e.target.value)}
+                  style={{ padding: "5px 10px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#ffffff", fontSize: "13px", fontWeight: 600 }}
+                >
+                  {(processData.majorCrops.length > 0
+                    ? processData.majorCrops
+                    : [
+                        { id: "cotton", name: "Cotton" },
+                        { id: "rice", name: "Paddy (Rice)" },
+                        { id: "maize", name: "Maize (Corn)" },
+                        { id: "chickpea", name: "Chickpea" },
+                        { id: "groundnut", name: "Groundnut" },
+                        { id: "pigeonpea", name: "Tur (Pigeonpea)" },
+                        { id: "ragi", name: "Ragi" },
+                        { id: "sugarcane", name: "Sugarcane" }
+                      ]
+                  ).map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+                <button type="button" className="secondary-button" onClick={() => goToPage("Farming Calendar")}>
+                  Open Full Process Guide →
+                </button>
+              </div>
+            </div>
+
+            {processData.loading ? (
+              <div className="status-pill">Loading farming steps...</div>
+            ) : currentStep ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                {/* Overall Progress Strip */}
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                  <div style={{ flex: "1 1 220px", height: "10px", background: "#e2e8f0", borderRadius: "999px", overflow: "hidden" }}>
+                    <div style={{ width: `${progressPct}%`, height: "100%", background: "#16a34a", transition: "width 0.3s ease" }} />
+                  </div>
+                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#15803d" }}>
+                    {completedSteps} of {tasks.length} steps done ({progressPct}%)
+                  </span>
+                </div>
+
+                {/* Current Active Step Card */}
+                <div style={{ background: currentStep.isCompleted ? "#f0fdf4" : "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "10px", padding: "12px 14px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "10px", flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleDashboardStep(currentStep.taskId, currentStep.isCompleted)}
+                        style={{ background: "none", border: "none", padding: 0, cursor: "pointer", display: "inline-flex" }}
+                        aria-label={currentStep.isCompleted ? `Mark ${currentStep.stage} pending` : `Mark ${currentStep.stage} completed`}
+                      >
+                        {currentStep.isCompleted
+                          ? <CheckCircle2 size={22} color="#16a34a" />
+                          : <Circle size={22} color="#64748b" />}
+                      </button>
+                      <div>
+                        <span style={{ fontSize: "11px", fontWeight: 700, color: "#047857", textTransform: "uppercase" }}>
+                          Step {safeIdx + 1} of {tasks.length} · {currentStep.dayRange || `Day ${currentStep.dayOffset}`}
+                        </span>
+                        <h3 style={{ margin: "2px 0 0", fontSize: "15px", color: "#0f172a" }}>{currentStep.stage}</h3>
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        disabled={safeIdx <= 0}
+                        onClick={() => setSpotlightIdx((idx) => Math.max(0, idx - 1))}
+                        style={{ padding: "4px 10px", fontSize: "12px" }}
+                      >
+                        ← Prev
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        disabled={safeIdx >= tasks.length - 1}
+                        onClick={() => setSpotlightIdx((idx) => Math.min(tasks.length - 1, idx + 1))}
+                        style={{ padding: "4px 10px", fontSize: "12px" }}
+                      >
+                        Next →
+                      </button>
+                    </div>
+                  </div>
+
+                  <p style={{ margin: "8px 0", fontSize: "13px", color: "#334155" }}>{currentStep.activity}</p>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: "8px", marginBottom: "10px" }}>
+                    {currentStep.howToDoIt?.[0] && (
+                      <div style={{ background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "8px 10px", fontSize: "12px", color: "#1e293b" }}>
+                        <strong style={{ color: "#166534" }}>How to do it: </strong>
+                        {currentStep.howToDoIt[0]}
+                      </div>
+                    )}
+                    {currentStep.commonMistakes?.[0] && (
+                      <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "8px", padding: "8px 10px", fontSize: "12px", color: "#78350f" }}>
+                        <strong style={{ color: "#b45309" }}>Avoid this mistake: </strong>
+                        {currentStep.commonMistakes[0]}
+                      </div>
+                    )}
+                  </div>
+
+                  {currentStep.youtubeVideo?.url && (
+                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                      <a
+                        href={currentStep.youtubeVideo.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "5px",
+                          padding: "5px 10px",
+                          borderRadius: "6px",
+                          background: "#dc2626",
+                          color: "#ffffff",
+                          fontSize: "12px",
+                          fontWeight: 600,
+                          textDecoration: "none"
+                        }}
+                      >
+                        <PlayCircle size={14} /> Watch Step Video (YouTube)
+                      </a>
+                      {currentStep.youtubeVideo.kannadaUrl && (
+                        <a
+                          href={currentStep.youtubeVideo.kannadaUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "5px",
+                            padding: "5px 10px",
+                            borderRadius: "6px",
+                            background: "#ffffff",
+                            border: "1px solid #fca5a5",
+                            color: "#b91c1c",
+                            fontSize: "12px",
+                            fontWeight: 600,
+                            textDecoration: "none"
+                          }}
+                        >
+                          <PlayCircle size={14} /> ಕನ್ನಡ ವೀಡಿಯೊ ನೋಡಿ
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p style={{ fontSize: "13px", color: "#64748b", margin: 0 }}>
+                Open the Crop Farming Process module to follow step-by-step crop tasks and videos.
+              </p>
+            )}
+          </section>
+        );
+      })()}
 
       {/* 2. WEATHER & FARM METRICS STRIP */}
       <section className="stats-grid" aria-label="Weather and soil overview strip">

@@ -220,6 +220,17 @@ test("Phase 8: Farming Calendar generates verified package-of-practices timeline
   const sowingStage = calendar.stages.find((s) => s.stageName.toLowerCase().includes("sowing") || s.stageName.toLowerCase().includes("field"));
   assert.ok(sowingStage);
   assert.ok(sowingStage.tasks.length > 0);
+  assert.ok(Array.isArray(calendar.majorCrops) && calendar.majorCrops.length >= 6);
+  for (const task of calendar.tasks) {
+    assert.ok(Array.isArray(task.howToDoIt) && task.howToDoIt.length > 0, `Task ${task.taskId} must include howToDoIt`);
+    assert.ok(Array.isArray(task.commonMistakes) && task.commonMistakes.length > 0, `Task ${task.taskId} must include commonMistakes`);
+    assert.ok(task.youtubeVideo?.url?.includes("youtube.com"), `Task ${task.taskId} must include YouTube guide URL`);
+  }
+
+  // Major crop normalization check: Tur / Arhar -> pigeonpea, Paddy -> rice
+  const turCalendar = generateFarmingCalendar({ crop: "Tur (Arhar)", sowingDate: "2026-06-15" });
+  assert.equal(turCalendar.tasks[0].cropKey, "pigeonpea");
+  assert.ok(turCalendar.tasks.some((task) => task.youtubeVideo?.kannadaUrl?.includes("youtube.com")));
 
   // Toggle API test
   const wasFallback = isFallbackMode();

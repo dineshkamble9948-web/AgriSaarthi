@@ -22,13 +22,13 @@ const navigation = [
     title: "MAIN MENU",
     items: [
       { name: "Dashboard", path: "/", icon: LayoutDashboard },
+      { name: "Farming Calendar", path: "/calendar", icon: CalendarDays },
       { name: "Crop Recommendation", path: "/crops", icon: Sprout },
       { name: "Disease Detection", path: "/disease", icon: ScanSearch },
       { name: "Weather Intelligence", path: "/weather", icon: CloudSun },
       { name: "Fertilizer & Soil", path: "/soil", icon: FlaskConical },
       { name: "Smart Irrigation", path: "/irrigation", icon: Droplets },
       { name: "Satellite Monitoring", path: "/satellite", icon: Satellite },
-      { name: "Farming Calendar", path: "/calendar", icon: CalendarDays },
       { name: "Farm Health Report", path: "/health-report", icon: FileCheck }
     ]
   },

@@ -1,7 +1,6 @@
-import { generateCropCalendar } from "../services/farmingCalendarService.js";
+import { generateCropCalendar, MAJOR_CALENDAR_CROPS } from "../services/farmingCalendarService.js";
 import FarmPlot from "../models/FarmPlot.js";
-import CropCycle from "../models/CropCycle.js";
-import { findFarmPlotById, isFallbackMode, listCropCyclesByFarm } from "../config/fallbackStore.js";
+import { findFarmPlotById, isFallbackMode } from "../config/fallbackStore.js";
 
 import logger from "../utils/logger.js";
 // In-memory completed tasks storage for demo/fallback mode
@@ -14,7 +13,7 @@ export const getFarmingCalendar = async (req, res) => {
     let targetCrop = crop;
     let targetSowing = sowingDate;
 
-    if (plotId) {
+    if (plotId && req.user?._id) {
       const plot = isFallbackMode()
         ? findFarmPlotById(plotId, req.user._id)
         : await FarmPlot.findOne({ _id: plotId, owner: req.user._id });
@@ -27,20 +26,33 @@ export const getFarmingCalendar = async (req, res) => {
       targetCrop = "Cotton";
     }
 
-    const tasks = generateCropCalendar(targetCrop, targetSowing).map(task => ({
+    const userId = req.user?._id || "guest";
+    const tasks = generateCropCalendar(targetCrop, targetSowing).map((task) => ({
       ...task,
-      isCompleted: completedTaskSet.has(`${req.user._id}_${task.taskId}`)
+      isCompleted: completedTaskSet.has(`${userId}_${task.taskId}`)
     }));
+    const completedCount = tasks.filter((t) => t.isCompleted).length;
+    const progressPercent = tasks.length > 0 ? Math.round((completedCount / tasks.length) * 100) : 0;
+    const currentStage = tasks.find((t) => t.isCurrentStage) || tasks[0] || null;
+    const safeSowing = targetSowing || new Date().toISOString().split("T")[0];
 
     return res.status(200).json({
       success: true,
+      source: "official_dataset",
       crop: targetCrop,
-      sowingDate: targetSowing || new Date().toISOString().split("T")[0],
+      cropKey: tasks[0]?.cropKey || "cotton",
+      sowingDate: safeSowing,
       totalTasks: tasks.length,
-      completedCount: tasks.filter(t => t.isCompleted).length,
+      completedCount,
+      progressPercent,
+      currentStage,
+      majorCrops: MAJOR_CALENDAR_CROPS,
       tasks,
       data: {
         crop: targetCrop,
+        majorCrops: MAJOR_CALENDAR_CROPS,
+        progressPercent,
+        currentStage,
         tasks
       }
     });
@@ -61,7 +73,8 @@ export const toggleCalendarTask = (req, res) => {
     }
 
     const mark = typeof completed === "boolean" ? completed : Boolean(isCompleted);
-    const key = `${req.user._id}_${taskId}`;
+    const userId = req.user?._id || "guest";
+    const key = `${userId}_${taskId}`;
     if (mark) {
       completedTaskSet.add(key);
     } else {
