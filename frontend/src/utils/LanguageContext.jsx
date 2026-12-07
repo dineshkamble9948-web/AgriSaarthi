@@ -42,8 +42,14 @@ export function LanguageProvider({ children }) {
     return TRANSLATIONS[lang]?.[key] || TRANSLATIONS.en?.[key] || key;
   }, [lang]);
 
+  const tx = useCallback((enText, knText, hiText) => {
+    if (lang === "kn") return knText || enText;
+    if (lang === "hi") return hiText || enText;
+    return enText;
+  }, [lang]);
+
   return (
-    <LanguageContext.Provider value={{ lang, setLang, toggleLanguage, t, supportedLanguages: SUPPORTED_LANGUAGES }}>
+    <LanguageContext.Provider value={{ lang, setLang, toggleLanguage, t, tx, supportedLanguages: SUPPORTED_LANGUAGES }}>
       {children}
     </LanguageContext.Provider>
   );
@@ -57,7 +63,8 @@ export function useLanguage() {
       setLang: () => {},
       toggleLanguage: () => {},
       supportedLanguages: SUPPORTED_LANGUAGES,
-      t: (key) => TRANSLATIONS.en?.[key] || key
+      t: (key) => TRANSLATIONS.en?.[key] || key,
+      tx: (enText) => enText
     };
   }
   return context;

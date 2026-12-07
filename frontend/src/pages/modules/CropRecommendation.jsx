@@ -3,6 +3,7 @@ import { CheckCircle2, Landmark, LocateFixed, Sparkles, Sprout } from "lucide-re
 import api from "../../services/api";
 import ModuleLayout from "../../components/ModuleLayout";
 import CropResultCards from "../../components/CropResultCards";
+import { useLanguage } from "../../utils/LanguageContext";
 
 const KARNATAKA_DISTRICTS_LIST = [
   "Raichur", "Bengaluru Urban", "Bengaluru Rural", "Mysuru", "Belagavi",
@@ -11,6 +12,7 @@ const KARNATAKA_DISTRICTS_LIST = [
 ];
 
 export default function CropRecommendation({ farm }) {
+  const { tx } = useLanguage();
   const [districts, setDistricts] = useState(KARNATAKA_DISTRICTS_LIST);
   const [selectedDistrict, setSelectedDistrict] = useState(() => (
     farm?.district && KARNATAKA_DISTRICTS_LIST.includes(farm.district) ? farm.district : "Raichur"
@@ -183,16 +185,16 @@ export default function CropRecommendation({ farm }) {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px" }}>
             <div>
               <h3 style={{ margin: "0 0 4px 0", color: "#166534", display: "flex", alignItems: "center", gap: "8px" }}>
-                <Sprout size={20} color="#16a34a" aria-hidden="true" /> Karnataka Crop Suitability Inputs
+                <Sprout size={20} color="#16a34a" aria-hidden="true" /> {tx("Karnataka Crop Suitability Inputs", "ಕರ್ನಾಟಕ ಬೆಳೆ ಸೂಕ್ತತೆ ವಿವರಗಳು", "फसल उपयुक्तता विवरण")}
               </h3>
-              <p style={{ margin: 0, fontSize: "12px", color: "#6b7280" }}>Backed by Random Forest ML + DAC&amp;FW Soil Benchmarks.</p>
+              <p style={{ margin: 0, fontSize: "12px", color: "#6b7280" }}>{tx("Backed by Random Forest ML + DAC&FW Soil Benchmarks.", "ಎಐ ಮಾದರಿ ಮತ್ತು ಸರ್ಕಾರಿ ಮಣ್ಣಿನ ಮಾನದಂಡಗಳನ್ನು ಆಧರಿಸಿದೆ.", "एआई मॉडल और सरकारी मृदा मानकों पर आधारित।")}</p>
             </div>
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               <button type="button" onClick={() => setShowAgroZones(!showAgroZones)} className="secondary-button">
-                <Landmark size={14} aria-hidden="true" /> {showAgroZones ? "Hide Zones" : "10 Agro-Climatic Zones"}
+                <Landmark size={14} aria-hidden="true" /> {showAgroZones ? tx("Hide Zones", "ವಲಯಗಳನ್ನು ಮರೆಮಾಡಿ", "ज़ोन छिपाएँ") : tx("10 Agro-Climatic Zones", "೧೦ ಕೃಷಿ-ಹವಾಮಾನ ವಲಯಗಳು", "10 कृषि-जलवायु क्षेत्र")}
               </button>
               <button type="button" onClick={detectLocation} disabled={detectingLocation} className="secondary-button">
-                <LocateFixed size={14} aria-hidden="true" /> {detectingLocation ? "Detecting..." : "Detect Location"}
+                <LocateFixed size={14} aria-hidden="true" /> {detectingLocation ? tx("Detecting...", "ಪತ್ತೆಹಚ್ಚಲಾಗುತ್ತಿದೆ...", "खोज रहा है...") : tx("Detect Location", "ಸ್ಥಳ ಪತ್ತೆಹಚ್ಚಿ", "स्थान पहचानें")}
               </button>
             </div>
           </div>
@@ -223,17 +225,17 @@ export default function CropRecommendation({ farm }) {
           )}
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "10px" }}>
-            <label>District
+            <label>{tx("District", "ಜಿಲ್ಲೆ", "जिला")}
               <select value={selectedDistrict} onChange={(e) => setSelectedDistrict(e.target.value)}>
                 {districts.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
             </label>
-            <label>Taluk / Hobli
+            <label>{tx("Taluk / Hobli", "ತಾಲೂಕು / ಹೋಬಳಿ", "तालुका / क्षेत्र")}
               <select value={selectedTaluk} onChange={(e) => setSelectedTaluk(e.target.value)}>
                 {taluks.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </label>
-            <label>Season
+            <label>{tx("Season", "ಋತು", "मौसम")}
               <select value={season} onChange={(e) => setSeason(e.target.value)}>
                 <option value="Kharif">Kharif</option>
                 <option value="Rabi">Rabi</option>
@@ -244,30 +246,30 @@ export default function CropRecommendation({ farm }) {
 
           <div style={{ display: "flex", gap: "8px" }}>
             <button type="button" onClick={() => setDataSource("benchmark")} className={dataSource === "benchmark" ? "primary-button" : "secondary-button"} style={{ flex: 1 }}>
-              Use District Benchmark
+              {tx("Use District Benchmark", "ಜಿಲ್ಲಾ ಮಾನದಂಡ ಬಳಸಿ", "जिला मानक उपयोग करें")}
             </button>
             <button type="button" onClick={() => setDataSource("custom")} className={dataSource === "custom" ? "primary-button" : "secondary-button"} style={{ flex: 1 }}>
-              Enter Soil Health Card
+              {tx("Enter Soil Health Card", "ಮಣ್ಣು ಆರೋಗ್ಯ ಕಾರ್ಡ್ ನಮೂದಿಸಿ", "मृदा कार्ड मान दर्ज करें")}
             </button>
           </div>
 
           <div className="module-form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))" }}>
-            <label>Nitrogen (N kg/ha)<input type="number" step="0.1" min="0" max="400" value={form.N} onChange={(e) => setForm({ ...form, N: e.target.value })} required /></label>
-            <label>Phosphorus (P kg/ha)<input type="number" step="0.1" min="0" max="200" value={form.P} onChange={(e) => setForm({ ...form, P: e.target.value })} required /></label>
-            <label>Potassium (K kg/ha)<input type="number" step="0.1" min="0" max="300" value={form.K} onChange={(e) => setForm({ ...form, K: e.target.value })} required /></label>
-            <label>Soil pH<input type="number" step="0.1" min="0" max="14" value={form.ph} onChange={(e) => setForm({ ...form, ph: e.target.value })} required /></label>
-            <label>Rainfall (mm)<input type="number" step="1" min="0" max="5000" value={form.rainfall} onChange={(e) => setForm({ ...form, rainfall: e.target.value })} required /></label>
-            <label>Temperature (°C)<input type="number" step="0.5" min="-10" max="60" value={form.temperature} onChange={(e) => setForm({ ...form, temperature: e.target.value })} required /></label>
-            <label>Humidity (%)<input type="number" step="1" min="0" max="100" value={form.humidity} onChange={(e) => setForm({ ...form, humidity: e.target.value })} required /></label>
+            <label>{tx("Nitrogen (N kg/ha)", "ಸಾರಜನಕ (N kg/ha)", "नाइट्रोजन (N kg/ha)")}<input type="number" step="0.1" min="0" max="400" value={form.N} onChange={(e) => setForm({ ...form, N: e.target.value })} required /></label>
+            <label>{tx("Phosphorus (P kg/ha)", "ರಂಜಕ (P kg/ha)", "फास्फोरस (P kg/ha)")}<input type="number" step="0.1" min="0" max="200" value={form.P} onChange={(e) => setForm({ ...form, P: e.target.value })} required /></label>
+            <label>{tx("Potassium (K kg/ha)", "ಪೊಟ್ಯಾಶ್ (K kg/ha)", "पोटाश (K kg/ha)")}<input type="number" step="0.1" min="0" max="300" value={form.K} onChange={(e) => setForm({ ...form, K: e.target.value })} required /></label>
+            <label>{tx("Soil pH", "ಮಣ್ಣಿನ pH", "मिट्टी का pH")}<input type="number" step="0.1" min="0" max="14" value={form.ph} onChange={(e) => setForm({ ...form, ph: e.target.value })} required /></label>
+            <label>{tx("Rainfall (mm)", "ಮಳೆ (mm)", "वर्षा (mm)")}<input type="number" step="1" min="0" max="5000" value={form.rainfall} onChange={(e) => setForm({ ...form, rainfall: e.target.value })} required /></label>
+            <label>{tx("Temperature (°C)", "ತಾಪಮಾನ (°C)", "तापमान (°C)")}<input type="number" step="0.5" min="-10" max="60" value={form.temperature} onChange={(e) => setForm({ ...form, temperature: e.target.value })} required /></label>
+            <label>{tx("Humidity (%)", "ಆರ್ದ್ರತೆ (%)", "नमी (%)")}<input type="number" step="1" min="0" max="100" value={form.humidity} onChange={(e) => setForm({ ...form, humidity: e.target.value })} required /></label>
           </div>
 
           <div style={{ fontSize: "11px", color: "#475569", background: "#f8fafc", padding: "8px 12px", borderRadius: "6px" }}>
-            Micronutrients ({selectedDistrict}): OC {micronutrients.organic_carbon}% · Zn {micronutrients.zinc} ppm · B {micronutrients.boron} ppm · S {micronutrients.sulphur} ppm
+            {tx("Micronutrients", "ಸೂಕ್ಷ್ಮ ಪೋಷಕಾಂಶಗಳು", "सूक्ष्म पोषक तत्व")} ({selectedDistrict}): OC {micronutrients.organic_carbon}% · Zn {micronutrients.zinc} ppm · B {micronutrients.boron} ppm · S {micronutrients.sulphur} ppm
           </div>
 
           <button type="submit" className="primary-button" disabled={loading}>
             <Sparkles size={16} aria-hidden="true" />
-            {loading ? "Evaluating ML & agronomic models..." : "Get Location-Aware Crop Recommendations"}
+            {loading ? tx("Evaluating ML & agronomic models...", "ಬೆಳೆ ಶಿಫಾರಸು ಲೆಕ್ಕಹಾಕಲಾಗುತ್ತಿದೆ...", "मॉडल गणना चल रही है...") : tx("Get Location-Aware Crop Recommendations", "ಸ್ಥಳಾಧಾರಿತ ಬೆಳೆ ಶಿಫಾರಸು ಪಡೆಯಿರಿ", "स्थान-आधारित फसल सुझाव प्राप्त करें")}
           </button>
         </form>
 

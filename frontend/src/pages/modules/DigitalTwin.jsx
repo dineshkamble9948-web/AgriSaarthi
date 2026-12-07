@@ -32,6 +32,7 @@ import {
 import api from "../../services/api";
 import FarmLocationMap from "../../components/FarmLocationMap";
 import FarmSetup from "../FarmSetup";
+import { useLanguage } from "../../utils/LanguageContext";
 import {
   calculatePolygonAreaSquareMeters,
   createDefaultBoundaryBox,
@@ -97,6 +98,7 @@ function MetricCard({ icon: Icon, label, value, detail, tone = "" }) {
 }
 
 function PlotEditor({ farm, plot, onCancel, onSaved }) {
+  const { tx } = useLanguage();
   const [form, setForm] = useState(() => ({
     plotName: plot?.plotName || "",
     currentCrop: plot?.currentCrop || "",
@@ -245,29 +247,32 @@ function PlotEditor({ farm, plot, onCancel, onSaved }) {
   return (
     <form className="twin-editor-card" onSubmit={handleSubmit}>
       <div className="twin-section-heading">
-        <div><h3>{plot ? "Edit plot" : "Add a plot"}</h3><p>Set a plot center or map its boundary.</p></div>
+        <div>
+          <h3>{plot ? tx("Edit plot", "ಪ್ಲಾಟ್ ತಿದ್ದುಪಡಿ", "प्लॉट संपादित करें") : tx("Add a plot", "ಪ್ಲಾಟ್ ಸೇರಿಸಿ", "प्लॉट जोड़ें")}</h3>
+          <p>{tx("Set a plot center or map its boundary.", "ಪ್ಲಾಟ್ ಕೇಂದ್ರವನ್ನು ಹೊಂದಿಸಿ ಅಥವಾ ಗಡಿ ಗುರುತಿಸಿ.", "प्लॉट का केंद्र सेट करें या सीमा चिह्नित करें।")}</p>
+        </div>
         <button type="button" className="twin-icon-button" onClick={onCancel} aria-label="Close plot editor">×</button>
       </div>
       <div className="twin-form-grid">
-        <label>Plot name<input value={form.plotName} onChange={(event) => setForm({ ...form, plotName: event.target.value })} required /></label>
-        <label>Current crop<input value={form.currentCrop} onChange={(event) => setForm({ ...form, currentCrop: event.target.value })} placeholder="Optional" /></label>
-        <label>Area<input type="number" min="0.01" step="any" value={form.area} onChange={(event) => setForm({ ...form, area: event.target.value })} required /></label>
-        <label>Area unit
+        <label>{tx("Plot name", "ಪ್ಲಾಟ್ ಹೆಸರು", "प्लॉट का नाम")}<input value={form.plotName} onChange={(event) => setForm({ ...form, plotName: event.target.value })} required /></label>
+        <label>{tx("Current crop", "ಪ್ರಸ್ತುತ ಬೆಳೆ", "वर्तमान फसल")}<input value={form.currentCrop} onChange={(event) => setForm({ ...form, currentCrop: event.target.value })} placeholder={tx("Optional", "ಐಚ್ಛಿಕ", "वैकल्पिक")} /></label>
+        <label>{tx("Area", "ವಿಸ್ತೀರ್ಣ", "क्षेत्रफल")}<input type="number" min="0.01" step="any" value={form.area} onChange={(event) => setForm({ ...form, area: event.target.value })} required /></label>
+        <label>{tx("Area unit", "ವಿಸ್ತೀರ್ಣದ ಘಟಕ", "क्षेत्रफल इकाई")}
           <select value={form.areaUnit} onChange={(event) => setForm({
             ...form,
             areaUnit: event.target.value,
             area: areaFromBoundary(event.target.value) || form.area
           })}>
-            <option value="acres">Acres</option><option value="hectares">Hectares</option>
+            <option value="acres">{tx("Acres", "ಎಕರೆ", "एकड़")}</option><option value="hectares">{tx("Hectares", "ಹೆಕ್ಟೇರ್", "हेक्टेयर")}</option>
           </select>
         </label>
-        <label>Irrigation type
+        <label>{tx("Irrigation type", "ನೀರಾವರಿ ಪ್ರಕಾರ", "सिंचाई प्रकार")}
           <select value={form.irrigationType} onChange={(event) => setForm({ ...form, irrigationType: event.target.value })}>
             {["Unknown", "Drip", "Sprinkler", "Flood", "Rainfed", "Other"].map((item) => <option key={item}>{item}</option>)}
           </select>
         </label>
-        <label>Latitude<input type="number" min="-90" max="90" step="any" value={form.latitude} onChange={(event) => setForm({ ...form, latitude: event.target.value })} /></label>
-        <label>Longitude<input type="number" min="-180" max="180" step="any" value={form.longitude} onChange={(event) => setForm({ ...form, longitude: event.target.value })} /></label>
+        <label>{tx("Latitude", "ಅಕ್ಷಾಂಶ", "अक्षांश")}<input type="number" min="-90" max="90" step="any" value={form.latitude} onChange={(event) => setForm({ ...form, latitude: event.target.value })} /></label>
+        <label>{tx("Longitude", "ರೇಖಾಂಶ", "देशांतर")}<input type="number" min="-180" max="180" step="any" value={form.longitude} onChange={(event) => setForm({ ...form, longitude: event.target.value })} /></label>
       </div>
       <FarmLocationMap
         center={form.latitude !== "" && form.longitude !== "" ? [Number(form.latitude), Number(form.longitude)] : null}
@@ -284,7 +289,7 @@ function PlotEditor({ farm, plot, onCancel, onSaved }) {
       />
       <div className="twin-editor-actions">
         <button type="button" className="secondary-button" onClick={handleQuickPlotBox}>
-          Quick 4-corner box
+          {tx("Quick 4-corner box", "ತ್ವರಿತ 4-ಮೂಲೆ ಪೆಟ್ಟಿಗೆ", "त्वरित 4-कोने बॉक्स")}
         </button>
         <button type="button" className="secondary-button" onClick={() => {
           if (drawing) {
@@ -294,11 +299,15 @@ function PlotEditor({ farm, plot, onCancel, onSaved }) {
             setDrawing(true);
           }
         }}>
-          {drawing ? "Stop drawing" : boundaryPoints.length ? "Redraw boundary" : "Draw boundary"}
+          {drawing
+            ? tx("Stop drawing", "ಚಿತ್ರಿಸುವುದನ್ನು ನಿಲ್ಲಿಸಿ", "ड्राइंग रोकें")
+            : boundaryPoints.length
+              ? tx("Redraw boundary", "ಗಡಿ ಮರುರಚಿಸಿ", "सीमा फिर से बनाएं")
+              : tx("Draw boundary", "ಗಡಿ ಎಳೆಯಿರಿ", "सीमा बनाएं")}
         </button>
         {drawing && (
           <button type="button" className="secondary-button" onClick={handleFinishDrawing}>
-            Finish boundary
+            {tx("Finish boundary", "ಗಡಿ ಪೂರ್ಣಗೊಳಿಸಿ", "सीमा पूर्ण करें")}
           </button>
         )}
         {hasCrossingLines && (
@@ -308,26 +317,27 @@ function PlotEditor({ farm, plot, onCancel, onSaved }) {
             onClick={handleAutoFixCrossing}
             style={{ background: "#dc2626", color: "#ffffff", borderColor: "#dc2626" }}
           >
-            Fix crossing lines
+            {tx("Fix crossing lines", "ಅಡ್ಡಗೆರೆ ಸರಿಪಡಿಸಿ", "क्रॉस लाइन ठीक करें")}
           </button>
         )}
         {boundaryPoints.length > 0 && (
           <button type="button" className="secondary-button" onClick={() => setBoundaryPoints((points) => points.slice(0, -1))}>
-            Undo point
+            {tx("Undo point", "ಬಿಂದು ಹಿಂಪಡೆಯಿರಿ", "बिंदु पूर्ववत करें")}
           </button>
         )}
-        <span className="twin-muted">Mapped area: {formatNumber(areaSquareMeters / SQUARE_METERS_PER_ACRE, 2)} acres</span>
+        <span className="twin-muted">{tx("Mapped area:", "ಗುರುತಿಸಿದ ವಿಸ್ತೀರ್ಣ:", "चिह्नित क्षेत्रफल:")} {formatNumber(areaSquareMeters / SQUARE_METERS_PER_ACRE, 2)} {tx("acres", "ಎಕರೆ", "एकड़")}</span>
       </div>
       {error && <div className="auth-error" role="alert">{error}</div>}
       <div className="twin-editor-actions">
-        <button type="button" className="secondary-button" onClick={onCancel}>Cancel</button>
-        <button type="submit" className="primary-button" disabled={saving}>{saving ? "Saving..." : "Save plot"}</button>
+        <button type="button" className="secondary-button" onClick={onCancel}>{tx("Cancel", "ರದ್ದುಮಾಡಿ", "रद्द करें")}</button>
+        <button type="submit" className="primary-button" disabled={saving}>{saving ? tx("Saving...", "ಉಳಿಸಲಾಗುತ್ತಿದೆ...", "सहेजा जा रहा है...") : tx("Save plot", "ಪ್ಲಾಟ್ ಉಳಿಸಿ", "प्लॉट सहेजें")}</button>
       </div>
     </form>
   );
 }
 
 function CropCycleEditor({ farm, plotId, onCancel, onSaved }) {
+  const { tx } = useLanguage();
   const [form, setForm] = useState({
     cropName: "",
     cropVariety: "",
@@ -358,20 +368,20 @@ function CropCycleEditor({ farm, plotId, onCancel, onSaved }) {
   return (
     <form className="twin-editor-card" onSubmit={handleSubmit}>
       <div className="twin-section-heading">
-        <div><h3>Register crop cycle</h3><p>Stage estimates use these farmer-entered dates.</p></div>
+        <div><h3>{tx("Register crop cycle", "ಬೆಳೆ ಚಕ್ರ ದಾಖಲಿಸಿ", "फसल चक्र दर्ज करें")}</h3><p>{tx("Stage estimates use these farmer-entered dates.", "ಹಂತಗಳ ಅಂದಾಜು ರೈತರು ನಮೂದಿಸಿದ ದಿನಾಂಕಗಳನ್ನು ಬಳಸುತ್ತದೆ.", "चरण का अनुमान किसान द्वारा दर्ज तारीखों पर आधारित है।")}</p></div>
         <button type="button" className="twin-icon-button" onClick={onCancel} aria-label="Close crop form">×</button>
       </div>
       <div className="twin-form-grid">
-        <label>Crop name<input value={form.cropName} onChange={(event) => setForm({ ...form, cropName: event.target.value })} required /></label>
-        <label>Variety<input value={form.cropVariety} onChange={(event) => setForm({ ...form, cropVariety: event.target.value })} /></label>
-        <label>Sowing date<input type="date" value={form.sowingDate} onChange={(event) => setForm({ ...form, sowingDate: event.target.value })} required /></label>
-        <label>Expected harvest<input type="date" value={form.expectedHarvestDate} onChange={(event) => setForm({ ...form, expectedHarvestDate: event.target.value })} required /></label>
-        <label>Irrigation method<input value={form.irrigationMethod} onChange={(event) => setForm({ ...form, irrigationMethod: event.target.value })} placeholder="Optional" /></label>
+        <label>{tx("Crop name", "ಬೆಳೆಯ ಹೆಸರು", "फसल का नाम")}<input value={form.cropName} onChange={(event) => setForm({ ...form, cropName: event.target.value })} required /></label>
+        <label>{tx("Variety", "ತಳಿ", "किस्म")}<input value={form.cropVariety} onChange={(event) => setForm({ ...form, cropVariety: event.target.value })} /></label>
+        <label>{tx("Sowing date", "ಬಿತ್ತನೆ ದಿನಾಂಕ", "बुवाई की तारीख")}<input type="date" value={form.sowingDate} onChange={(event) => setForm({ ...form, sowingDate: event.target.value })} required /></label>
+        <label>{tx("Expected harvest", "ನಿರೀಕ್ಷಿತ ಕೊಯ್ಲು", "अपेक्षित कटाई")}<input type="date" value={form.expectedHarvestDate} onChange={(event) => setForm({ ...form, expectedHarvestDate: event.target.value })} required /></label>
+        <label>{tx("Irrigation method", "ನೀರಾವರಿ ವಿಧಾನ", "सिंचाई विधि")}<input value={form.irrigationMethod} onChange={(event) => setForm({ ...form, irrigationMethod: event.target.value })} placeholder={tx("Optional", "ಐಚ್ಛಿಕ", "वैकल्पिक")} /></label>
       </div>
       {error && <div className="auth-error" role="alert">{error}</div>}
       <div className="twin-editor-actions">
-        <button type="button" className="secondary-button" onClick={onCancel}>Cancel</button>
-        <button type="submit" className="primary-button" disabled={saving}>{saving ? "Saving..." : "Save crop cycle"}</button>
+        <button type="button" className="secondary-button" onClick={onCancel}>{tx("Cancel", "ರದ್ದುಮಾಡಿ", "रद्द करें")}</button>
+        <button type="submit" className="primary-button" disabled={saving}>{saving ? tx("Saving...", "ಉಳಿಸಲಾಗುತ್ತಿದೆ...", "सहेजा जा रहा है...") : tx("Save crop cycle", "ಬೆಳೆ ಚಕ್ರ ಉಳಿಸಿ", "फसल चक्र सहेजें")}</button>
       </div>
     </form>
   );
@@ -382,6 +392,7 @@ const areaLabel = (farm) => (
 );
 
 function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated, setActivePage }) {
+  const { tx } = useLanguage();
   const [farms, setFarms] = useState(initialFarm ? [initialFarm] : []);
   const [selectedFarmId, setSelectedFarmId] = useState(initialFarm?._id || "");
   const [farmsLoading, setFarmsLoading] = useState(true);
@@ -630,7 +641,7 @@ function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated, setActivePage 
   };
 
   if (!selectedFarm && farmsLoading) {
-    return <div className="panel twin-loading"><RefreshCw className="twin-spin" size={18} /> Loading farms...</div>;
+    return <div className="panel twin-loading"><RefreshCw className="twin-spin" size={18} /> {tx("Loading farms...", "ಜಮೀನುಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...", "खेत लोड हो रहे हैं...")}</div>;
   }
   if (!selectedFarm) {
     return (
@@ -638,10 +649,10 @@ function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated, setActivePage 
         {farmsError && <div className="twin-error" role="alert">{farmsError}</div>}
         <div className="panel twin-empty">
           <MapPin size={28} />
-          <h2>No farms are registered</h2>
-          <p>Add a farm to start its location-aware Digital Twin. You may enter coordinates manually and do not have to share device location.</p>
+          <h2>{tx("No farms are registered", "ಯಾವುದೇ ಜಮೀನುಗಳು ನೋಂದಾಯಿಸಲ್ಪಟ್ಟಿಲ್ಲ", "कोई खेत पंजीकृत नहीं है")}</h2>
+          <p>{tx("Add a farm to start its location-aware Digital Twin. You may enter coordinates manually and do not have to share device location.", "ಸ್ಥಳ-ಆಧಾರಿತ ಡಿಜಿಟಲ್ ಟ್ವಿನ್ ಪ್ರಾರಂಭಿಸಲು ಜಮೀನನ್ನು ಸೇರಿಸಿ.", "स्थान-आधारित डिजिटल ट्विन शुरू करने के लिए एक खेत जोड़ें।")}</p>
           <button className="primary-button" onClick={() => setEditor({ mode: "create" })}>
-            <Plus size={16} /> Add farm
+            <Plus size={16} /> {tx("Add farm", "ಜಮೀನು ಸೇರಿಸಿ", "खेत जोड़ें")}
           </button>
         </div>
         {editor && (
@@ -663,12 +674,12 @@ function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated, setActivePage 
     <div className="digital-twin">
       <section className="twin-toolbar panel">
         <div>
-          <span className="welcome-label">FARM MONITORING</span>
-          <h2>Your Digital Twin</h2>
-          <p>External data is shown with its source; unavailable inputs stay unavailable.</p>
+          <span className="welcome-label">{tx("FARM MONITORING", "ಜಮೀನು ಮೇಲ್ವಿಚಾರಣೆ", "खेत निगरानी")}</span>
+          <h2>{tx("Your Digital Twin", "ನಿಮ್ಮ ಡಿಜಿಟಲ್ ಟ್ವಿನ್", "आपका डिजिटल ट्विन")}</h2>
+          <p>{tx("External data is shown with its source; unavailable inputs stay unavailable.", "ಬಾಹ್ಯ ದತ್ತಾಂಶವನ್ನು ಅದರ ಮೂಲದೊಂದಿಗೆ ತೋರಿಸಲಾಗುತ್ತದೆ.", "बाहरी डेटा उसके स्रोत के साथ दिखाया जाता है।")}</p>
         </div>
         <div className="twin-toolbar-actions">
-          <label className="twin-select-label">Farm
+          <label className="twin-select-label">{tx("Farm", "ಜಮೀನು", "खेत")}
             <select value={selectedFarmId} onChange={(event) => {
               setSelectedFarmId(event.target.value);
               setSelectedPlotId("");
@@ -680,10 +691,10 @@ function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated, setActivePage 
             </select>
           </label>
           <button type="button" className="secondary-button" onClick={() => setEditor({ mode: "edit", farm: selectedFarm })}>
-            Edit farm
+            {tx("Edit farm", "ಜಮೀನು ತಿದ್ದುಪಡಿ", "खेत संपादित करें")}
           </button>
           <button type="button" className="primary-button" onClick={() => setEditor({ mode: "create" })}>
-            <Plus size={15} /> Add farm
+            <Plus size={15} /> {tx("Add farm", "ಜಮೀನು ಸೇರಿಸಿ", "खेत जोड़ें")}
           </button>
           <button
             type="button"
@@ -704,33 +715,33 @@ function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated, setActivePage 
       {farmsError && <div className="twin-error" role="alert">{farmsError}</div>}
 
       <section className="twin-metric-grid">
-        <MetricCard icon={MapPin} label="Farm location" value={selectedFarm.location || "Unavailable"} detail={
+        <MetricCard icon={MapPin} label={tx("Farm location", "ಜಮೀನಿನ ಸ್ಥಳ", "खेत का स्थान")} value={selectedFarm.location || tx("Unavailable", "ಲಭ್ಯವಿಲ್ಲ", "उपलब्ध नहीं")} detail={
           selectedFarm.latitude != null && selectedFarm.longitude != null
             ? `${formatNumber(Number(selectedFarm.latitude), 5)}, ${formatNumber(Number(selectedFarm.longitude), 5)}`
-            : "No coordinates saved"
+            : tx("No coordinates saved", "ನಿರ್ದೇಶಾಂಕಗಳು ಉಳಿಸಲಾಗಿಲ್ಲ", "कोई निर्देशांक सहेजा नहीं गया")
         } />
-        <MetricCard icon={Ruler} label="Total farm area" value={areaLabel(selectedFarm)} detail={data.plots.length ? `${data.plots.length} plots recorded` : "Farm profile"} />
-        <MetricCard icon={Sprout} label="Current crop" value={currentCropCycle?.cropName || selectedPlot?.currentCrop || "Not recorded"} detail={currentCropCycle?.cropVariety || selectedPlot?.plotName || "Add a crop cycle"} />
-        <MetricCard icon={Cloud} label="Current weather" value={weather?.current?.temperatureC == null ? "Unavailable" : `${formatNumber(weather.current.temperatureC)}°C`} detail={weather?.current?.condition?.description || errors.weather || "Weather source unavailable"} tone={weather ? "blue" : "muted"} />
-        <MetricCard icon={Droplets} label="Soil health" value={Number.isFinite(soilPh) ? `pH ${formatNumber(soilPh, 2)}` : "Unavailable"} detail={latestSoilAssessment ? `${latestSoilAssessment.source === "SoilGrids" ? "Modelled estimate" : "Laboratory report"} · ${formatDate(latestSoilAssessment.retrievedAt || latestSoilAssessment.createdAt)}` : errors.soilHistory || "No linked soil report"} />
-        <MetricCard icon={Leaf} label="Vegetation health" value={satellite ? `${formatNumber(satellite.latestNDVI, 2)} · ${satellite.classification}` : "Unavailable"} detail={satellite ? `Sentinel-2 · ${formatDate(satellite.latestObservation)}` : errors.satellite || "Satellite data unavailable"} tone={satellite?.classification || "muted"} />
-        <MetricCard icon={Wheat} label="Crop growth stage" value={cropStage || "Unavailable"} detail={currentCropCycle?.stageSource === "farmer-updated" ? "Farmer-updated" : currentCropCycle ? "Estimated from farmer-entered dates" : "No crop cycle"} />
-        <MetricCard icon={Droplets} label="Irrigation status" value={data.irrigation?.status || "Insufficient data"} detail={data.irrigation?.recommendedTiming || errors.irrigation || "Guidance unavailable"} />
-        <MetricCard icon={Sprout} label="Farm health overview" value={satellite ? "Monitoring available" : "Data limited"} detail={healthSummary} tone={satellite?.classification || "muted"} />
+        <MetricCard icon={Ruler} label={tx("Total farm area", "ಒಟ್ಟು ಜಮೀನು ವಿಸ್ತೀರ್ಣ", "कुल खेत क्षेत्रफल")} value={areaLabel(selectedFarm)} detail={data.plots.length ? `${data.plots.length} ${tx("plots recorded", "ಪ್ಲಾಟ್‌ಗಳು ದಾಖಲಾಗಿವೆ", "प्लॉट दर्ज")}` : tx("Farm profile", "ಜಮೀನು ವಿವರ", "खेत प्रोफ़ाइल")} />
+        <MetricCard icon={Sprout} label={tx("Current crop", "ಪ್ರಸ್ತುತ ಬೆಳೆ", "वर्तमान फसल")} value={currentCropCycle?.cropName || selectedPlot?.currentCrop || tx("Not recorded", "ದಾಖಲಾಗಿಲ್ಲ", "दर्ज नहीं")} detail={currentCropCycle?.cropVariety || selectedPlot?.plotName || tx("Add a crop cycle", "ಬೆಳೆ ಚಕ್ರ ಸೇರಿಸಿ", "फसल चक्र जोड़ें")} />
+        <MetricCard icon={Cloud} label={tx("Current weather", "ಪ್ರಸ್ತುತ ಹವಾಮಾನ", "वर्तमान मौसम")} value={weather?.current?.temperatureC == null ? tx("Unavailable", "ಲಭ್ಯವಿಲ್ಲ", "उपलब्ध नहीं") : `${formatNumber(weather.current.temperatureC)}°C`} detail={weather?.current?.condition?.description || errors.weather || tx("Weather source unavailable", "ಹವಾಮಾನ ಮೂಲ ಲಭ್ಯವಿಲ್ಲ", "मौसम स्रोत अनुपलब्ध")} tone={weather ? "blue" : "muted"} />
+        <MetricCard icon={Droplets} label={tx("Soil health", "ಮಣ್ಣಿನ ಆರೋಗ್ಯ", "मिट्टी का स्वास्थ्य")} value={Number.isFinite(soilPh) ? `pH ${formatNumber(soilPh, 2)}` : tx("Unavailable", "ಲಭ್ಯವಿಲ್ಲ", "उपलब्ध नहीं")} detail={latestSoilAssessment ? `${latestSoilAssessment.source === "SoilGrids" ? tx("Modelled estimate", "ಮಾದರಿ ಅಂದಾಜು", "मॉडल अनुमान") : tx("Laboratory report", "ಪ್ರಯೋಗಾಲಯ ವರದಿ", "प्रयोगशाला रिपोर्ट")} · ${formatDate(latestSoilAssessment.retrievedAt || latestSoilAssessment.createdAt)}` : errors.soilHistory || tx("No linked soil report", "ಮಣ್ಣಿನ ವರದಿ ಲಿಂಕ್ ಆಗಿಲ್ಲ", "कोई मिट्टी रिपोर्ट लिंक नहीं")} />
+        <MetricCard icon={Leaf} label={tx("Vegetation health", "ಸಸ್ಯ ಆರೋಗ್ಯ", "वनस्पति स्वास्थ्य")} value={satellite ? `${formatNumber(satellite.latestNDVI, 2)} · ${satellite.classification}` : tx("Unavailable", "ಲಭ್ಯವಿಲ್ಲ", "उपलब्ध नहीं")} detail={satellite ? `Sentinel-2 · ${formatDate(satellite.latestObservation)}` : errors.satellite || tx("Satellite data unavailable", "ಉಪಗ್ರಹ ದತ್ತಾಂಶ ಲಭ್ಯವಿಲ್ಲ", "सैटेलाइट डेटा अनुपलब्ध")} tone={satellite?.classification || "muted"} />
+        <MetricCard icon={Wheat} label={tx("Crop growth stage", "ಬೆಳೆ ಬೆಳವಣಿಗೆಯ ಹಂತ", "फसल विकास चरण")} value={cropStage || tx("Unavailable", "ಲಭ್ಯವಿಲ್ಲ", "उपलब्ध नहीं")} detail={currentCropCycle?.stageSource === "farmer-updated" ? tx("Farmer-updated", "ರೈತರಿಂದ ನವೀಕರಿಸಲಾಗಿದೆ", "किसान द्वारा अपडेट") : currentCropCycle ? tx("Estimated from farmer-entered dates", "ರೈತರು ನೀಡಿದ ದಿನಾಂಕಗಳಿಂದ ಅಂದಾಜು", "किसान द्वारा दर्ज तारीखों से अनुमानित") : tx("No crop cycle", "ಬೆಳೆ ಚಕ್ರ ಇಲ್ಲ", "कोई फसल चक्र नहीं")} />
+        <MetricCard icon={Droplets} label={tx("Irrigation status", "ನೀರಾವರಿ ಸ್ಥಿತಿ", "सिंचाई स्थिति")} value={data.irrigation?.status || tx("Insufficient data", "ಸಾಕಷ್ಟು ದತ್ತಾಂಶವಿಲ್ಲ", "अपर्याप्त डेटा")} detail={data.irrigation?.recommendedTiming || errors.irrigation || tx("Guidance unavailable", "ಮಾರ್ಗದರ್ಶನ ಲಭ್ಯವಿಲ್ಲ", "सलाह उपलब्ध नहीं")} />
+        <MetricCard icon={Sprout} label={tx("Farm health overview", "ಜಮೀನು ಆರೋಗ್ಯ ಸಾರಾಂಶ", "खेत स्वास्थ्य सारांश")} value={satellite ? tx("Monitoring available", "ಮೇಲ್ವಿಚಾರಣೆ ಲಭ್ಯವಿದೆ", "निगरानी उपलब्ध है") : tx("Data limited", "ದತ್ತಾಂಶ ಸೀಮಿತವಾಗಿದೆ", "डेटा सीमित है")} detail={healthSummary} tone={satellite?.classification || "muted"} />
       </section>
 
       <section className="twin-main-grid">
         <div className="panel twin-map-panel">
           <div className="twin-section-heading">
-            <div><h3>Farm map</h3><p>{selectedFarm.village || selectedFarm.location}{selectedFarm.district ? ` · ${selectedFarm.district}` : ""}{selectedFarm.state ? ` · ${selectedFarm.state}` : ""}</p></div>
-            <label className="twin-select-label">Plot
+            <div><h3>{tx("Farm map", "ಜಮೀನು ನಕ್ಷೆ", "खेत का मानचित्र")}</h3><p>{selectedFarm.village || selectedFarm.location}{selectedFarm.district ? ` · ${selectedFarm.district}` : ""}{selectedFarm.state ? ` · ${selectedFarm.state}` : ""}</p></div>
+            <label className="twin-select-label">{tx("Plot", "ಪ್ಲಾಟ್", "प्लॉट")}
               <select value={selectedPlotId} onChange={(event) => {
                 setSelectedPlotId(event.target.value);
                 setData(EMPTY_TWIN_DATA);
                 setErrors({});
                 setDataLoading(true);
               }}>
-                <option value="">Entire farm</option>
+                <option value="">{tx("Entire farm", "ಸಂಪೂರ್ಣ ಜಮೀನು", "पूरा खेत")}</option>
                 {data.plots.map((plot) => <option key={plot._id} value={plot._id}>{plot.plotName}</option>)}
               </select>
             </label>
@@ -754,23 +765,23 @@ function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated, setActivePage 
             showHint={false}
           />
           <div className="twin-map-footer">
-            <span><i className="twin-map-legend farm" /> Farm boundary</span>
-            <span><i className="twin-map-legend plot" /> Plots (select on map)</span>
+            <span><i className="twin-map-legend farm" /> {tx("Farm boundary", "ಜಮೀನಿನ ಗಡಿ", "खेत की सीमा")}</span>
+            <span><i className="twin-map-legend plot" /> {tx("Plots (select on map)", "ಪ್ಲಾಟ್‌ಗಳು (ನಕ್ಷೆಯಲ್ಲಿ ಆಯ್ಕೆಮಾಡಿ)", "प्लॉट (मानचित्र पर चुनें)")}</span>
             <button type="button" className="secondary-button" onClick={() => setPlotEditor({ mode: "create" })}>
-              <Plus size={14} /> Add plot
+              <Plus size={14} /> {tx("Add plot", "ಪ್ಲಾಟ್ ಸೇರಿಸಿ", "प्लॉट जोड़ें")}
             </button>
             {selectedPlot && (
               <button type="button" className="secondary-button" onClick={() => setPlotEditor({ mode: "edit", plot: selectedPlot })}>
-                Edit plot
+                {tx("Edit plot", "ಪ್ಲಾಟ್ ತಿದ್ದುಪಡಿ", "प्लॉट संपादित करें")}
               </button>
             )}
           </div>
-          {data.plots.length === 0 && <p className="twin-muted">No plots are recorded yet. Add a plot and optionally draw its boundary.</p>}
+          {data.plots.length === 0 && <p className="twin-muted">{tx("No plots are recorded yet. Add a plot and optionally draw its boundary.", "ಇನ್ನೂ ಯಾವುದೇ ಪ್ಲಾಟ್‌ಗಳು ದಾಖಲಾಗಿಲ್ಲ. ಹೊಸ ಪ್ಲಾಟ್ ಸೇರಿಸಿ.", "अभी तक कोई प्लॉट दर्ज नहीं है। नया प्लॉट जोड़ें।")}</p>}
         </div>
 
         <div className="panel twin-vegetation-panel">
           <div className="twin-section-heading">
-            <div><h3>Vegetation monitoring</h3><p>Sentinel-2 L2A · NDVI estimates</p></div>
+            <div><h3>{tx("Vegetation monitoring", "ಸಸ್ಯವರ್ಗದ ಮೇಲ್ವಿಚಾರಣೆ", "वनस्पति निगरानी")}</h3><p>Sentinel-2 L2A · {tx("NDVI estimates", "NDVI ಅಂದಾಜುಗಳು", "NDVI अनुमान")}</p></div>
             {satellite?.classification && <span className={`twin-status-pill twin-tone-${satellite.classification}`}>{satellite.classification}</span>}
           </div>
           {satellite?.imagery?.status === "available" ? (
@@ -781,17 +792,17 @@ function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated, setActivePage 
           ) : (
             <div className="twin-unavailable">
               <Leaf size={22} />
-              <strong>Satellite imagery unavailable</strong>
-              <p>{satellite?.imagery?.message || errors.satellite || "Configure CDSE credentials and a valid farm area to retrieve satellite data."}</p>
+              <strong>{tx("Satellite imagery unavailable", "ಉಪಗ್ರಹ ಚಿತ್ರ ಲಭ್ಯವಿಲ್ಲ", "सैटेलाइट इमेजरी उपलब्ध नहीं है")}</strong>
+              <p>{satellite?.imagery?.message || errors.satellite || tx("Configure CDSE credentials and a valid farm area to retrieve satellite data.", "ಉಪಗ್ರಹ ದತ್ತಾಂಶವನ್ನು ಪಡೆಯಲು ಮಾನ್ಯ ಜಮೀನಿನ ವಿಸ್ತೀರ್ಣವನ್ನು ಹೊಂದಿಸಿ.", "सैटेलाइट डेटा प्राप्त करने के लिए मान्य खेत क्षेत्र सेट करें।")}</p>
             </div>
           )}
-          <p className="twin-data-note">{satellite?.classificationNote || "NDVI is a satellite-derived estimate; it is not a crop diagnosis."}</p>
+          <p className="twin-data-note">{satellite?.classificationNote || tx("NDVI is a satellite-derived estimate; it is not a crop diagnosis.", "NDVI ಉಪಗ್ರಹ ಆಧಾರಿತ ಅಂದಾಜು ಮಾತ್ರ.", "NDVI केवल उपग्रह आधारित अनुमान है।")}</p>
         </div>
       </section>
 
       <section className="twin-chart-grid">
         <div className="panel twin-chart-panel">
-          <div className="twin-section-heading"><div><h3>Weather snapshots</h3><p>Observed temperature and one-hour rainfall at each saved fetch time.</p></div></div>
+          <div className="twin-section-heading"><div><h3>{tx("Weather snapshots", "ಹವಾಮಾನ ದಾಖಲೆಗಳು", "मौसम स्नैपशॉट")}</h3><p>{tx("Observed temperature and one-hour rainfall at each saved fetch time.", "ಪ್ರತಿ ಸಮಯದಲ್ಲೂ ದಾಖಲಾದ ಉಷ್ಣಾಂಶ ಮತ್ತು ಮಳೆ.", "प्रत्येक सहेजे गए समय पर दर्ज तापमान और वर्षा।")}</p></div></div>
           {weatherChartData.length ? (
             <ResponsiveContainer width="100%" height={230}>
               <LineChart data={weatherChartData}>
@@ -808,7 +819,7 @@ function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated, setActivePage 
         </div>
 
         <div className="panel twin-chart-panel">
-          <div className="twin-section-heading"><div><h3>NDVI history</h3><p>Ten-day Sentinel-2 mean series; gaps are not interpolated.</p></div></div>
+          <div className="twin-section-heading"><div><h3>{tx("NDVI history", "NDVI ಇತಿಹಾಸ", "NDVI इतिहास")}</h3><p>{tx("Ten-day Sentinel-2 mean series; gaps are not interpolated.", "ಹತ್ತು ದಿನಗಳ Sentinel-2 ಸರಾಸರಿ ಶ್ರೇಣಿ.", "दस-दिवसीय Sentinel-2 औसत श्रृंखला।")}</p></div></div>
           {displayNdviChartData.length ? (
             <ResponsiveContainer width="100%" height={230}>
               <AreaChart data={displayNdviChartData}>
@@ -826,8 +837,8 @@ function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated, setActivePage 
       <section className="twin-detail-grid">
         <div className="panel">
           <div className="twin-section-heading">
-            <div><h3>Crop lifecycle</h3><p>Timeline estimated from farmer-entered dates unless a stage was manually updated.</p></div>
-            <button type="button" className="secondary-button" onClick={() => setShowCropEditor(true)}><Plus size={14} /> Add crop</button>
+            <div><h3>{tx("Crop lifecycle", "ಬೆಳೆ ಜೀವನ ಚಕ್ರ", "फसल जीवन चक्र")}</h3><p>{tx("Timeline estimated from farmer-entered dates unless a stage was manually updated.", "ರೈತರು ನಮೂದಿಸಿದ ದಿನಾಂಕಗಳ ಆಧಾರದ ವೇಳಾಪಟ್ಟಿ.", "किसान द्वारा दर्ज तारीखों पर आधारित समयरेखा।")}</p></div>
+            <button type="button" className="secondary-button" onClick={() => setShowCropEditor(true)}><Plus size={14} /> {tx("Add crop", "ಬೆಳೆ ಸೇರಿಸಿ", "फसल जोड़ें")}</button>
           </div>
           {currentCropCycle ? (
             <div className="twin-crop-detail">
@@ -856,20 +867,20 @@ function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated, setActivePage 
                 </>
               )}
               <div className="twin-stage-update">
-                <label>Growth stage
+                <label>{tx("Growth stage", "ಬೆಳವಣಿಗೆಯ ಹಂತ", "विकास चरण")}
                   <select
                     value={currentCropCycle.stageUpdatedManually ? currentCropCycle.growthStage : ""}
                     onChange={(event) => event.target.value && updateCropStage(currentCropCycle, event.target.value)}
                   >
-                    <option value="">Estimated: {currentCropCycle.currentStage}</option>
-                    {CROP_STAGES.map((stage) => <option key={stage} value={stage}>{stage} (set manually)</option>)}
+                    <option value="">{tx("Estimated:", "ಅಂದಾಜು:", "अनुमानित:")} {currentCropCycle.currentStage}</option>
+                    {CROP_STAGES.map((stage) => <option key={stage} value={stage}>{stage} ({tx("set manually", "ಕೈಯಾರೆ ಹೊಂದಿಸಿ", "मैनुअल सेट करें")})</option>)}
                   </select>
                 </label>
-                {currentCropCycle.stageUpdatedManually && <small>Farmer-updated stage</small>}
+                {currentCropCycle.stageUpdatedManually && <small>{tx("Farmer-updated stage", "ರೈತರಿಂದ ನವೀಕರಿಸಿದ ಹಂತ", "किसान द्वारा अपडेट चरण")}</small>}
               </div>
             </div>
           ) : (
-            <div className="twin-unavailable"><Sprout size={22} /><strong>No active crop cycle</strong><p>Register crop, sowing date, and expected harvest date to view the lifecycle.</p></div>
+            <div className="twin-unavailable"><Sprout size={22} /><strong>{tx("No active crop cycle", "ಯಾವುದೇ ಸಕ್ರಿಯ ಬೆಳೆ ಚಕ್ರವಿಲ್ಲ", "कोई सक्रिय फसल चक्र नहीं")}</strong><p>{tx("Register crop, sowing date, and expected harvest date to view the lifecycle.", "ಜೀವನ ಚಕ್ರವನ್ನು ನೋಡಲು ಬೆಳೆ ಮತ್ತು ಬಿತ್ತನೆ ದಿನಾಂಕವನ್ನು ದಾಖಲಿಸಿ.", "जीवन चक्र देखने के लिए फसल और बुवाई की तारीख दर्ज करें।")}</p></div>
           )}
           {data.cycles.some((cycle) => cycle._id !== currentCropCycle?._id) && (
             <div className="twin-previous-crops">
@@ -886,18 +897,18 @@ function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated, setActivePage 
         </div>
 
         <div className="panel">
-          <div className="twin-section-heading"><div><h3>Irrigation guidance</h3><p>Forecast + crop stage + available soil context</p></div></div>
+          <div className="twin-section-heading"><div><h3>{tx("Irrigation guidance", "ನೀರಾವರಿ ಮಾರ್ಗದರ್ಶನ", "सिंचाई मार्गदर्शन")}</h3><p>{tx("Forecast + crop stage + available soil context", "ಮುನ್ಸೂಚನೆ + ಬೆಳೆ ಹಂತ + ಮಣ್ಣಿನ ಮಾಹಿತಿ", "पूर्वानुमान + फसल चरण + मिट्टी संदर्भ")}</p></div></div>
           {data.irrigation ? (
             <>
               <span className={`twin-status-pill ${data.irrigation.status === "insufficient-data" ? "twin-tone-muted" : "twin-tone-info"}`}>{data.irrigation.status.replaceAll("-", " ")}</span>
               <p className="twin-irrigation-copy">{data.irrigation.recommendation}</p>
-              <p><strong>Suggested timing:</strong> {data.irrigation.recommendedTiming}</p>
+              <p><strong>{tx("Suggested timing:", "ಸೂಚಿಸಿದ ಸಮಯ:", "सुझाया गया समय:")}</strong> {data.irrigation.recommendedTiming}</p>
               {data.irrigation.missingInputs?.length > 0 && (
-                <p className="twin-muted"><strong>Missing:</strong> {data.irrigation.missingInputs.join(", ")}</p>
+                <p className="twin-muted"><strong>{tx("Missing:", "ಕಾಣೆಯಾಗಿದೆ:", "अनुपलब्ध:")}</strong> {data.irrigation.missingInputs.join(", ")}</p>
               )}
               <p className="twin-data-note">{data.irrigation.notes?.join(" ")}</p>
             </>
-          ) : <p className="twin-muted">{errors.irrigation || "Irrigation guidance unavailable."}</p>}
+          ) : <p className="twin-muted">{errors.irrigation || tx("Irrigation guidance unavailable.", "ನೀರಾವರಿ ಮಾರ್ಗದರ್ಶನ ಲಭ್ಯವಿಲ್ಲ.", "सिंचाई सलाह उपलब्ध नहीं है।")}</p>}
           {irrigationChartData.length > 0 && (
             <div className="twin-irrigation-history">
               <strong>Recorded irrigation activities</strong>
@@ -917,8 +928,8 @@ function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated, setActivePage 
 
         <div className="panel">
           <div className="twin-section-heading">
-            <div><h3>Soil report</h3><p>SoilGrids values are modelled; lab results remain separate.</p></div>
-            {setActivePage && <button type="button" className="secondary-button" onClick={() => setActivePage("Fertilizer & Soil")}>Open soil module</button>}
+            <div><h3>{tx("Soil report", "ಮಣ್ಣಿನ ವರದಿ", "मिट्टी रिपोर्ट")}</h3><p>{tx("SoilGrids values are modelled; lab results remain separate.", "SoilGrids ಮೌಲ್ಯಗಳು ಮಾದರಿ ಅಂದಾಜುಗಳಾಗಿವೆ.", "SoilGrids मान मॉडल अनुमान हैं।")}</p></div>
+            {setActivePage && <button type="button" className="secondary-button" onClick={() => setActivePage("Fertilizer & Soil")}>{tx("Open soil module", "ಮಣ್ಣಿನ ವಿಭಾಗ ತೆರೆಯಿರಿ", "मिट्टी मॉड्यूल खोलें")}</button>}
           </div>
           {latestSoilAssessment ? (
             <>
@@ -953,14 +964,14 @@ function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated, setActivePage 
         </div>
 
         <div className="panel twin-weather-detail">
-          <div className="twin-section-heading"><div><h3>Weather & 5-day outlook</h3><p>OpenWeather · forecast, not an official warning</p></div></div>
+          <div className="twin-section-heading"><div><h3>{tx("Weather & 5-day outlook", "ಹವಾಮಾನ ಮತ್ತು 5-ದಿನದ ಮುನ್ಸೂಚನೆ", "मौसम और 5-दिन का पूर्वानुमान")}</h3><p>{tx("OpenWeather · forecast, not an official warning", "OpenWeather · ಮುನ್ಸೂಚನೆ ಮಾತ್ರ", "OpenWeather · केवल पूर्वानुमान")}</p></div></div>
           {weather ? (
             <>
               <div className="twin-weather-facts">
-                <span>Humidity <strong>{weather.current.humidityPercent == null ? "Unavailable" : `${weather.current.humidityPercent}%`}</strong></span>
-                <span>Rain last hour <strong>{weather.current.rainfallLastHourMm == null ? "Unavailable" : `${formatNumber(weather.current.rainfallLastHourMm, 1)} mm`}</strong></span>
-                <span>Wind <strong>{weather.current.windSpeedKph == null ? "Unavailable" : `${formatNumber(weather.current.windSpeedKph)} km/h`}</strong></span>
-                <span>Condition <strong>{weather.current.condition?.description || "Unavailable"}</strong></span>
+                <span>{tx("Humidity", "ಆರ್ದ್ರತೆ", "नमी")} <strong>{weather.current.humidityPercent == null ? tx("Unavailable", "ಲಭ್ಯವಿಲ್ಲ", "उपलब्ध नहीं") : `${weather.current.humidityPercent}%`}</strong></span>
+                <span>{tx("Rain last hour", "ಕಳೆದ ಗಂಟೆಯ ಮಳೆ", "पिछले घंटे की बारिश")} <strong>{weather.current.rainfallLastHourMm == null ? tx("Unavailable", "ಲಭ್ಯವಿಲ್ಲ", "उपलब्ध नहीं") : `${formatNumber(weather.current.rainfallLastHourMm, 1)} mm`}</strong></span>
+                <span>{tx("Wind", "ಗಾಳಿ", "हवा")} <strong>{weather.current.windSpeedKph == null ? tx("Unavailable", "ಲಭ್ಯವಿಲ್ಲ", "उपलब्ध नहीं") : `${formatNumber(weather.current.windSpeedKph)} km/h`}</strong></span>
+                <span>{tx("Condition", "ಸ್ಥಿತಿ", "स्थिति")} <strong>{weather.current.condition?.description || tx("Unavailable", "ಲಭ್ಯವಿಲ್ಲ", "उपलब्ध नहीं")}</strong></span>
               </div>
               <div className="twin-forecast-list">
                 {(weather.daily || []).map((day) => (
@@ -980,7 +991,7 @@ function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated, setActivePage 
         </div>
 
         <div className="panel">
-          <div className="twin-section-heading"><div><h3>Farm alerts</h3><p>Alerts reflect available forecasts, estimates, and farmer-entered dates.</p></div></div>
+          <div className="twin-section-heading"><div><h3>{tx("Farm alerts", "ಜಮೀನು ಎಚ್ಚರಿಕೆಗಳು", "खेत अलर्ट")}</h3><p>{tx("Alerts reflect available forecasts, estimates, and farmer-entered dates.", "ಲಭ್ಯವಿರುವ ಮುನ್ಸೂಚನೆ ಮತ್ತು ಅಂದಾಜುಗಳ ಆಧಾರದ ಎಚ್ಚರಿಕೆಗಳು.", "उपलब्ध पूर्वानुमान और अनुमानों के आधार पर अलर्ट।")}</p></div></div>
           {alerts.length ? (
             <div className="twin-alert-list">
               {alerts.map((alert, index) => (
@@ -991,19 +1002,19 @@ function DigitalTwinDashboard({ farm: initialFarm, onFarmUpdated, setActivePage 
                     <p>{alert.message}</p>
                     <small>{alert.source} · {formatDate(alert.observedAt)}</small>
                     {alert.acknowledgedAt
-                      ? <small className="twin-alert-acknowledged">Acknowledged</small>
-                      : <button type="button" className="twin-alert-action" onClick={() => acknowledgeAlert(alert)}>Acknowledge</button>}
+                      ? <small className="twin-alert-acknowledged">{tx("Acknowledged", "ಗಮನಿಸಲಾಗಿದೆ", "स्वीकृत")}</small>
+                      : <button type="button" className="twin-alert-action" onClick={() => acknowledgeAlert(alert)}>{tx("Acknowledge", "ಗಮನಿಸಿ", "स्वीकार करें")}</button>}
                   </div>
                 </article>
               ))}
             </div>
-          ) : <p className="twin-muted">{errors.alerts || "No alerts are available from recent stored data. This does not confirm the farm is risk-free."}</p>}
+          ) : <p className="twin-muted">{errors.alerts || tx("No alerts are available from recent stored data. This does not confirm the farm is risk-free.", "ಇತ್ತೀಚಿನ ದತ್ತಾಂಶದಿಂದ ಯಾವುದೇ ಎಚ್ಚರಿಕೆಗಳಿಲ್ಲ.", "हाल के डेटा से कोई अलर्ट उपलब्ध नहीं है।")}</p>}
         </div>
 
         <div className="panel">
           <div className="twin-section-heading">
-            <div><h3>Farm History Timeline</h3><p>Chronological field activities logged in Farm History.</p></div>
-            {setActivePage && <button type="button" className="secondary-button" onClick={() => setActivePage("Farm History")}>Open Farm History</button>}
+            <div><h3>{tx("Farm History Timeline", "ಕೃಷಿ ಇತಿಹಾಸ ಕಾಲಾನುಕ್ರಮ", "खेत इतिहास समयरेखा")}</h3><p>{tx("Chronological field activities logged in Farm History.", "ಕೃಷಿ ಇತಿಹಾಸದಲ್ಲಿ ದಾಖಲಾದ ಚಟುವಟಿಕೆಗಳು.", "खेत इतिहास में दर्ज गतिविधियां।")}</p></div>
+            {setActivePage && <button type="button" className="secondary-button" onClick={() => setActivePage("Farm History")}>{tx("Open Farm History", "ಕೃಷಿ ಇತಿಹಾಸ ತೆರೆಯಿರಿ", "खेत इतिहास खोलें")}</button>}
           </div>
           {Array.isArray(data.farmRecords) && data.farmRecords.length > 0 ? (
             <ol style={{ margin: 0, paddingLeft: "18px", display: "flex", flexDirection: "column", gap: "8px" }}>

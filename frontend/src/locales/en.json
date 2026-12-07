@@ -121,5 +121,33 @@
   "advisoryDisclaimer": "Advisory only: always verify prescriptions with a local KVK agronomist before field application.",
   "voiceInputLabel": "Speak",
   "listeningLabel": "Listening...",
-  "retry": "Retry"
+  "retry": "Retry",
+
+  "badgeLiveApi": "Live API",
+  "badgeOfficialDataset": "Official Dataset",
+  "badgeSyntheticModel": "Synthetic Model",
+  "badgeMlModel": "ML Model",
+  "badgeFallback": "Cached / Fallback",
+
+  "Crop Farming Process": "Crop Farming Process",
+  "Fertilizer & STCR Schedule": "Fertilizer & STCR Schedule",
+  "Satellite Vegetation Monitoring": "Satellite Vegetation Monitoring",
+  "What-If Farm Simulator": "What-If Farm Simulator",
+
+  "Step-by-step major crop cultivation guide, common mistake alerts, YouTube video tutorials, and progress tracking.": "Step-by-step major crop cultivation guide, common mistake alerts, YouTube video tutorials, and progress tracking.",
+  "ML-assisted crop suitability engine aligned with Karnataka Agro-Climatic Zones and DES benchmarks.": "ML-assisted crop suitability engine aligned with Karnataka Agro-Climatic Zones and DES benchmarks.",
+  "Upload a crop leaf image (JPEG/PNG/WebP) or match symptoms against ICAR & CIBRC protocols.": "Upload a crop leaf image (JPEG/PNG/WebP) or match symptoms against ICAR & CIBRC protocols.",
+  "Live agro-meteorological forecasts paired with IMD & KSNDMC rainfall normals.": "Live agro-meteorological forecasts paired with IMD & KSNDMC rainfall normals.",
+  "Soil Health Card nutrient diagnostics, SoilGrids modelled estimates, and ICAR STCR fertilizer doses.": "Soil Health Card nutrient diagnostics, SoilGrids modelled estimates, and ICAR STCR fertilizer doses.",
+  "ICAR Soil Test Crop Response (STCR) & UAS Raichur basal and split top-dressing fertilizer schedules.": "ICAR Soil Test Crop Response (STCR) & UAS Raichur basal and split top-dressing fertilizer schedules.",
+  "FAO-56 crop evapotranspiration coefficients (Kc), forecast rainfall deferral, and stage-specific water guidance.": "FAO-56 crop evapotranspiration coefficients (Kc), forecast rainfall deferral, and stage-specific water guidance.",
+  "Sentinel-2 / Copernicus NDVI vigor tracking and observation history for your farm boundary.": "Sentinel-2 / Copernicus NDVI vigor tracking and observation history for your farm boundary.",
+  "Generate and export a printable plot health report uniting soil, weather, fertilizer doses, and irrigation guidance.": "Generate and export a printable plot health report uniting soil, weather, fertilizer doses, and irrigation guidance.",
+  "Record and review sowing, irrigation, fertilizer, harvest, and input expenses for your farm.": "Record and review sowing, irrigation, fertilizer, harvest, and input expenses for your farm.",
+  "Monitor mapped plots, crop phenology, SoilGrids layers, NDVI trends, and farm history timeline.": "Monitor mapped plots, crop phenology, SoilGrids layers, NDVI trends, and farm history timeline.",
+  "Compare up to 3 crop options across yield ranges, FAO-56 water needs, disease risk, and expected ROI.": "Compare up to 3 crop options across yield ranges, FAO-56 water needs, disease risk, and expected ROI.",
+  "Deterministic daily farm decisions ranked from weather, soil, crop lifecycle, disease risk, and market prices.": "Deterministic daily farm decisions ranked from weather, soil, crop lifecycle, disease risk, and market prices.",
+  "Compare live APMC mandi rates against Government MSP and view 28-day trends.": "Compare live APMC mandi rates against Government MSP and view 28-day trends.",
+  "Browse verified Karnataka & Central agricultural subsidies, crop insurance, and farm credit programs.": "Browse verified Karnataka & Central agricultural subsidies, crop insurance, and farm credit programs.",
+  "District Raitha Samparka Kendra (RSK) officers, Krishi Vigyan Kendra (KVK) experts, and helpline contacts.": "District Raitha Samparka Kendra (RSK) officers, Krishi Vigyan Kendra (KVK) experts, and helpline contacts."
 }

@@ -42,7 +42,7 @@ import {
 } from "../utils/cropProcessFallback";
 
 export default function Dashboard({ setActivePage, farm, user }) {
-  const { t } = useLanguage();
+  const { t, tx } = useLanguage();
   const navigate = useNavigate();
   const goToPage = useCallback((pageName) => {
     if (typeof setActivePage === "function") {
@@ -397,8 +397,8 @@ export default function Dashboard({ setActivePage, farm, user }) {
             <div className="panel-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "12px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                 <CalendarDays size={20} color="#047857" aria-hidden="true" />
-                <h2 style={{ margin: 0, fontSize: "18px", color: "#064e3b" }}>Daily Crop Farming Process &amp; Progress</h2>
-                <SourceBadge source="official_dataset" label="UAS / ICAR Steps" />
+                <h2 style={{ margin: 0, fontSize: "18px", color: "#064e3b" }}>{tx("Daily Crop Farming Process & Progress", "ದೈನಂದಿನ ಬೆಳೆ ಕೃಷಿ ಪ್ರಕ್ರಿಯೆ ಮತ್ತು ಪ್ರಗತಿ", "दैनिक फसल खेती प्रक्रिया और प्रगति")}</h2>
+                <SourceBadge source="official_dataset" label="UAS / ICAR" />
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                 <select
@@ -424,7 +424,7 @@ export default function Dashboard({ setActivePage, farm, user }) {
                   ))}
                 </select>
                 <button type="button" className="secondary-button" onClick={() => goToPage("Farming Calendar")}>
-                  Open Full Process Guide →
+                  {tx("Open Full Process Guide →", "ಸಂಪೂರ್ಣ ಕೃಷಿ ಮಾರ್ಗದರ್ಶಿ →", "पूर्ण खेती गाइड खोलें →")}
                 </button>
               </div>
             </div>
@@ -439,7 +439,7 @@ export default function Dashboard({ setActivePage, farm, user }) {
                     <div style={{ width: `${progressPct}%`, height: "100%", background: "#16a34a", transition: "width 0.3s ease" }} />
                   </div>
                   <span style={{ fontSize: "13px", fontWeight: 700, color: "#15803d" }}>
-                    {completedSteps} of {tasks.length} steps done ({progressPct}%)
+                    {completedSteps} {tx("of", "ರಲ್ಲಿ", "में से")} {tasks.length} {tx("steps done", "ಹಂತಗಳು ಪೂರ್ಣ", "चरण पूर्ण")} ({progressPct}%)
                   </span>
                 </div>
 
@@ -459,7 +459,7 @@ export default function Dashboard({ setActivePage, farm, user }) {
                       </button>
                       <div>
                         <span style={{ fontSize: "11px", fontWeight: 700, color: "#047857", textTransform: "uppercase" }}>
-                          Step {safeIdx + 1} of {tasks.length} · {currentStep.dayRange || `Day ${currentStep.dayOffset}`}
+                          {tx("Step", "ಹಂತ", "चरण")} {safeIdx + 1} {tx("of", "ರಲ್ಲಿ", "में से")} {tasks.length} · {currentStep.dayRange || `Day ${currentStep.dayOffset}`}
                         </span>
                         <h3 style={{ margin: "2px 0 0", fontSize: "15px", color: "#0f172a" }}>{currentStep.stage}</h3>
                       </div>
@@ -472,7 +472,7 @@ export default function Dashboard({ setActivePage, farm, user }) {
                         onClick={() => setSpotlightIdx((idx) => Math.max(0, idx - 1))}
                         style={{ padding: "4px 10px", fontSize: "12px" }}
                       >
-                        ← Prev
+                        ← {tx("Prev", "ಹಿಂದೆ", "पिछला")}
                       </button>
                       <button
                         type="button"
@@ -481,7 +481,7 @@ export default function Dashboard({ setActivePage, farm, user }) {
                         onClick={() => setSpotlightIdx((idx) => Math.min(tasks.length - 1, idx + 1))}
                         style={{ padding: "4px 10px", fontSize: "12px" }}
                       >
-                        Next →
+                        {tx("Next", "ಮುಂದೆ", "अगला")} →
                       </button>
                     </div>
                   </div>
@@ -491,13 +491,13 @@ export default function Dashboard({ setActivePage, farm, user }) {
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: "8px", marginBottom: "10px" }}>
                     {currentStep.howToDoIt?.[0] && (
                       <div style={{ background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "8px 10px", fontSize: "12px", color: "#1e293b" }}>
-                        <strong style={{ color: "#166534" }}>How to do it: </strong>
+                        <strong style={{ color: "#166534" }}>{tx("How to do it:", "ಮಾಡುವ ವಿಧಾನ:", "कैसे करें:")} </strong>
                         {currentStep.howToDoIt[0]}
                       </div>
                     )}
                     {currentStep.commonMistakes?.[0] && (
                       <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "8px", padding: "8px 10px", fontSize: "12px", color: "#78350f" }}>
-                        <strong style={{ color: "#b45309" }}>Avoid this mistake: </strong>
+                        <strong style={{ color: "#b45309" }}>{tx("Avoid this mistake:", "ಈ ತಪ್ಪು ಮಾಡಬೇಡಿ:", "इस गलती से बचें:")} </strong>
                         {currentStep.commonMistakes[0]}
                       </div>
                     )}
@@ -522,7 +522,7 @@ export default function Dashboard({ setActivePage, farm, user }) {
                           textDecoration: "none"
                         }}
                       >
-                        <PlayCircle size={14} /> Watch Step Video (YouTube)
+                        <PlayCircle size={14} /> {tx("Watch Step Video (YouTube)", "ಹಂತದ ವೀಡಿಯೊ ನೋಡಿ (YouTube)", "चरण वीडियो देखें (YouTube)")}
                       </a>
                       {currentStep.youtubeVideo.kannadaUrl && (
                         <a

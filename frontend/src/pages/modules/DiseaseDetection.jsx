@@ -5,8 +5,10 @@ import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
 import SymptomDiagnosisPanel from "../../components/SymptomDiagnosisPanel";
 import VoiceInputButton from "../../components/VoiceInputButton";
+import { useLanguage } from "../../utils/LanguageContext";
 
 export default function DiseaseDetection({ farm }) {
+  const { tx } = useLanguage();
   const [activeTab, setActiveTab] = useState("image");
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState("");
@@ -148,7 +150,7 @@ export default function DiseaseDetection({ farm }) {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "12px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               <ShieldCheck size={22} color="#34d399" aria-hidden="true" />
-              <h2 style={{ margin: 0, fontSize: "1.2rem", color: "#ffffff" }}>Plant Disease &amp; Pest Screening</h2>
+              <h2 style={{ margin: 0, fontSize: "1.2rem", color: "#ffffff" }}>{tx("Plant Disease & Pest Screening", "ಬೆಳೆ ರೋಗ ಮತ್ತು ಕೀಟ ತಪಾಸಣೆ", "फसल रोग एवं कीट जांच")}</h2>
             </div>
             <SourceBadge source={result?.source || "ml_model"} />
           </div>
@@ -161,7 +163,7 @@ export default function DiseaseDetection({ farm }) {
               onClick={() => setActiveTab("image")}
               className={activeTab === "image" ? "primary-button" : "secondary-button"}
             >
-              Leaf Image Analyzer
+              {tx("Leaf Image Analyzer", "ಎಲೆ ಚಿತ್ರ ವಿಶ್ಲೇಷಕ", "पत्ती छवि विश्लेषक")}
             </button>
             <button
               type="button"
@@ -170,7 +172,7 @@ export default function DiseaseDetection({ farm }) {
               onClick={() => setActiveTab("symptoms")}
               className={activeTab === "symptoms" ? "primary-button" : "secondary-button"}
             >
-              Symptom Diagnostic Matrix
+              {tx("Symptom Diagnostic Matrix", "ರೋಗ ಲಕ್ಷಣಗಳ ಪರಿಶೀಲನೆ", "लक्षण निदान तालिका")}
             </button>
           </div>
         </div>
@@ -179,7 +181,7 @@ export default function DiseaseDetection({ farm }) {
           <div className="module-content-grid">
             <form className="panel" onSubmit={handleAnalyze} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
               <label>
-                Crop
+                {tx("Crop", "ಬೆಳೆ", "फसल")}
                 <select value={crop} onChange={(e) => setCrop(e.target.value)}>
                   <option value="Rice">Rice (Paddy)</option>
                   <option value="Cotton">Cotton</option>
@@ -193,7 +195,7 @@ export default function DiseaseDetection({ farm }) {
               </label>
 
               <label>
-                Leaf Photograph (JPEG, PNG, or WebP, max 5 MB)
+                {tx("Leaf Photograph (JPEG, PNG, or WebP, max 5 MB)", "ಎಲೆಯ ಫೋಟೋ (JPEG, PNG, WebP)", "पत्ती की फोटो (JPEG, PNG, WebP)")}
                 <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} />
               </label>
 
@@ -209,13 +211,13 @@ export default function DiseaseDetection({ farm }) {
               )}
 
               <button type="submit" className="primary-button" disabled={loading}>
-                {loading ? "Running Pathology Analysis..." : "Analyze Disease & Get Treatment"}
+                {loading ? tx("Running Pathology Analysis...", "ವಿಶ್ಲೇಷಣೆ ನಡೆಯುತ್ತಿದೆ...", "रोग विश्लेषण चल रहा है...") : tx("Analyze Disease & Get Treatment", "ರೋಗ ಪರೀಕ್ಷಿಸಿ ಮತ್ತು ಚಿಕಿತ್ಸೆ ಪಡೆಯಿರಿ", "रोग जांचें और उपचार पाएं")}
               </button>
             </form>
 
             <div className="panel">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
-                <h3 style={{ margin: 0, color: "#166534" }}>Diagnosis &amp; Treatment Protocol</h3>
+                <h3 style={{ margin: 0, color: "#166534" }}>{tx("Diagnosis & Treatment Protocol", "ರೋಗ ಪತ್ತೆ ಮತ್ತು ಚಿಕಿತ್ಸಾ ಕ್ರಮ", "निदान और उपचार प्रोटोकॉल")}</h3>
                 <SourceBadge source={result?.source || "ml_model"} />
               </div>
               <p style={{ fontSize: "11.5px", color: "#475569", background: "#f8fafc", padding: "6px 10px", borderRadius: "6px", border: "1px solid #e2e8f0", margin: "0 0 12px 0" }}>

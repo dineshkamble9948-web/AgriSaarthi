@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 
 function FarmingCalendarPanel({ farm }) {
-  const { lang } = useLanguage();
+  const { lang, tx } = useLanguage();
   const initialCrop = MAJOR_CROPS.find(
     (c) => c.id === String(farm?.currentCrop || "").toLowerCase() || c.name.toLowerCase().includes(String(farm?.currentCrop || "").toLowerCase())
   )?.id || "cotton";
@@ -93,9 +93,11 @@ function FarmingCalendarPanel({ farm }) {
           <SourceBadge source="official_dataset" label="UAS / ICAR Guide" />
         </div>
         <p style={{ color: "#64748b", margin: "0.25rem 0 0" }}>
-          {lang === "kn"
-            ? "ಪ್ರಮುಖ ಬೆಳೆಗಳ ಹಂತ-ಹಂತದ ಮಾರ್ಗದರ್ಶಿ, ತಪ್ಪುಗಳ ಎಚ್ಚರಿಕೆ, ವೀಡಿಯೊ ಟ್ಯುಟೋರಿಯಲ್ ಮತ್ತು ಪ್ರಗತಿ ಟ್ರ್ಯಾಕಿಂಗ್."
-            : "Clear step-by-step farming guide for major crops—how to perform each step, common mistakes to avoid, YouTube videos, and progress tracking."}
+          {tx(
+            "Clear step-by-step farming guide for major crops—how to perform each step, common mistakes to avoid, YouTube videos, and progress tracking.",
+            "ಪ್ರಮುಖ ಬೆಳೆಗಳ ಹಂತ-ಹಂತದ ಮಾರ್ಗದರ್ಶಿ, ತಪ್ಪುಗಳ ಎಚ್ಚರಿಕೆ, ವೀಡಿಯೊ ಟ್ಯುಟೋರಿಯಲ್ ಮತ್ತು ಪ್ರಗತಿ ಟ್ರ್ಯಾಕಿಂಗ್.",
+            "प्रमुख फसलों के लिए चरण-दर-चरण खेती गाइड, आम गलतियों की चेतावनी, यूट्यूब वीडियो और प्रगति ट्रैकिंग।"
+          )}
         </p>
       </div>
 
@@ -130,7 +132,7 @@ function FarmingCalendarPanel({ farm }) {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "1rem", marginBottom: "1rem", background: "#f8fafc", padding: "1.1rem", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
         <div>
           <label htmlFor="process-crop-select" style={{ display: "block", fontSize: "0.8rem", fontWeight: "600", color: "#334155", marginBottom: "0.35rem" }}>
-            {lang === "kn" ? "ಪ್ರಮುಖ ಬೆಳೆ ಆಯ್ಕೆಮಾಡಿ" : "Select Major Crop"}
+            {tx("Select Major Crop", "ಪ್ರಮುಖ ಬೆಳೆ ಆಯ್ಕೆಮಾಡಿ", "प्रमुख फसल चुनें")}
           </label>
           <select
             id="process-crop-select"
@@ -148,7 +150,7 @@ function FarmingCalendarPanel({ farm }) {
 
         <div>
           <label htmlFor="process-sowing-date" style={{ display: "block", fontSize: "0.8rem", fontWeight: "600", color: "#334155", marginBottom: "0.35rem" }}>
-            {lang === "kn" ? "ಬಿತ್ತನೆ ದಿನಾಂಕ" : "Sowing Date"}
+            {tx("Sowing Date", "ಬಿತ್ತನೆ ದಿನಾಂಕ", "बुवाई की तारीख")}
           </label>
           <input
             id="process-sowing-date"
@@ -161,7 +163,7 @@ function FarmingCalendarPanel({ farm }) {
 
         <div>
           <span style={{ display: "block", fontSize: "0.8rem", fontWeight: "600", color: "#334155", marginBottom: "0.35rem" }}>
-            {lang === "kn" ? "ಕೃಷಿ ಪ್ರಗತಿ" : "Process Progress"}
+            {tx("Process Progress", "ಕೃಷಿ ಪ್ರಗತಿ", "प्रक्रिया प्रगति")}
           </span>
           <div style={{ display: "flex", alignItems: "center", gap: "0.65rem", height: "38px" }}>
             <div style={{ flex: 1, height: "10px", background: "#e2e8f0", borderRadius: "5px", overflow: "hidden" }}>
@@ -177,9 +179,9 @@ function FarmingCalendarPanel({ farm }) {
       {/* Step Filter Tabs */}
       <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1.25rem", flexWrap: "wrap" }}>
         {[
-          { id: "all", label: `All Steps (${tasks.length})` },
-          { id: "pending", label: `Remaining (${tasks.length - completedCount})` },
-          { id: "completed", label: `Completed (${completedCount})` }
+          { id: "all", label: `${tx("All Steps", "ಎಲ್ಲಾ ಹಂತಗಳು", "सभी चरण")} (${tasks.length})` },
+          { id: "pending", label: `${tx("Remaining", "ಬಾಕಿ ಇರುವವು", "शेष")} (${tasks.length - completedCount})` },
+          { id: "completed", label: `${tx("Completed", "ಪೂರ್ಣಗೊಂಡವು", "पूर्ण")} (${completedCount})` }
         ].map((tab) => (
           <button
             key={tab.id}
@@ -256,11 +258,11 @@ function FarmingCalendarPanel({ farm }) {
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "0.5rem" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
                         <span style={{ fontSize: "0.75rem", fontWeight: "700", padding: "0.2rem 0.55rem", borderRadius: "4px", backgroundColor: "#0f172a", color: "#ffffff" }}>
-                          Step {idx + 1} · {task.dayRange || `Day ${task.dayOffset}`}
+                          {tx("Step", "ಹಂತ", "चरण")} {idx + 1} · {task.dayRange || `Day ${task.dayOffset}`}
                         </span>
                         {isCurrent && (
                           <span style={{ fontSize: "0.72rem", fontWeight: "700", padding: "0.2rem 0.5rem", borderRadius: "999px", background: "#fef08a", color: "#854d0e" }}>
-                            Active Stage Today
+                            {tx("Active Stage Today", "ಇಂದಿನ ಸಕ್ರಿಯ ಹಂತ", "आज का सक्रिय चरण")}
                           </span>
                         )}
                         <strong style={{ fontSize: "1rem", color: isChecked ? "#15803d" : "#0f172a" }}>
@@ -297,7 +299,7 @@ function FarmingCalendarPanel({ farm }) {
                       {task.howToDoIt?.length > 0 && (
                         <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "0.75rem" }}>
                           <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "0.8rem", fontWeight: "700", color: "#166534", marginBottom: "0.35rem" }}>
-                            <BookOpen size={14} /> How to Do This Step Correctly
+                            <BookOpen size={14} /> {tx("How to Do This Step Correctly", "ಈ ಹಂತವನ್ನು ಸರಿಯಾಗಿ ಮಾಡುವ ವಿಧಾನ", "इस चरण को सही तरीके से कैसे करें")}
                           </div>
                           <ul style={{ margin: 0, paddingLeft: "1.1rem", fontSize: "0.8rem", color: "#334155", lineHeight: "1.45" }}>
                             {task.howToDoIt.map((point, pIdx) => (
@@ -310,7 +312,7 @@ function FarmingCalendarPanel({ farm }) {
                       {task.commonMistakes?.length > 0 && (
                         <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "8px", padding: "0.75rem" }}>
                           <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "0.8rem", fontWeight: "700", color: "#b45309", marginBottom: "0.35rem" }}>
-                            <AlertTriangle size={14} /> Common Mistakes Farmers Make
+                            <AlertTriangle size={14} /> {tx("Common Mistakes Farmers Make", "ರೈತರು ಮಾಡುವ ಸಾಮಾನ್ಯ ತಪ್ಪುಗಳು", "किसान द्वारा की जाने वाली आम गलतियाँ")}
                           </div>
                           <ul style={{ margin: 0, paddingLeft: "1.1rem", fontSize: "0.8rem", color: "#78350f", lineHeight: "1.45" }}>
                             {task.commonMistakes.map((mistake, mIdx) => (
@@ -342,7 +344,7 @@ function FarmingCalendarPanel({ farm }) {
                           }}
                         >
                           <PlayCircle size={15} />
-                          Watch Step Video (YouTube)
+                          {tx("Watch Step Video (YouTube)", "ಹಂತದ ವೀಡಿಯೊ ನೋಡಿ (YouTube)", "चरण वीडियो देखें (YouTube)")}
                         </a>
                         {task.youtubeVideo.kannadaUrl && (
                           <a

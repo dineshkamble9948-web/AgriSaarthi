@@ -5,6 +5,7 @@ import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
 import MarketTickerBar from "../../components/MarketTickerBar";
 import MarketChartsSection from "../../components/MarketChartsSection";
+import { useLanguage } from "../../utils/LanguageContext";
 
 const MARKET_PAGE_SIZE = 20;
 const EMPTY_MARKET_FILTERS = { state: "", district: "", commodity: "", market: "", date: "" };
@@ -37,6 +38,7 @@ const normalizeMarketRecord = (record) => ({
 });
 
 export default function Market({ farm }) {
+  const { tx } = useLanguage();
   const [draftFilters, setDraftFilters] = useState(() => ({
     ...EMPTY_MARKET_FILTERS,
     state: farm?.state || "",
@@ -211,38 +213,38 @@ export default function Market({ farm }) {
         <form className="panel market-filter-panel" onSubmit={applyFilters}>
           <div className="market-panel-heading">
             <div>
-              <h3>Search mandi prices</h3>
-              <p>Live Mandi Price API with verified local dataset fallback.</p>
+              <h3>{tx("Search mandi prices", "ಮಂಡಿ ಬೆಲೆಗಳನ್ನು ಹುಡುಕಿ", "मंडी भाव खोजें")}</h3>
+              <p>{tx("Live Mandi Price API with verified local dataset fallback.", "ಅಧಿಕೃತ ಬ್ಯಾಕಪ್ ದತ್ತಾಂಶದೊಂದಿಗೆ ಲೈವ್ ಮಂಡಿ ದರಗಳು.", "लाइव मंडी भाव और सत्यापित बैकअप डेटा।")}</p>
             </div>
             <SourceBadge source={marketSource} />
           </div>
           <div className="market-filter-grid">
-            <label>State
+            <label>{tx("State", "ರಾಜ್ಯ", "राज्य")}
               <select name="state" value={draftFilters.state} onChange={updateFilter}>
-                <option value="">All supported states</option>
+                <option value="">{tx("All supported states", "ಎಲ್ಲಾ ರಾಜ್ಯಗಳು", "सभी राज्य")}</option>
                 {states.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </label>
-            <label>District
+            <label>{tx("District", "ಜಿಲ್ಲೆ", "जिला")}
               <select name="district" value={draftFilters.district} onChange={updateFilter} disabled={optionsLoading}>
-                <option value="">All districts</option>
+                <option value="">{tx("All districts", "ಎಲ್ಲಾ ಜಿಲ್ಲೆಗಳು", "सभी जिले")}</option>
                 {districts.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
             </label>
-            <label>Crop / commodity
+            <label>{tx("Crop / commodity", "ಬೆಳೆ / ಉತ್ಪನ್ನ", "फसल / उत्पाद")}
               <input name="commodity" value={draftFilters.commodity} onChange={updateFilter} placeholder="e.g. Rice, Cotton, Maize" />
             </label>
-            <label>Mandi
+            <label>{tx("Mandi", "ಮಂಡಿ", "मंडी")}
               <select name="market" value={draftFilters.market} onChange={updateFilter} disabled={optionsLoading}>
-                <option value="">All mandis</option>
+                <option value="">{tx("All mandis", "ಎಲ್ಲಾ ಮಂಡಿಗಳು", "सभी मंडियां")}</option>
                 {filteredMarkets.map((m) => <option key={`${m.market}-${m.district}`} value={m.market}>{m.market}</option>)}
               </select>
             </label>
-            <label>Arrival date<input name="date" type="date" value={draftFilters.date} onChange={updateFilter} /></label>
+            <label>{tx("Arrival date", "ಆಗಮನ ದಿನಾಂಕ", "आवक तिथि")}<input name="date" type="date" value={draftFilters.date} onChange={updateFilter} /></label>
           </div>
           <div className="market-filter-actions">
-            <button className="primary-button" type="submit" disabled={loading}>{loading ? "Loading..." : "Search prices"}</button>
-            <button className="secondary-button" type="button" onClick={clearFilters} disabled={loading}>Clear filters</button>
+            <button className="primary-button" type="submit" disabled={loading}>{loading ? tx("Loading...", "ಲೋಡ್ ಆಗುತ್ತಿದೆ...", "लोड हो रहा है...") : tx("Search prices", "ಬೆಲೆ ಹುಡುಕಿ", "भाव खोजें")}</button>
+            <button className="secondary-button" type="button" onClick={clearFilters} disabled={loading}>{tx("Clear filters", "ಫಿಲ್ಟರ್ ತೆರವುಗೊಳಿಸಿ", "फ़िल्टर साफ़ करें")}</button>
           </div>
         </form>
 
@@ -273,8 +275,8 @@ export default function Market({ farm }) {
         <section className="panel market-table-panel">
           <div className="market-panel-heading">
             <div>
-              <h3>Current mandi prices</h3>
-              <p>{total.toLocaleString("en-IN")} matching records</p>
+              <h3>{tx("Current mandi prices", "ಪ್ರಸ್ತುತ ಮಂಡಿ ಬೆಲೆಗಳು", "वर्तमान मंडी भाव")}</h3>
+              <p>{total.toLocaleString("en-IN")} {tx("matching records", "ದಾಖಲೆಗಳು", "रिकॉर्ड")}</p>
             </div>
             <SourceBadge source={marketSource} />
           </div>
@@ -284,7 +286,7 @@ export default function Market({ farm }) {
                 <table className="market-table">
                   <thead>
                     <tr>
-                      <th>Commodity</th><th>State</th><th>District</th><th>Market</th><th>Min</th><th>Max</th><th>Modal</th><th>Date</th>
+                      <th>{tx("Commodity", "ಬೆಳೆ", "उत्पाद")}</th><th>{tx("State", "ರಾಜ್ಯ", "राज्य")}</th><th>{tx("District", "ಜಿಲ್ಲೆ", "जिला")}</th><th>{tx("Market", "ಮಂಡಿ", "मंडी")}</th><th>{tx("Min", "ಕನಿಷ್ಠ", "न्यूनतम")}</th><th>{tx("Max", "ಗರಿಷ್ಠ", "अधिकतम")}</th><th>{tx("Modal", "ಸಾಮಾನ್ಯ", "मॉडल")}</th><th>{tx("Date", "ದಿನಾಂಕ", "तिथि")}</th>
                     </tr>
                   </thead>
                   <tbody>

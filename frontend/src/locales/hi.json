@@ -121,5 +121,33 @@
   "advisoryDisclaimer": "केवल सलाह: खेत में उपयोग से पहले स्थानीय केवीके कृषि विशेषज्ञ से पुष्टि करें।",
   "voiceInputLabel": "बोलें",
   "listeningLabel": "सुन रहा है...",
-  "retry": "पुनः प्रयास करें"
+  "retry": "पुनः प्रयास करें",
+
+  "badgeLiveApi": "लाइव एपीआई",
+  "badgeOfficialDataset": "आधिकारिक डेटासेट",
+  "badgeSyntheticModel": "मॉडल अनुमान",
+  "badgeMlModel": "एआई मॉडल",
+  "badgeFallback": "सहेजा / बैकअप",
+
+  "Crop Farming Process": "फसल खेती प्रक्रिया",
+  "Fertilizer & STCR Schedule": "उर्वरक और एसटीसीआर समय-सारणी",
+  "Satellite Vegetation Monitoring": "सैटेलाइट फसल निगरानी",
+  "What-If Farm Simulator": "व्हाट-इफ कृषि सिम्युलेटर",
+
+  "Step-by-step major crop cultivation guide, common mistake alerts, YouTube video tutorials, and progress tracking.": "प्रमुख फसलों की चरण-दर-चरण खेती गाइड, आम गलतियों की चेतावनी, यूट्यूब वीडियो और प्रगति ट्रैकिंग।",
+  "ML-assisted crop suitability engine aligned with Karnataka Agro-Climatic Zones and DES benchmarks.": "कृषि-जलवायु क्षेत्रों और DES मानकों के अनुसार एआई आधारित फसल चयन सलाह।",
+  "Upload a crop leaf image (JPEG/PNG/WebP) or match symptoms against ICAR & CIBRC protocols.": "फसल की पत्ती की फोटो (JPEG/PNG/WebP) अपलोड करें या ICAR और CIBRC प्रोटोकॉल से लक्षण जांचें।",
+  "Live agro-meteorological forecasts paired with IMD & KSNDMC rainfall normals.": "आईएमडी और केएसएनडीएमसी वर्षा औसत के साथ लाइव कृषि मौसम पूर्वानुमान।",
+  "Soil Health Card nutrient diagnostics, SoilGrids modelled estimates, and ICAR STCR fertilizer doses.": "मृदा स्वास्थ्य कार्ड पोषक तत्व जांच, SoilGrids अनुमान और ICAR STCR उर्वरक मात्राएं।",
+  "ICAR Soil Test Crop Response (STCR) & UAS Raichur basal and split top-dressing fertilizer schedules.": "आईसीएआर एसटीसीआर और कृषि विश्वविद्यालय की अनुशंसित बुवाई एवं टॉप-ड्रेसिंग उर्वरक सारणी।",
+  "FAO-56 crop evapotranspiration coefficients (Kc), forecast rainfall deferral, and stage-specific water guidance.": "FAO-56 फसल जल गुणांक, बारिश के अनुसार सिंचाई रोक सलाह और चरणवार पानी मार्गदर्शन।",
+  "Sentinel-2 / Copernicus NDVI vigor tracking and observation history for your farm boundary.": "आपके खेत की सीमा के लिए सेंटिनल-2 सैटेलाइट NDVI फसल हरियाली निगरानी और इतिहास।",
+  "Generate and export a printable plot health report uniting soil, weather, fertilizer doses, and irrigation guidance.": "मिट्टी, मौसम, उर्वरक मात्रा और सिंचाई मार्गदर्शन को जोड़ती प्रिंट योग्य खेत स्वास्थ्य रिपोर्ट।",
+  "Record and review sowing, irrigation, fertilizer, harvest, and input expenses for your farm.": "अपने खेत की बुवाई, सिंचाई, खाद, कटाई और खेती खर्च के रिकॉर्ड दर्ज करें और देखें।",
+  "Monitor mapped plots, crop phenology, SoilGrids layers, NDVI trends, and farm history timeline.": "मैप किए गए प्लॉट, फसल चरण, SoilGrids मिट्टी परतें, NDVI रुझान और खेत इतिहास देखें।",
+  "Compare up to 3 crop options across yield ranges, FAO-56 water needs, disease risk, and expected ROI.": "उपज सीमा, FAO-56 पानी की जरूरत, रोग जोखिम और अनुमानित लाभ (ROI) के आधार पर 3 फसलों की तुलना करें।",
+  "Deterministic daily farm decisions ranked from weather, soil, crop lifecycle, disease risk, and market prices.": "मौसम, मिट्टी, फसल चरण, रोग जोखिम और मंडी भाव पर आधारित दैनिक प्राथमिकता कार्य।",
+  "Compare live APMC mandi rates against Government MSP and view 28-day trends.": "लाइव एपीएमसी मंडी भावों की सरकारी एमएसपी (MSP) से तुलना करें और 28 दिन का रुझान देखें।",
+  "Browse verified Karnataka & Central agricultural subsidies, crop insurance, and farm credit programs.": "कर्नाटक और केंद्र सरकार की कृषि सब्सिडी, फसल बीमा और कृषि ऋण योजनाओं की जानकारी देखें।",
+  "District Raitha Samparka Kendra (RSK) officers, Krishi Vigyan Kendra (KVK) experts, and helpline contacts.": "जिला कृषि अधिकारी (RSK), कृषि विज्ञान केंद्र (KVK) विशेषज्ञ और नजदीकी खाद-कीटनाशक दुकानों के संपर्क।"
 }

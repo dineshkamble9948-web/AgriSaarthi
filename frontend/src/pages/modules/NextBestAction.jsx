@@ -4,8 +4,10 @@ import api from "../../services/api";
 import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
 import { CardSkeleton } from "../../components/SkeletonLoader";
+import { useLanguage } from "../../utils/LanguageContext";
 
 export default function NextBestAction({ farm }) {
+  const { tx } = useLanguage();
   const [actions, setActions] = useState([]);
   const [meta, setMeta] = useState({ district: "", activeCrop: "", source: "official_dataset" });
   const [loading, setLoading] = useState(true);
@@ -52,20 +54,20 @@ export default function NextBestAction({ farm }) {
         <section className="panel next-action-toolbar">
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-              <h3 style={{ margin: 0 }}>Next-Best-Action Decision Engine</h3>
+              <h3 style={{ margin: 0 }}>{tx("Next-Best-Action Decision Engine", "ಮುಂದಿನ ಅತ್ಯುತ್ತಮ ಕ್ರಮ ನಿರ್ಧಾರ ವ್ಯವಸ್ಥೆ", "अगला सर्वोत्तम कदम निर्णय इंजन")}</h3>
               <SourceBadge source={meta.source} />
             </div>
-            <p>Ranked recommendations with explicit supporting evidence for {[farm?.farmName, meta.district].filter(Boolean).join(" · ")}.</p>
+            <p>{tx("Ranked recommendations with explicit supporting evidence for", "ಪ್ರಮುಖ ಶಿಫಾರಸುಗಳು ಮತ್ತು ಆಧಾರಗಳು:", "सहायक प्रमाणों के साथ क्रमबद्ध सुझाव:")} {[farm?.farmName, meta.district].filter(Boolean).join(" · ")}.</p>
           </div>
           <button className="secondary-button" type="button" onClick={() => setRefreshKey((k) => k + 1)} disabled={loading}>
-            {loading ? "Refreshing..." : "Refresh signals"}
+            {loading ? tx("Refreshing...", "ನವೀಕರಿಸಲಾಗುತ್ತಿದೆ...", "ताज़ा हो रहा है...") : tx("Refresh signals", "ಸಲಹೆಗಳನ್ನು ನವೀಕರಿಸಿ", "सलाह ताज़ा करें")}
           </button>
         </section>
 
         {error && (
           <div className="risk-box" role="alert">
             <ShieldAlert size={18} aria-hidden="true" />
-            <div><strong>Action engine unavailable</strong><p>{error}</p></div>
+            <div><strong>{tx("Action engine unavailable", "ಕ್ರಮ ವ್ಯವಸ್ಥೆ ಲಭ್ಯವಿಲ್ಲ", "एक्शन इंजन उपलब्ध नहीं")}</strong><p>{error}</p></div>
           </div>
         )}
 
@@ -74,7 +76,7 @@ export default function NextBestAction({ farm }) {
             <CardSkeleton lines={4} />
           ) : actions.length === 0 ? (
             <p style={{ margin: 0, color: "#475569" }} role="status">
-              No urgent actions triggered right now for {[farm?.farmName, meta.district].filter(Boolean).join(" · ")}. Add soil or crop-cycle details to unlock deeper guidance.
+              {tx("No urgent actions triggered right now for", "ಈಗ ತಕ್ಷಣದ ತುರ್ತು ಕ್ರಮಗಳಿಲ್ಲ:", "अभी कोई तत्काल कार्य नहीं है:")} {[farm?.farmName, meta.district].filter(Boolean).join(" · ")}. {tx("Add soil or crop-cycle details to unlock deeper guidance.", "ಹೆಚ್ಚಿನ ಸಲಹೆಗಾಗಿ ಮಣ್ಣು ಅಥವಾ ಬೆಳೆ ವಿವರಗಳನ್ನು ಸೇರಿಸಿ.", "अधिक मार्गदर्शन के लिए मिट्टी या फसल चक्र जोड़ें।")}
             </p>
           ) : (
           <div className="next-action-list">

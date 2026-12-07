@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 
 function FarmHealthReportPanel({ farm }) {
-  const { lang } = useLanguage();
+  const { tx } = useLanguage();
   const [plots, setPlots] = useState([]);
   const [selectedPlotId, setSelectedPlotId] = useState(null);
   const [report, setReport] = useState(null);
@@ -52,7 +52,7 @@ function FarmHealthReportPanel({ farm }) {
         setReport(response.data?.report || response.data?.data || null);
       } catch (err) {
         console.error("Report generation error:", err);
-        setError("Could not generate health report for this plot.");
+        setError(tx("Could not generate health report for this plot.", "ಈ ಪ್ಲಾಟ್‌ಗೆ ಆರೋಗ್ಯ ವರದಿಯನ್ನು ರಚಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.", "इस प्लॉट के लिए स्वास्थ्य रिपोर्ट तैयार नहीं हो सकी।"));
       } finally {
         setLoading(false);
       }
@@ -71,7 +71,7 @@ function FarmHealthReportPanel({ farm }) {
         <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
           <div>
             <label style={{ display: "block", fontSize: "0.8rem", fontWeight: "600", color: "#64748b", marginBottom: "0.3rem" }}>
-              {lang === "kn" ? "ಜಮೀನಿನ ಪ್ಲಾಟ್ ಆಯ್ಕೆಮಾಡಿ" : "Select Agricultural Plot"}
+              {tx("Select Agricultural Plot", "ಜಮೀನಿನ ಪ್ಲಾಟ್ ಆಯ್ಕೆಮಾಡಿ", "कृषि प्लॉट चुनें")}
             </label>
             <select
               value={selectedPlotId || ""}
@@ -104,14 +104,14 @@ function FarmHealthReportPanel({ farm }) {
           }}
         >
           <Printer size={18} />
-          <span>{lang === "kn" ? "ವರದಿ ಮುದ್ರಿಸಿ / PDF ಡೌನ್‌ಲೋಡ್" : "Print / Save PDF Report"}</span>
+          <span>{tx("Print / Save PDF Report", "ವರದಿ ಮುದ್ರಿಸಿ / PDF ಉಳಿಸಿ", "रिपोर्ट प्रिंट / PDF सहेजें")}</span>
         </button>
       </div>
 
       {loading ? (
         <div style={{ padding: "4rem", textAlign: "center", color: "#64748b" }}>
           <Sparkles className="animate-spin" size={32} style={{ margin: "0 auto 1rem", color: "#16a34a" }} />
-          <p>{lang === "kn" ? "ಸಮಗ್ರ ಜಮೀನಿನ ಆರೋಗ್ಯ ವರದಿಯನ್ನು ರಚಿಸಲಾಗುತ್ತಿದೆ..." : "Generating comprehensive Farm Health Report..."}</p>
+          <p>{tx("Generating comprehensive Farm Health Report...", "ಸಮಗ್ರ ಜಮೀನಿನ ಆರೋಗ್ಯ ವರದಿಯನ್ನು ರಚಿಸಲಾಗುತ್ತಿದೆ...", "संपूर्ण खेत स्वास्थ्य रिपोर्ट तैयार की जा रही है...")}</p>
         </div>
       ) : error ? (
         <div style={{ padding: "1.5rem", background: "#fef2f2", color: "#991b1b", borderRadius: "8px" }}>
@@ -140,17 +140,17 @@ function FarmHealthReportPanel({ farm }) {
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                 <span style={{ fontSize: "1.6rem", fontWeight: "800", color: "#15803d" }}>AgriSaarthi</span>
                 <span style={{ fontSize: "0.75rem", background: "#dcfce7", color: "#166534", padding: "0.2rem 0.5rem", borderRadius: "4px", fontWeight: "700" }}>
-                  VERIFIED ADVISORY
+                  {tx("VERIFIED ADVISORY", "ಪರಿಶೀಲಿಸಿದ ಸಲಹೆ", "सत्यापित सलाह")}
                 </span>
               </div>
               <p style={{ margin: "0.25rem 0 0", fontSize: "0.85rem", color: "#64748b" }}>
-                Comprehensive Plot Health Assessment & Agronomic Advisory
+                {tx("Comprehensive Plot Health Assessment & Agronomic Advisory", "ಸಮಗ್ರ ಪ್ಲಾಟ್ ಆರೋಗ್ಯ ಮೌಲ್ಯಮಾಪನ ಮತ್ತು ಕೃಷಿ ಸಲಹೆ", "संपूर्ण प्लॉट स्वास्थ्य आकलन और कृषि सलाह")}
               </p>
             </div>
 
             <div style={{ textAlign: "right", fontSize: "0.82rem", color: "#475569" }}>
-              <strong style={{ display: "block", color: "#0f172a" }}>Report ID: {report.reportId}</strong>
-              <span>Date: {new Date(report.generatedAt).toLocaleDateString()}</span>
+              <strong style={{ display: "block", color: "#0f172a" }}>{tx("Report ID:", "ವರದಿ ಸಂಖ್ಯೆ:", "रिपोर्ट आईडी:")} {report.reportId}</strong>
+              <span>{tx("Date:", "ದಿನಾಂಕ:", "तारीख:")} {new Date(report.generatedAt).toLocaleDateString()}</span>
             </div>
           </div>
 
@@ -158,27 +158,27 @@ function FarmHealthReportPanel({ farm }) {
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.5rem", background: "#f8fafc", padding: "1.25rem", borderRadius: "8px", marginBottom: "1.5rem" }}>
             <div>
               <h4 style={{ margin: "0 0 0.5rem", fontSize: "0.85rem", textTransform: "uppercase", color: "#64748b", letterSpacing: "0.05em" }}>
-                Farmer Particulars
+                {tx("Farmer Particulars", "ರೈತರ ವಿವರಗಳು", "किसान का विवरण")}
               </h4>
               <p style={{ margin: "0.2rem 0", fontSize: "0.95rem", fontWeight: "600" }}>{report.farmer?.name}</p>
-              <p style={{ margin: "0.2rem 0", fontSize: "0.85rem", color: "#475569" }}>Phone: {report.farmer?.phone}</p>
+              <p style={{ margin: "0.2rem 0", fontSize: "0.85rem", color: "#475569" }}>{tx("Phone:", "ದೂರವಾಣಿ:", "फ़ोन:")} {report.farmer?.phone}</p>
               <p style={{ margin: "0.2rem 0", fontSize: "0.85rem", color: "#475569" }}>
-                Location: {report.farmer?.village}, {report.farmer?.taluk}, {report.farmer?.district}, {report.farmer?.state}
+                {tx("Location:", "ಸ್ಥಳ:", "स्थान:")} {report.farmer?.village}, {report.farmer?.taluk}, {report.farmer?.district}, {report.farmer?.state}
               </p>
             </div>
 
             <div>
               <h4 style={{ margin: "0 0 0.5rem", fontSize: "0.85rem", textTransform: "uppercase", color: "#64748b", letterSpacing: "0.05em" }}>
-                Plot Parameters
+                {tx("Plot Parameters", "ಪ್ಲಾಟ್ ವಿವರಗಳು", "प्लॉट का विवरण")}
               </h4>
               <p style={{ margin: "0.2rem 0", fontSize: "0.95rem", fontWeight: "600" }}>
-                {report.plot?.plotName || report.plot?.name} (Current: {report.plot?.currentCrop})
+                {report.plot?.plotName || report.plot?.name} ({tx("Current:", "ಪ್ರಸ್ತುತ:", "वर्तमान:")} {report.plot?.currentCrop})
               </p>
               <p style={{ margin: "0.2rem 0", fontSize: "0.85rem", color: "#475569" }}>
-                Area: {typeof report.plot?.area === "object" ? report.plot.area.value : report.plot?.area} {report.plot?.areaUnit || "acres"}
+                {tx("Area:", "ವಿಸ್ತೀರ್ಣ:", "क्षेत्रफल:")} {typeof report.plot?.area === "object" ? report.plot.area.value : report.plot?.area} {report.plot?.areaUnit || "acres"}
               </p>
               <p style={{ margin: "0.2rem 0", fontSize: "0.85rem", color: "#475569" }}>
-                Soil: {report.plot?.soilType} • Irrigation: {report.plot?.irrigationType}
+                {tx("Soil:", "ಮಣ್ಣು:", "मिट्टी:")} {report.plot?.soilType} • {tx("Irrigation:", "ನೀರಾವರಿ:", "सिंचाई:")} {report.plot?.irrigationType}
               </p>
             </div>
           </div>
@@ -190,10 +190,14 @@ function FarmHealthReportPanel({ farm }) {
             </div>
             <div>
               <h3 style={{ margin: "0 0 0.25rem", color: "#14532d", fontSize: "1.1rem" }}>
-                {lang === "kn" ? "ಒಟ್ಟಾರೆ ಜಮೀನಿನ ಆರೋಗ್ಯ ಸ್ಥಿತಿ: ಉತ್ತಮ" : "Overall Plot Health Status: Good Condition"}
+                {tx("Overall Plot Health Status: Good Condition", "ಒಟ್ಟಾರೆ ಜಮೀನಿನ ಆರೋಗ್ಯ ಸ್ಥಿತಿ: ಉತ್ತಮ", "कुल प्लॉट स्वास्थ्य स्थिति: अच्छी स्थिति")}
               </h3>
               <p style={{ margin: 0, fontSize: "0.85rem", color: "#166534" }}>
-                Balanced soil structure and favorable weather forecast for the active vegetative stage. Follow the prescriptive dosage below.
+                {tx(
+                  "Balanced soil structure and favorable weather forecast for the active vegetative stage. Follow the prescriptive dosage below.",
+                  "ಸಕ್ರಿಯ ಬೆಳವಣಿಗೆಯ ಹಂತಕ್ಕೆ ಸಮತೋಲಿತ ಮಣ್ಣಿನ ರಚನೆ ಮತ್ತು ಅನುಕೂಲಕರ ಹವಾಮಾನ ಮುನ್ಸೂಚನೆ ಇದೆ. ಕೆಳಗಿನ ಶಿಫಾರಸು ಪ್ರಮಾಣವನ್ನು ಅನುಸರಿಸಿ.",
+                  "सक्रिय वानस्पतिक चरण के लिए संतुलित मिट्टी संरचना और अनुकूल मौसम पूर्वानुमान। नीचे दी गई अनुशंसित मात्रा का पालन करें।"
+                )}
               </p>
             </div>
           </div>
@@ -202,26 +206,26 @@ function FarmHealthReportPanel({ farm }) {
           <div style={{ marginBottom: "1.5rem" }}>
             <h4 style={{ borderBottom: "1px solid #e2e8f0", paddingBottom: "0.4rem", marginBottom: "0.75rem", display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.95rem" }}>
               <FlaskConical size={18} className="text-emerald-600" />
-              1. Soil Fertility Benchmark & Status
+              {tx("1. Soil Fertility Benchmark & Status", "1. ಮಣ್ಣಿನ ಫಲವತ್ತತೆ ಮಾನದಂಡ ಮತ್ತು ಸ್ಥಿತಿ", "1. मिट्टी उर्वरता मानक और स्थिति")}
             </h4>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "0.75rem", fontSize: "0.85rem" }}>
               <div style={{ background: "#f8fafc", padding: "0.75rem", borderRadius: "6px" }}>
-                <span style={{ color: "#64748b", display: "block" }}>Nitrogen (N)</span>
+                <span style={{ color: "#64748b", display: "block" }}>{tx("Nitrogen (N)", "ನೈಟ್ರೋಜನ್ (N)", "नाइट्रोजन (N)")}</span>
                 <strong>{report.soilCondition?.nitrogenValue}</strong>
                 <span style={{ display: "block", fontSize: "0.75rem", color: "#0284c7" }}>{report.soilCondition?.nitrogenStatus}</span>
               </div>
               <div style={{ background: "#f8fafc", padding: "0.75rem", borderRadius: "6px" }}>
-                <span style={{ color: "#64748b", display: "block" }}>Phosphorus (P)</span>
+                <span style={{ color: "#64748b", display: "block" }}>{tx("Phosphorus (P)", "ಫಾಸ್ಫರಸ್ (P)", "फॉस्फोरस (P)")}</span>
                 <strong>{report.soilCondition?.phosphorusValue}</strong>
                 <span style={{ display: "block", fontSize: "0.75rem", color: "#0284c7" }}>{report.soilCondition?.phosphorusStatus}</span>
               </div>
               <div style={{ background: "#f8fafc", padding: "0.75rem", borderRadius: "6px" }}>
-                <span style={{ color: "#64748b", display: "block" }}>Potassium (K)</span>
+                <span style={{ color: "#64748b", display: "block" }}>{tx("Potassium (K)", "ಪೊಟ್ಯಾಸಿಯಮ್ (K)", "पोटाशियम (K)")}</span>
                 <strong>{report.soilCondition?.potassiumValue}</strong>
                 <span style={{ display: "block", fontSize: "0.75rem", color: "#0284c7" }}>{report.soilCondition?.potassiumStatus}</span>
               </div>
               <div style={{ background: "#f8fafc", padding: "0.75rem", borderRadius: "6px" }}>
-                <span style={{ color: "#64748b", display: "block" }}>Soil pH</span>
+                <span style={{ color: "#64748b", display: "block" }}>{tx("Soil pH", "ಮಣ್ಣಿನ pH", "मिट्टी का pH")}</span>
                 <strong>{report.soilCondition?.ph}</strong>
                 <span style={{ display: "block", fontSize: "0.75rem", color: "#0284c7" }}>{report.soilCondition?.phStatus}</span>
               </div>
@@ -232,22 +236,22 @@ function FarmHealthReportPanel({ farm }) {
           <div style={{ marginBottom: "1.5rem" }}>
             <h4 style={{ borderBottom: "1px solid #e2e8f0", paddingBottom: "0.4rem", marginBottom: "0.75rem", display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.95rem" }}>
               <Sprout size={18} className="text-emerald-600" />
-              2. Verified Fertilizer Prescription (Package of Practices)
+              {tx("2. Verified Fertilizer Prescription (Package of Practices)", "2. ಪರಿಶೀಲಿಸಿದ ರಸಗೊಬ್ಬರ ಶಿಫಾರಸು (ಕೃಷಿ ಪದ್ಧತಿ)", "2. सत्यापित उर्वरक नुस्खा (कृषि पद्धति)")}
             </h4>
             <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "8px", fontSize: "0.85rem" }}>
               <div style={{ marginBottom: "0.75rem" }}>
-                <strong>Prescribed Commercial Fertilizers (Total for {report.plot?.area?.value || report.plot?.area} {report.plot?.areaUnit || "acres"}):</strong>
+                <strong>{tx("Prescribed Commercial Fertilizers", "ಶಿಫಾರಸು ಮಾಡಿದ ವಾಣಿಜ್ಯ ರಸಗೊಬ್ಬರಗಳು", "अनुशंसित व्यावसायिक उर्वरक")} ({tx("Total for", "ಒಟ್ಟು ವಿಸ್ತೀರ್ಣ:", "कुल क्षेत्रफल:")} {report.plot?.area?.value || report.plot?.area} {report.plot?.areaUnit || "acres"}):</strong>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem", marginTop: "0.4rem" }}>
                   {report.fertilizerPrescription?.commercialProducts?.map((prod, i) => (
                     <span key={i} style={{ background: "#e0f2fe", color: "#0369a1", padding: "0.3rem 0.6rem", borderRadius: "6px", fontWeight: "600" }}>
-                      {prod.product}: {prod.totalKgForLandArea} kg ({prod.bags50kg} bags)
+                      {prod.product}: {prod.totalKgForLandArea} kg ({prod.bags50kg} {tx("bags", "ಚೀಲಗಳು", "बैग")})
                     </span>
                   ))}
                 </div>
               </div>
 
               <div>
-                <strong>Application Timing & Split Schedule:</strong>
+                <strong>{tx("Application Timing & Split Schedule:", "ಬಳಸುವ ಸಮಯ ಮತ್ತು ಕಂತುಗಳ ವೇಳಾಪಟ್ಟಿ:", "उपयोग का समय और किश्तों की समय-सारिणी:")}</strong>
                 <ul style={{ margin: "0.3rem 0 0", paddingLeft: "1.2rem", color: "#475569" }}>
                   {report.fertilizerPrescription?.splitSchedule?.map((sched, i) => (
                     <li key={i}>
@@ -263,13 +267,13 @@ function FarmHealthReportPanel({ farm }) {
           <div style={{ marginBottom: "1.5rem" }}>
             <h4 style={{ borderBottom: "1px solid #e2e8f0", paddingBottom: "0.4rem", marginBottom: "0.75rem", display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.95rem" }}>
               <CloudSun size={18} className="text-emerald-600" />
-              3. Meteorological & Irrigation Advisory
+              {tx("3. Meteorological & Irrigation Advisory", "3. ಹವಾಮಾನ ಮತ್ತು ನೀರಾವರಿ ಸಲಹೆ", "3. मौसम और सिंचाई सलाह")}
             </h4>
             <p style={{ fontSize: "0.85rem", color: "#334155", margin: "0 0 0.5rem" }}>
-              <strong>Irrigation Guidance:</strong> {report.irrigationStatus?.guidance}
+              <strong>{tx("Irrigation Guidance:", "ನೀರಾವರಿ ಮಾರ್ಗದರ್ಶನ:", "सिंचाई मार्गदर्शन:")}</strong> {report.irrigationStatus?.guidance}
             </p>
             <p style={{ fontSize: "0.85rem", color: "#334155", margin: 0 }}>
-              <strong>Expected Rainfall Outlook:</strong> {report.weatherSummary?.rainfallOutlookMm || 0} mm over the next 48 hours. Condition: {report.weatherSummary?.condition}.
+              <strong>{tx("Expected Rainfall Outlook:", "ನಿರೀಕ್ಷಿತ ಮಳೆಯ ಮುನ್ಸೂಚನೆ:", "अपेक्षित वर्षा पूर्वानुमान:")}</strong> {report.weatherSummary?.rainfallOutlookMm || 0} mm ({tx("next 48 hours", "ಮುಂದಿನ 48 ಗಂಟೆಗಳಲ್ಲಿ", "अगले 48 घंटों में")}). {tx("Condition:", "ಹವಾಮಾನ ಸ್ಥಿತಿ:", "मौसम की स्थिति:")} {report.weatherSummary?.condition}.
             </p>
           </div>
 

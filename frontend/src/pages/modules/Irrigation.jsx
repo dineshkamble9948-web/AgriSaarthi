@@ -4,8 +4,10 @@ import api from "../../services/api";
 import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
 import { CardSkeleton } from "../../components/SkeletonLoader";
+import { useLanguage } from "../../utils/LanguageContext";
 
 export default function Irrigation({ farm }) {
+  const { tx } = useLanguage();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -43,7 +45,7 @@ export default function Irrigation({ farm }) {
     >
       {!farm?._id ? (
         <section className="panel">
-          <p className="twin-muted">Complete your farm setup to compute plot-level FAO-56 irrigation guidance.</p>
+          <p className="twin-muted">{tx("Complete your farm setup to compute plot-level FAO-56 irrigation guidance.", "ನೀರಾವರಿ ಸಲಹೆ ಪಡೆಯಲು ನಿಮ್ಮ ಜಮೀನಿನ ವಿವರಗಳನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ.", "सिंचाई सलाह पाने के लिए अपने खेत की जानकारी पूरी करें।")}</p>
         </section>
       ) : loading ? (
         <CardSkeleton lines={4} />
@@ -54,7 +56,7 @@ export default function Irrigation({ farm }) {
             <span>{error}</span>
           </p>
           <button type="button" className="secondary-button" onClick={() => setRefreshTick((n) => n + 1)}>
-            <RefreshCw size={15} /> Retry
+            <RefreshCw size={15} /> {tx("Retry", "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ", "पुनः प्रयास करें")}
           </button>
         </section>
       ) : (
@@ -63,53 +65,53 @@ export default function Irrigation({ farm }) {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                 <Droplets size={20} color="#0284c7" />
-                <h2 style={{ margin: 0, fontSize: "18px" }}>Irrigation Advisory</h2>
+                <h2 style={{ margin: 0, fontSize: "18px" }}>{tx("Irrigation Advisory", "ನೀರಾವರಿ ಸಲಹೆ", "सिंचाई सलाह")}</h2>
                 <SourceBadge source={data?.source || "official_dataset"} />
               </div>
               <button type="button" className="secondary-button" onClick={() => setRefreshTick((n) => n + 1)}>
-                <RefreshCw size={14} /> Refresh
+                <RefreshCw size={14} /> {tx("Refresh", "ನವೀಕರಿಸಿ", "ताज़ा करें")}
               </button>
             </div>
             <p style={{ margin: "0 0 8px", fontSize: "15px", fontWeight: 600, color: "#0f172a" }}>
               {guidance.recommendation}
             </p>
             <p style={{ margin: 0, fontSize: "13px", color: "#475569" }}>
-              <strong>Recommended timing:</strong> {guidance.recommendedTiming}
+              <strong>{tx("Recommended timing:", "ಶಿಫಾರಸು ಸಮಯ:", "अनुशंसित समय:")}</strong> {guidance.recommendedTiming}
             </p>
           </section>
 
           <section className="panel">
             <h3 style={{ marginTop: 0, display: "flex", alignItems: "center", gap: "8px" }}>
-              <Sprout size={18} color="#16a34a" /> FAO-56 &amp; ICAR-IIWM Parameters
+              <Sprout size={18} color="#16a34a" /> {tx("FAO-56 & ICAR-IIWM Parameters", "FAO-56 ಮತ್ತು ICAR-IIWM ಮಾನದಂಡಗಳು", "FAO-56 और ICAR-IIWM पैरामीटर")}
             </h3>
             <div className="twin-soil-values">
               <div>
-                <span>Crop Coefficient (Kc)</span>
+                <span>{tx("Crop Coefficient (Kc)", "ಬೆಳೆ ಗುಣಾಂಕ (Kc)", "फसल गुणांक (Kc)")}</span>
                 <strong>{waterModel.cropCoefficientKc ?? "—"}</strong>
               </div>
               <div>
-                <span>Active Crop &amp; Stage</span>
-                <strong>{[guidance.crop, guidance.growthStage].filter(Boolean).join(" · ") || "Not logged"}</strong>
+                <span>{tx("Active Crop & Stage", "ಸಕ್ರಿಯ ಬೆಳೆ ಮತ್ತು ಹಂತ", "सक्रिय फसल और चरण")}</span>
+                <strong>{[guidance.crop, guidance.growthStage].filter(Boolean).join(" · ") || tx("Not logged", "ದಾಖಲಾಗಿಲ್ಲ", "दर्ज नहीं")}</strong>
               </div>
               <div>
-                <span>Seasonal Demand</span>
+                <span>{tx("Seasonal Demand", "ಋತುಮಾನ ನೀರಿನ ಅಗತ್ಯ", "मौसमी पानी की मांग")}</span>
                 <strong>{waterModel.totalSeasonalWaterDemand || "—"}</strong>
               </div>
               <div>
-                <span>Forecast Rain (24h)</span>
+                <span>{tx("Forecast Rain (24h)", "ಮುಂದಿನ ೨೪ ಗಂಟೆಯ ಮಳೆ", "अगले 24 घंटे की बारिश")}</span>
                 <strong>{guidance.rainfallNext24HoursMm != null ? `${guidance.rainfallNext24HoursMm} mm` : "—"}</strong>
               </div>
             </div>
             {waterModel.scientificPractice && (
               <p style={{ marginTop: "14px", fontSize: "13px", color: "#334155", background: "#f0f9ff", padding: "12px", borderRadius: "8px", border: "1px solid #bae6fd" }}>
-                <strong>Agronomic Practice:</strong> {waterModel.scientificPractice}
+                <strong>{tx("Agronomic Practice:", "ಕೃಷಿ ಪದ್ಧತಿ:", "कृषि पद्धति:")}</strong> {waterModel.scientificPractice}
               </p>
             )}
           </section>
 
           {Array.isArray(guidance.evidence) && guidance.evidence.length > 0 && (
             <section className="panel">
-              <h3 style={{ marginTop: 0 }}>Supporting Evidence</h3>
+              <h3 style={{ marginTop: 0 }}>{tx("Supporting Evidence", "ಪೋಷಕ ಪುರಾವೆಗಳು", "सहायक प्रमाण")}</h3>
               <ul style={{ margin: 0, paddingLeft: "18px", display: "grid", gap: "6px", fontSize: "13px", color: "#334155" }}>
                 {guidance.evidence.map((item) => <li key={item}>{item}</li>)}
               </ul>

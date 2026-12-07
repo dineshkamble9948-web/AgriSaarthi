@@ -4,10 +4,12 @@ import api from "../../services/api";
 import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
 import { CardSkeleton } from "../../components/SkeletonLoader";
+import { useLanguage } from "../../utils/LanguageContext";
 
 const SatelliteNdviChart = lazy(() => import("../../components/SatelliteNdviChart"));
 
 export default function Satellite({ farm }) {
+  const { tx } = useLanguage();
   const [monitoring, setMonitoring] = useState(null);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -53,7 +55,7 @@ export default function Satellite({ farm }) {
     >
       {!farm?._id ? (
         <section className="panel">
-          <p className="twin-muted">Complete your farm setup with coordinates or boundary polygon to enable satellite monitoring.</p>
+          <p className="twin-muted">{tx("Complete your farm setup with coordinates or boundary polygon to enable satellite monitoring.", "ಉಪಗ್ರಹ ಮೇಲ್ವಿಚಾರಣೆಗಾಗಿ ನಿಮ್ಮ ಜಮೀನಿನ ಸ್ಥಳ ಅಥವಾ ಗಡಿಯನ್ನು ನಮೂದಿಸಿ.", "सैटेलाइट निगरानी के लिए अपने खेत के निर्देशांक या सीमा पूरी करें।")}</p>
         </section>
       ) : loading ? (
         <CardSkeleton lines={4} />
@@ -63,7 +65,7 @@ export default function Satellite({ farm }) {
             <AlertCircle size={18} /> <span>{error}</span>
           </p>
           <button type="button" className="secondary-button" onClick={() => setRefreshTick((n) => n + 1)}>
-            <RefreshCw size={15} /> Retry
+            <RefreshCw size={15} /> {tx("Retry", "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ", "पुनः प्रयास करें")}
           </button>
         </section>
       ) : (
@@ -72,29 +74,29 @@ export default function Satellite({ farm }) {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "12px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                 <SatelliteIcon size={20} color="#15803d" />
-                <h2 style={{ margin: 0, fontSize: "18px" }}>Latest Sentinel-2 Summary</h2>
+                <h2 style={{ margin: 0, fontSize: "18px" }}>{tx("Latest Sentinel-2 Summary", "ಇತ್ತೀಚಿನ ಸೆಂಟಿನೆಲ್-೨ ಸಾರಾಂಶ", "नवीनतम सेंटिनल-2 सारांश")}</h2>
                 <SourceBadge source={monitoring?.source || "fallback"} />
               </div>
               <button type="button" className="secondary-button" onClick={() => setRefreshTick((n) => n + 1)}>
-                <RefreshCw size={14} /> Refresh
+                <RefreshCw size={14} /> {tx("Refresh", "ನವೀಕರಿಸಿ", "ताज़ा करें")}
               </button>
             </div>
 
             <div className="twin-soil-values">
               <div>
-                <span>Latest NDVI</span>
+                <span>{tx("Latest NDVI", "ಇತ್ತೀಚಿನ NDVI", "नवीनतम NDVI")}</span>
                 <strong>{monitoring?.latestNDVI != null ? Number(monitoring.latestNDVI).toFixed(3) : "—"}</strong>
               </div>
               <div>
-                <span>Vigor Classification</span>
+                <span>{tx("Vigor Classification", "ಬೆಳೆ ಆರೋಗ್ಯ ಸ್ಥಿತಿ", "फसल स्वास्थ्य स्थिति")}</span>
                 <strong>{monitoring?.classification || "—"}</strong>
               </div>
               <div>
-                <span>Latest Observation</span>
+                <span>{tx("Latest Observation", "ಇತ್ತೀಚಿನ ವೀಕ್ಷಣೆ", "नवीनतम अवलोकन")}</span>
                 <strong>{monitoring?.latestObservation ? String(monitoring.latestObservation).slice(0, 10) : "—"}</strong>
               </div>
               <div>
-                <span>Stored Snapshots</span>
+                <span>{tx("Stored Snapshots", "ಉಳಿಸಿದ ದಾಖಲೆಗಳು", "सहेजे गए रिकॉर्ड")}</span>
                 <strong>{history.length}</strong>
               </div>
             </div>
@@ -104,7 +106,7 @@ export default function Satellite({ farm }) {
           </section>
 
           <section className="panel">
-            <h3 style={{ marginTop: 0 }}>NDVI Time Series</h3>
+            <h3 style={{ marginTop: 0 }}>{tx("NDVI Time Series", "NDVI ಸಮಯ ಪ್ರವೃತ್ತಿ", "NDVI समय श्रृंखला")}</h3>
             <Suspense fallback={<div className="status-pill">Loading NDVI chart...</div>}>
               <SatelliteNdviChart data={ndviData} />
             </Suspense>

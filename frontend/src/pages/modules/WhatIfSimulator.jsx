@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import api from "../../services/api";
 import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
+import { useLanguage } from "../../utils/LanguageContext";
 
 const WHAT_IF_CROPS = ["Cotton", "Rice", "Maize", "Pigeonpea", "Chickpea", "Groundnut", "Sunflower", "Soybean", "Sorghum", "Tomato", "Onion"];
 const IRRIGATION_METHODS = ["Drip", "Sprinkler", "Flood", "Rainfed"];
@@ -17,6 +18,7 @@ const formatINR = (value) => {
 };
 
 export default function WhatIfSimulator({ farm }) {
+  const { tx } = useLanguage();
   const initialAreaAcres = Number(farm?.area) > 0
     ? +(Number(farm.area) * (farm.areaUnit === "hectares" ? 2.47105 : 1)).toFixed(2)
     : 2.5;
@@ -81,8 +83,8 @@ export default function WhatIfSimulator({ farm }) {
         <section className="panel">
           <div className="what-if-heading">
             <div>
-              <h2>Configure Scenario Assumptions</h2>
-              <p>Enter landholding area, irrigation system, sowing month, and up to 3 crop options.</p>
+              <h2>{tx("Configure Scenario Assumptions", "ಸನ್ನಿವೇಶದ ವಿವರಗಳನ್ನು ನಮೂದಿಸಿ", "परिदृश्य अनुमान सेट करें")}</h2>
+              <p>{tx("Enter landholding area, irrigation system, sowing month, and up to 3 crop options.", "ಜಮೀನಿನ ವಿಸ್ತೀರ್ಣ, ನೀರಾವರಿ ಪದ್ಧತಿ, ಬಿತ್ತನೆ ತಿಂಗಳು ಮತ್ತು ೩ ಬೆಳೆ ಆಯ್ಕೆಗಳನ್ನು ನಮೂದಿಸಿ.", "जमीन का क्षेत्रफल, सिंचाई विधि, बुवाई का महीना और अधिकतम 3 फसलें चुनें।")}</p>
             </div>
             <SourceBadge
               source={simResult?.source || "synthetic_model"}
@@ -114,20 +116,20 @@ export default function WhatIfSimulator({ farm }) {
 
           <form onSubmit={(e) => { e.preventDefault(); runSimulation(); }}>
             <div className="what-if-global-fields">
-              <label>Area (acres)
+              <label>{tx("Area (acres)", "ವಿಸ್ತೀರ್ಣ (ಎಕರೆ)", "क्षेत्रफल (एकड़)")}
                 <input type="number" min="0.01" step="0.01" value={area} onChange={(e) => setArea(e.target.value)} required />
               </label>
-              <label>Irrigation method
+              <label>{tx("Irrigation method", "ನೀರಾವರಿ ವಿಧಾನ", "सिंचाई विधि")}
                 <select value={irrigationMethod} onChange={(e) => setIrrigationMethod(e.target.value)}>
                   {IRRIGATION_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
               </label>
-              <label>Sowing month
+              <label>{tx("Sowing month", "ಬಿತ್ತನೆ ತಿಂಗಳು", "बुवाई का महीना")}
                 <select value={sowingMonth} onChange={(e) => setSowingMonth(e.target.value)}>
                   {SOWING_MONTHS.map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
               </label>
-              <label>District
+              <label>{tx("District", "ಜಿಲ್ಲೆ", "जिला")}
                 <select value={district} onChange={(e) => setDistrict(e.target.value)}>
                   {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
                 </select>
@@ -137,14 +139,14 @@ export default function WhatIfSimulator({ farm }) {
             <div className="what-if-scenario-grid" style={{ marginTop: "14px" }}>
               {options.map((opt, index) => (
                 <section className={`what-if-scenario what-if-scenario-${index + 1}`} key={`sim-opt-${index}`}>
-                  <h3>Option {index + 1}</h3>
+                  <h3>{tx("Option", "ಆಯ್ಕೆ", "विकल्प")} {index + 1}</h3>
                   <div className="what-if-fields">
-                    <label>Crop
+                    <label>{tx("Crop", "ಬೆಳೆ", "फसल")}
                       <select value={opt.crop} onChange={(e) => updateOption(index, "crop", e.target.value)}>
                         {WHAT_IF_CROPS.map((c) => <option key={c} value={c}>{c}</option>)}
                       </select>
                     </label>
-                    <label>Cost override (₹ / acre, optional)
+                    <label>{tx("Cost override (₹ / acre, optional)", "ವೆಚ್ಚ ಬದಲಾವಣೆ (₹ / ಎಕರೆ)", "लागत संशोधन (₹ / एकड़)")}
                       <input type="number" min="0" step="500" placeholder="Auto (CACP estimate)" value={opt.costPerAcre} onChange={(e) => updateOption(index, "costPerAcre", e.target.value)} />
                     </label>
                   </div>
@@ -154,7 +156,7 @@ export default function WhatIfSimulator({ farm }) {
 
             <div style={{ marginTop: "14px", display: "flex", gap: "10px", alignItems: "center" }}>
               <button type="submit" className="primary-button" disabled={simLoading}>
-                {simLoading ? "Simulating..." : "Run Simulation"}
+                {simLoading ? tx("Simulating...", "ಲೆಕ್ಕಹಾಕಲಾಗುತ್ತಿದೆ...", "सिमुलेशन चल रहा है...") : tx("Run Simulation", "ಸಿಮ್ಯುಲೇಶನ್ ನಡೆಸಿ", "सिमुलेशन चलाएं")}
               </button>
               {simError && <span role="alert" style={{ color: "#b91c1c", fontSize: "13px" }}>{simError}</span>}
             </div>

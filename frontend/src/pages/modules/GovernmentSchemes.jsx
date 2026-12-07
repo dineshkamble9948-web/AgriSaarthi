@@ -26,7 +26,7 @@ const CATEGORIES = [
 ];
 
 function GovernmentSchemesPanel({ farm }) {
-  const { lang } = useLanguage();
+  const { tx } = useLanguage();
   const [schemes, setSchemes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -48,7 +48,7 @@ function GovernmentSchemesPanel({ farm }) {
         setSchemes(list);
       } catch (err) {
         console.error("Schemes fetch error:", err);
-        setError("Unable to load government schemes. Please check connection.");
+        setError(tx("Unable to load government schemes. Please check connection.", "ಸರ್ಕಾರಿ ಯೋಜನೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ.", "सरकारी योजनाएं लोड नहीं हो सकीं। कृपया कनेक्शन जांचें।"));
       } finally {
         setLoading(false);
       }
@@ -75,14 +75,16 @@ function GovernmentSchemesPanel({ farm }) {
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
             <h2 style={{ display: "flex", alignItems: "center", gap: "0.5rem", margin: 0 }}>
               <Landmark size={24} className="text-emerald-600" />
-              {lang === "kn" ? "ಸರ್ಕಾರಿ ಕೃಷಿ ಯೋಜನೆಗಳು (ಕರ್ನಾಟಕ & ಕೇಂದ್ರ)" : "Government Agricultural Schemes (Karnataka & Central)"}
+              {tx("Government Agricultural Schemes (Karnataka & Central)", "ಸರ್ಕಾರಿ ಕೃಷಿ ಯೋಜನೆಗಳು (ಕರ್ನಾಟಕ ಮತ್ತು ಕೇಂದ್ರ)", "सरकारी कृषि योजनाएं (कर्नाटक और केंद्र)")}
             </h2>
             <SourceBadge source="official_dataset" />
           </div>
           <p style={{ color: "#64748b", margin: "0.25rem 0 0" }}>
-            {lang === "kn"
-              ? "ನಿಮ್ಮ ಜಮೀನು ಮತ್ತು ಬೆಳೆಗಳಿಗೆ ಹೊಂದಿಕೆಯಾಗುವ ಅಧಿಕೃತ ಸಬ್ಸಿಡಿ ಮತ್ತು ಬೆಂಬಲ ಯೋಜನೆಗಳು."
-              : "Official state and central subsidy & financial support programs matched to your farm profile."}
+            {tx(
+              "Official state and central subsidy & financial support programs matched to your farm profile.",
+              "ನಿಮ್ಮ ಜಮೀನು ಮತ್ತು ಬೆಳೆಗಳಿಗೆ ಹೊಂದಿಕೆಯಾಗುವ ಅಧಿಕೃತ ಸಬ್ಸಿಡಿ ಮತ್ತು ಬೆಂಬಲ ಯೋಜನೆಗಳು.",
+              "आपके खेत और फसल प्रोफाइल से मेल खाती आधिकारिक राज्य और केंद्र सब्सिडी व वित्तीय सहायता योजनाएं।"
+            )}
           </p>
         </div>
 
@@ -91,7 +93,7 @@ function GovernmentSchemesPanel({ farm }) {
             <Search size={16} style={{ position: "absolute", left: "0.75rem", top: "50%", transform: "translateY(-50%)", color: "#94a3b8" }} />
             <input
               type="text"
-              placeholder={lang === "kn" ? "ಯೋಜನೆ ಹುಡುಕಿ..." : "Search scheme name, crop..."}
+              placeholder={tx("Search scheme name, crop...", "ಯೋಜನೆ, ಬೆಳೆ ಹುಡುಕಿ...", "योजना या फसल खोजें...")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               style={{ paddingLeft: "2.25rem", paddingRight: "0.75rem", paddingTop: "0.5rem", paddingBottom: "0.5rem", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "0.9rem" }}
@@ -119,7 +121,19 @@ function GovernmentSchemesPanel({ farm }) {
               whiteSpace: "nowrap"
             }}
           >
-            {cat}
+            {cat === "All"
+              ? tx("All", "ಎಲ್ಲಾ", "सभी")
+              : cat === "Financial Support"
+                ? tx("Financial Support", "ಆರ್ಥಿಕ ನೆರವು", "वित्तीय सहायता")
+                : cat === "Crop Incentive"
+                  ? tx("Crop Incentive", "ಬೆಳೆ ಪ್ರೋತ್ಸಾಹಧನ", "फसल प्रोत्साहन")
+                  : cat === "Water & Irrigation"
+                    ? tx("Water & Irrigation", "ನೀರು ಮತ್ತು ನೀರಾವರಿ", "जल और सिंचाई")
+                    : cat === "Insurance & Safety"
+                      ? tx("Insurance & Safety", "ವಿಮೆ ಮತ್ತು ಭದ್ರತೆ", "बीमा और सुरक्षा")
+                      : cat === "Equipment & Machinery"
+                        ? tx("Equipment & Machinery", "ಯಂತ್ರೋಪಕರಣಗಳು", "उपकरण और मशीनरी")
+                        : tx("Credit & Loans", "ಕೃಷಿ ಸಾಲ", "ऋण और कर्ज")}
           </button>
         ))}
       </div>
@@ -127,7 +141,7 @@ function GovernmentSchemesPanel({ farm }) {
       {loading ? (
         <div style={{ padding: "3rem", textAlign: "center", color: "#64748b" }}>
           <Sparkles className="animate-spin" size={28} style={{ margin: "0 auto 0.5rem", color: "#16a34a" }} />
-          <p>{lang === "kn" ? "ಯೋಜನೆಗಳ ವಿವರಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ..." : "Matching official schemes with your farm profile..."}</p>
+          <p>{tx("Matching official schemes with your farm profile...", "ನಿಮ್ಮ ಜಮೀನಿಗೆ ಸೂಕ್ತವಾದ ಯೋಜನೆಗಳನ್ನು ಹೊಂದಿಸಲಾಗುತ್ತಿದೆ...", "आपके खेत के प्रोफाइल के लिए आधिकारिक योजनाओं का मिलान हो रहा है...")}</p>
         </div>
       ) : error ? (
         <div style={{ padding: "1.5rem", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px", color: "#991b1b", display: "flex", alignItems: "center", gap: "0.75rem" }}>
@@ -136,7 +150,7 @@ function GovernmentSchemesPanel({ farm }) {
         </div>
       ) : filteredSchemes.length === 0 ? (
         <div style={{ padding: "3rem", textAlign: "center", color: "#64748b", background: "#f8fafc", borderRadius: "8px" }}>
-          <p>{lang === "kn" ? "ಯಾವುದೇ ಯೋಜನೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ." : "No schemes found matching the selected filter."}</p>
+          <p>{tx("No schemes found matching the selected filter.", "ಆಯ್ದ ಫಿಲ್ಟರ್‌ಗೆ ಹೊಂದುವ ಯಾವುದೇ ಯೋಜನೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ.", "चुने गए फ़िल्टर से मेल खाने वाली कोई योजना नहीं मिली।")}</p>
         </div>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(360px, 1fr))", gap: "1.25rem" }}>
@@ -187,7 +201,7 @@ function GovernmentSchemesPanel({ farm }) {
                         }}
                       >
                         <CheckCircle size={12} />
-                        {scheme.relevanceScore}% Match
+                        {scheme.relevanceScore}% {tx("Match", "ಹೊಂದಾಣಿಕೆ", "मिलान")}
                       </span>
                     )}
                   </div>
@@ -216,7 +230,7 @@ function GovernmentSchemesPanel({ farm }) {
                     <div style={{ marginTop: "1rem", paddingTop: "1rem", borderTop: "1px solid #f1f5f9" }}>
                       <div style={{ marginBottom: "0.75rem" }}>
                         <strong style={{ fontSize: "0.8rem", color: "#334155", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                          Eligibility Criteria:
+                          {tx("Eligibility Criteria:", "ಅರ್ಹತಾ ಮಾನದಂಡಗಳು:", "पात्रता मानदंड:")}
                         </strong>
                         <ul style={{ margin: "0.25rem 0 0", paddingLeft: "1.2rem", fontSize: "0.85rem", color: "#475569" }}>
                           {scheme.eligibility?.map((item, i) => (
@@ -227,7 +241,7 @@ function GovernmentSchemesPanel({ farm }) {
 
                       <div style={{ marginBottom: "0.75rem" }}>
                         <strong style={{ fontSize: "0.8rem", color: "#334155", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                          Required Documents:
+                          {tx("Required Documents:", "ಅಗತ್ಯವಿರುವ ದಾಖಲೆಗಳು:", "आवश्यक दस्तावेज़:")}
                         </strong>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", marginTop: "0.25rem" }}>
                           {scheme.documents?.map((doc, i) => (
@@ -240,7 +254,7 @@ function GovernmentSchemesPanel({ farm }) {
 
                       <div style={{ marginBottom: "0.75rem" }}>
                         <strong style={{ fontSize: "0.8rem", color: "#334155", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                          How to Apply:
+                          {tx("How to Apply:", "ಅರ್ಜಿ ಸಲ್ಲಿಸುವ ವಿಧಾನ:", "आवेदन कैसे करें:")}
                         </strong>
                         <p style={{ fontSize: "0.82rem", color: "#475569", margin: "0.25rem 0" }}>
                           {scheme.procedure}
@@ -255,7 +269,7 @@ function GovernmentSchemesPanel({ farm }) {
                     onClick={() => setExpandedId(isExpanded ? null : scheme.id)}
                     style={{ background: "none", border: "none", color: "#0284c7", fontSize: "0.82rem", fontWeight: "600", cursor: "pointer", padding: "0" }}
                   >
-                    {isExpanded ? (lang === "kn" ? "ಕಡಿಮೆ ವಿವರ" : "View Less") : (lang === "kn" ? "ಹೆಚ್ಚು ವಿವರ ನೋಡಿ" : "View Details")}
+                    {isExpanded ? tx("View Less", "ಕಡಿಮೆ ವಿವರ", "कम देखें") : tx("View Details", "ಹೆಚ್ಚು ವಿವರ ನೋಡಿ", "विवरण देखें")}
                   </button>
 
                   <a
@@ -275,7 +289,7 @@ function GovernmentSchemesPanel({ farm }) {
                       textDecoration: "none"
                     }}
                   >
-                    <span>{lang === "kn" ? "ಅರ್ಜಿ ಸಲ್ಲಿಸಿ" : "Official Portal"}</span>
+                    <span>{tx("Official Portal", "ಅಧಿಕೃತ ಪೋರ್ಟಲ್", "आधिकारिक पोर्टल")}</span>
                     <ExternalLink size={14} />
                   </a>
                 </div>
@@ -288,10 +302,18 @@ function GovernmentSchemesPanel({ farm }) {
       {/* Government Provenance and Eligibility Disclaimer */}
       <div style={{ marginTop: "2rem", padding: "1rem", background: "#f8fafc", border: "1px dashed #cbd5e1", borderRadius: "8px", fontSize: "0.8rem", color: "#64748b", textAlign: "center" }}>
         <p style={{ margin: "0 0 0.35rem", fontWeight: "600", color: "#334155" }}>
-          Official Government Data Provenance: myScheme.gov.in & Karnataka Department of Agriculture (agri.karnataka.gov.in)
+          {tx(
+            "Official Government Data Provenance: myScheme.gov.in & Karnataka Department of Agriculture (agri.karnataka.gov.in)",
+            "ಅಧಿಕೃತ ಸರ್ಕಾರಿ ದತ್ತಾಂಶ ಮೂಲ: myScheme.gov.in ಮತ್ತು ಕರ್ನಾಟಕ ಕೃಷಿ ಇಲಾಖೆ (agri.karnataka.gov.in)",
+            "आधिकारिक सरकारी डेटा स्रोत: myScheme.gov.in और कर्नाटक कृषि विभाग (agri.karnataka.gov.in)"
+          )}
         </p>
         <p style={{ margin: 0, lineHeight: "1.4" }}>
-          Important Notice: AgriSaarthi provides informative discovery of official schemes based on farmer declarations. Eligibility criteria, application verification, and fund disbursements are strictly administered by respective Government of India and Government of Karnataka departments. We never guarantee financial grant approvals.
+          {tx(
+            "Important Notice: AgriSaarthi provides informative discovery of official schemes based on farmer declarations. Eligibility criteria, application verification, and fund disbursements are strictly administered by respective Government of India and Government of Karnataka departments. We never guarantee financial grant approvals.",
+            "ಪ್ರಮುಖ ಸೂಚನೆ: ರೈತರ ಮಾಹಿತಿಯ ಆಧಾರದ ಮೇಲೆ ಅಧಿಕೃತ ಯೋಜನೆಗಳ ಪರಿಚಯವನ್ನು ಅಗ್ರಿಸಾರಥಿ ನೀಡುತ್ತದೆ. ಅರ್ಹತೆ, ಪರಿಶೀಲನೆ ಮತ್ತು ಅನುದಾನ ವಿತರಣೆ ಸಂಬಂಧಿತ ಕೇಂದ್ರ ಹಾಗೂ ಕರ್ನಾಟಕ ಸರ್ಕಾರಿ ಇಲಾಖೆಗಳ ವ್ಯಾಪ್ತಿಗೆ ಒಳಪಟ್ಟಿರುತ್ತದೆ.",
+            "महत्वपूर्ण सूचना: AgriSaarthi किसान के विवरण के आधार पर आधिकारिक योजनाओं की जानकारी प्रदान करता है। पात्रता, सत्यापन और सहायता वितरण संबंधित भारत सरकार और कर्नाटक सरकार के विभागों द्वारा संचालित किया जाता है।"
+          )}
         </p>
       </div>
     </div>

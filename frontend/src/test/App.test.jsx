@@ -514,4 +514,49 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
     expect(ytLink).toHaveAttribute("href", expect.stringContaining("https://www.youtube.com/results?search_query="));
     expect(screen.getByRole("link", { name: /ಕನ್ನಡ ವೀಡಿಯೊ ನೋಡಿ/i })).toBeInTheDocument();
   });
+
+  it("translates module headers, SourceBadges, and inner controls cleanly when switching to Kannada and Hindi", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("agrisaarthi_lang", "en");
+
+    renderWithProviders(
+      <div>
+        <Header setMobileOpen={() => {}} user={sampleUser} onLogout={() => {}} onSwitchAccount={() => {}} />
+        <SourceBadge source="synthetic_model" />
+        <FarmingCalendar farm={sampleFarm} />
+        <NextBestAction farm={sampleFarm} />
+        <WhatIfSimulator farm={sampleFarm} />
+      </div>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/How to Do This Step Correctly/i)).toBeInTheDocument();
+      expect(screen.getByText(/Configure Scenario Assumptions/i)).toBeInTheDocument();
+    });
+
+    const select = screen.getByLabelText(/Switch Language/i);
+    await user.selectOptions(select, "kn");
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /ಬೆಳೆ ಕೃಷಿ ಪ್ರಕ್ರಿಯೆ/i })).toBeInTheDocument();
+    });
+    expect(screen.getByText(/ಈ ಹಂತವನ್ನು ಸರಿಯಾಗಿ ಮಾಡುವ ವಿಧಾನ/i)).toBeInTheDocument();
+    expect(screen.getByText(/ರೈತರು ಮಾಡುವ ಸಾಮಾನ್ಯ ತಪ್ಪುಗಳು/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /ಮುಂದಿನ ಅತ್ಯುತ್ತಮ ಕ್ರಮ ನಿರ್ಧಾರ ವ್ಯವಸ್ಥೆ/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /ಸನ್ನಿವೇಶದ ವಿವರಗಳನ್ನು ನಮೂದಿಸಿ/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/ಮಾದರಿ ಅಂದಾಜು/i).length).toBeGreaterThan(0);
+
+    await user.selectOptions(select, "hi");
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /फसल खेती प्रक्रिया/i })).toBeInTheDocument();
+    });
+    expect(screen.getByText(/इस चरण को सही तरीके से कैसे करें/i)).toBeInTheDocument();
+    expect(screen.getByText(/किसान द्वारा की जाने वाली आम गलतियाँ/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /अगला सर्वोत्तम कदम निर्णय इंजन/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /परिदृश्य अनुमान सेट करें/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/मॉडल अनुमान/i).length).toBeGreaterThan(0);
+
+    await user.selectOptions(select, "en");
+  });
 });

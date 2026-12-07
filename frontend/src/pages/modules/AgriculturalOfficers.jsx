@@ -37,7 +37,7 @@ const CATEGORIES = [
 ];
 
 function AgriculturalOfficersPanel({ farm }) {
-  const { lang } = useLanguage();
+  const { lang, tx } = useLanguage();
   const [district, setDistrict] = useState(farm?.district || "Raichur");
   const [taluk] = useState(farm?.taluk || farm?.village || "");
   const [category, setCategory] = useState("All");
@@ -95,23 +95,29 @@ function AgriculturalOfficersPanel({ farm }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
           <h2 style={{ display: "flex", alignItems: "center", gap: "0.5rem", margin: 0 }}>
             <PhoneCall size={24} className="text-emerald-600" />
-            {lang === "kn" ? "ಕೃಷಿ ಅಧಿಕಾರಿಗಳು ಮತ್ತು ರೈತ ಸಂಪರ್ಕ ಕೇಂದ್ರ (RSK)" : "Agricultural Officers & Raitha Samparka Kendra (RSK) Directory"}
+            {tx(
+              "Agricultural Officers & Raitha Samparka Kendra (RSK) Directory",
+              "ಕೃಷಿ ಅಧಿಕಾರಿಗಳು ಮತ್ತು ರೈತ ಸಂಪರ್ಕ ಕೇಂದ್ರ (RSK)",
+              "कृषि अधिकारी और रैता संपर्क केंद्र (RSK) निर्देशिका"
+            )}
           </h2>
           <SourceBadge source="official_dataset" />
         </div>
         <p style={{ color: "#64748b", margin: "0.25rem 0 0" }}>
-          {lang === "kn"
-            ? "ನಿಮ್ಮ ತಾಲೂಕಿನ ರೈತ ಸಂಪರ್ಕ ಕೇಂದ್ರ ಅಧಿಕಾರಿಗಳು, KVK ವಿಜ್ಞಾನಿಗಳು ಮತ್ತು ಹತ್ತಿರದ ಗೊಬ್ಬರ, ಕೀಟನಾಶಕ ಅಂಗಡಿಗಳ ಮಾಹಿತಿ."
-            : "Connect with Raitha Samparka Kendra (AAO), KVK Scientists, and nearby fertilizer, pesticide & insecticide advisory shops."}
+          {tx(
+            "Connect with Raitha Samparka Kendra (AAO), KVK Scientists, and nearby fertilizer, pesticide & insecticide advisory shops.",
+            "ನಿಮ್ಮ ತಾಲೂಕಿನ ರೈತ ಸಂಪರ್ಕ ಕೇಂದ್ರ ಅಧಿಕಾರಿಗಳು, KVK ವಿಜ್ಞಾನಿಗಳು ಮತ್ತು ಹತ್ತಿರದ ಗೊಬ್ಬರ, ಕೀಟನಾಶಕ ಅಂಗಡಿಗಳ ಮಾಹಿತಿ.",
+            "अपने क्षेत्र के कृषि अधिकारियों (AAO), केवीके वैज्ञानिकों और नजदीकी उर्वरक व कीटनाशक दुकानों से जुड़ें।"
+          )}
         </p>
       </div>
 
       {/* Quick Switch Tabs */}
       <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "1rem" }}>
         {[
-          { id: "all", label: lang === "kn" ? "ಎಲ್ಲಾ ಅಧಿಕಾರಿಗಳು ಮತ್ತು ಅಂಗಡಿಗಳು" : "Officers & Nearby Input Shops" },
-          { id: "shops", label: lang === "kn" ? "ಹತ್ತಿರದ ಗೊಬ್ಬರ ಮತ್ತು ಕೀಟನಾಶಕ ಅಂಗಡಿಗಳು" : "Fertilizer & Pesticide Shops Nearby" },
-          { id: "officers", label: lang === "kn" ? "ಕೃಷಿ ಅಧಿಕಾರಿಗಳು ಮಾತ್ರ" : "Agricultural Officers Only" }
+          { id: "all", label: tx("Officers & Nearby Input Shops", "ಎಲ್ಲಾ ಅಧಿಕಾರಿಗಳು ಮತ್ತು ಅಂಗಡಿಗಳು", "अधिकारी और नजदीकी दुकानें") },
+          { id: "shops", label: tx("Fertilizer & Pesticide Shops Nearby", "ಹತ್ತಿರದ ಗೊಬ್ಬರ ಮತ್ತು ಕೀಟನಾಶಕ ಅಂಗಡಿಗಳು", "नजदीकी खाद व कीटनाशक दुकानें") },
+          { id: "officers", label: tx("Agricultural Officers Only", "ಕೃಷಿ ಅಧಿಕಾರಿಗಳು ಮಾತ್ರ", "केवल कृषि अधिकारी") }
         ].map((tab) => (
           <button
             key={tab.id}
@@ -352,9 +358,11 @@ function AgriculturalOfficersPanel({ farm }) {
             <div>
               <h3 style={{ display: "flex", alignItems: "center", gap: "0.5rem", margin: 0, fontSize: "1.15rem", color: "#0f172a" }}>
                 <Store size={20} style={{ color: "#15803d" }} />
-                {lang === "kn"
-                  ? "ಹತ್ತಿರದ ಗೊಬ್ಬರ, ಕೀಟನಾಶಕ ಮತ್ತು ಶಿಲೀಂಧ್ರನಾಶಕ ಸಲಹಾ ಕೇಂದ್ರಗಳು"
-                  : "Nearby Fertilizer, Pesticide & Insecticide Advisory Shops"}
+                {tx(
+                  "Nearby Fertilizer, Pesticide & Insecticide Advisory Shops",
+                  "ಹತ್ತಿರದ ಗೊಬ್ಬರ, ಕೀಟನಾಶಕ ಮತ್ತು ಶಿಲೀಂಧ್ರನಾಶಕ ಸಲಹಾ ಕೇಂದ್ರಗಳು",
+                  "नजदीकी उर्वरक, कीटनाशक और कृषि सलाह केंद्र"
+                )}
               </h3>
               <p style={{ margin: "0.2rem 0 0", fontSize: "0.85rem", color: "#64748b" }}>
                 {shopsData?.liveNote || `Find licensed fertilizer, pesticide, and insecticide advice centers around ${district}.`}
@@ -398,7 +406,7 @@ function AgriculturalOfficersPanel({ farm }) {
                       <p style={{ margin: 0, fontSize: "0.8rem", color: "#475569" }}>{searchItem.description}</p>
                     </div>
                     <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "0.8rem", fontWeight: "700", color: "#15803d" }}>
-                      <ExternalLink size={14} /> Open Nearby Shops on Map
+                      <ExternalLink size={14} /> {tx("Open Nearby Shops on Map", "ನಕ್ಷೆಯಲ್ಲಿ ಹತ್ತಿರದ ಅಂಗಡಿಗಳನ್ನು ತೆರೆಯಿರಿ", "मैप पर नजदीकी दुकानें देखें")}
                     </span>
                   </a>
                 ))}
@@ -467,7 +475,7 @@ function AgriculturalOfficersPanel({ farm }) {
               {shopsData.rskInputCounters?.length > 0 && (
                 <div>
                   <h4 style={{ margin: "0 0 0.65rem", fontSize: "0.95rem", color: "#1e293b" }}>
-                    Verified Govt RSK & KVK Input Advice Counters ({district})
+                    {tx("Verified Govt RSK & KVK Input Advice Counters", "ಅಧಿಕೃತ ಸರ್ಕಾರಿ RSK & KVK ಸಲಹಾ ಕೇಂದ್ರಗಳು", "सत्यापित सरकारी RSK व KVK सलाह केंद्र")} ({district})
                   </h4>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "0.9rem" }}>
                     {shopsData.rskInputCounters.map((counter) => (
@@ -519,7 +527,7 @@ function AgriculturalOfficersPanel({ farm }) {
               {/* Buyer Safety Checklist */}
               <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "10px", padding: "1rem" }}>
                 <h4 style={{ display: "flex", alignItems: "center", gap: "6px", margin: "0 0 0.45rem", fontSize: "0.92rem", color: "#92400e" }}>
-                  <ShieldCheck size={17} /> Safe Buying Checklist Before Purchasing Fertilizers or Insecticides
+                  <ShieldCheck size={17} /> {tx("Safe Buying Checklist Before Purchasing Fertilizers or Insecticides", "ಗೊಬ್ಬರ ಅಥವಾ ಕೀಟನಾಶಕ ಖರೀದಿಸುವ ಮೊದಲು ಸುರಕ್ಷತಾ ಪರಿಶೀಲನೆ", "उर्वरक या कीटनाशक खरीदने से पहले सुरक्षित जांच सूची")}
                 </h4>
                 <ul style={{ margin: 0, paddingLeft: "1.2rem", fontSize: "0.82rem", color: "#78350f", lineHeight: "1.5" }}>
                   {(shopsData.buyerSafetyChecklist || []).map((tip, idx) => (

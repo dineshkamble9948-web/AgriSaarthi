@@ -4,11 +4,13 @@ import api from "../../services/api";
 import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
 import { CardSkeleton } from "../../components/SkeletonLoader";
+import { useLanguage } from "../../utils/LanguageContext";
 
 const CROPS = ["", "Rice", "Cotton", "Maize", "Chickpea", "Groundnut", "Sugarcane", "Soybean", "Pigeonpea"];
 const SOIL_TYPES = ["", "Black Soil", "Red Loamy Soil", "Alluvial Soil", "Sandy Loam"];
 
 export default function Fertilizer({ farm }) {
+  const { tx } = useLanguage();
   const [crop, setCrop] = useState(farm?.primaryCrop || "Rice");
   const [soilType, setSoilType] = useState(farm?.soilType || "");
   const [district, setDistrict] = useState(farm?.district || "Raichur");
@@ -51,33 +53,33 @@ export default function Fertilizer({ farm }) {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
             <Search size={18} color="#15803d" />
-            <h3 style={{ margin: 0 }}>Filter Crop &amp; Soil Schedule</h3>
+            <h3 style={{ margin: 0 }}>{tx("Filter Crop & Soil Schedule", "ಬೆಳೆ ಮತ್ತು ಮಣ್ಣಿನ ವೇಳಾಪಟ್ಟಿ ಫಿಲ್ಟರ್ ಮಾಡಿ", "फसल और मिट्टी सारणी फ़िल्टर करें")}</h3>
           </div>
           <SourceBadge source={source} />
         </div>
 
         <div className="form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px" }}>
           <label>
-            Crop
+            {tx("Crop", "ಬೆಳೆ", "फसल")}
             <select value={crop} onChange={(e) => setCrop(e.target.value)}>
-              {CROPS.map((c) => <option key={c || "all"} value={c}>{c || "All crops"}</option>)}
+              {CROPS.map((c) => <option key={c || "all"} value={c}>{c || tx("All crops", "ಎಲ್ಲಾ ಬೆಳೆಗಳು", "सभी फसलें")}</option>)}
             </select>
           </label>
           <label>
-            Soil Type
+            {tx("Soil Type", "ಮಣ್ಣಿನ ವಿಧ", "मिट्टी का प्रकार")}
             <select value={soilType} onChange={(e) => setSoilType(e.target.value)}>
-              {SOIL_TYPES.map((s) => <option key={s || "all"} value={s}>{s || "All soils"}</option>)}
+              {SOIL_TYPES.map((s) => <option key={s || "all"} value={s}>{s || tx("All soils", "ಎಲ್ಲಾ ಮಣ್ಣುಗಳು", "सभी मिट्टी")}</option>)}
             </select>
           </label>
           <label>
-            District
+            {tx("District", "ಜಿಲ್ಲೆ", "जिला")}
             <input type="text" value={district} onChange={(e) => setDistrict(e.target.value)} placeholder="e.g. Raichur" />
           </label>
         </div>
       </section>
 
       <section className="panel">
-        <h3 style={{ marginTop: 0 }}>Recommended Fertilizer Schedules ({rows.length})</h3>
+        <h3 style={{ marginTop: 0 }}>{tx("Recommended Fertilizer Schedules", "ಶಿಫಾರಸು ಮಾಡಿದ ಗೊಬ್ಬರ ವೇಳಾಪಟ್ಟಿ", "अनुशंसित उर्वरक सारणी")} ({rows.length})</h3>
         {loading ? (
           <CardSkeleton lines={4} />
         ) : error ? (
@@ -85,17 +87,17 @@ export default function Fertilizer({ farm }) {
             <AlertCircle size={16} /> {error}
           </p>
         ) : rows.length === 0 ? (
-          <p className="twin-muted">No fertilizer schedules matched these filters. Try clearing soil type or district.</p>
+          <p className="twin-muted">{tx("No fertilizer schedules matched these filters. Try clearing soil type or district.", "ಈ ಫಿಲ್ಟರ್‌ಗಳಿಗೆ ಯಾವುದೇ ಗೊಬ್ಬರ ವೇಳಾಪಟ್ಟಿ ಕಂಡುಬಂದಿಲ್ಲ.", "इन फ़िल्टर के लिए कोई उर्वरक सारणी नहीं मिली।")}</p>
         ) : (
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
               <thead>
                 <tr style={{ background: "#f0fdf4", textAlign: "left" }}>
-                  <th style={{ padding: "8px" }}>Crop</th>
-                  <th style={{ padding: "8px" }}>Soil Type</th>
-                  <th style={{ padding: "8px" }}>Stage</th>
-                  <th style={{ padding: "8px" }}>N-P-K Dose</th>
-                  <th style={{ padding: "8px" }}>Guidance</th>
+                  <th style={{ padding: "8px" }}>{tx("Crop", "ಬೆಳೆ", "फसल")}</th>
+                  <th style={{ padding: "8px" }}>{tx("Soil Type", "ಮಣ್ಣಿನ ವಿಧ", "मिट्टी का प्रकार")}</th>
+                  <th style={{ padding: "8px" }}>{tx("Stage", "ಹಂತ", "चरण")}</th>
+                  <th style={{ padding: "8px" }}>{tx("N-P-K Dose", "ಎನ್-ಪಿ-ಕೆ ಪ್ರಮಾಣ", "एन-पी-के मात्रा")}</th>
+                  <th style={{ padding: "8px" }}>{tx("Guidance", "ಮಾರ್ಗದರ್ಶನ", "मार्गदर्शन")}</th>
                 </tr>
               </thead>
               <tbody>

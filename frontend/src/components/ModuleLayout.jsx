@@ -19,8 +19,8 @@ export default function ModuleLayout({
             {Icon && <Icon size={28} aria-hidden="true" />}
           </div>
           <div>
-            <h1>{title}</h1>
-            {subtitle && <p>{subtitle}</p>}
+            <h1>{t(title)}</h1>
+            {subtitle && <p>{t(subtitle)}</p>}
           </div>
         </div>
 

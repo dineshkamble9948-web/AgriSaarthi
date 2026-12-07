@@ -21,6 +21,7 @@ import {
 } from "recharts";
 import api from "../../services/api";
 import SourceBadge from "../../components/SourceBadge";
+import { useLanguage } from "../../utils/LanguageContext";
 
 const EMPTY_COORDINATES = { latitude: "", longitude: "" };
 const NUTRIENTS = [
@@ -70,6 +71,7 @@ const soilLocation = (assessment) => (
 );
 
 function SoilIntelligence({ farm = null }) {
+  const { tx } = useLanguage();
   const [coordinates, setCoordinates] = useState(() => ({
     latitude: farm?.latitude != null ? String(farm.latitude) : "",
     longitude: farm?.longitude != null ? String(farm.longitude) : ""
@@ -247,15 +249,15 @@ function SoilIntelligence({ farm = null }) {
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
             <div className="soil-section-icon"><MapPin size={19} /></div>
             <div>
-              <h3>Analyze a farm location</h3>
-              <p>Enter coordinates to retrieve the SoilGrids modelled surface-soil estimates (0–5 cm).</p>
+              <h3>{tx("Analyze a farm location", "ಜಮೀನಿನ ಸ್ಥಳವನ್ನು ವಿಶ್ಲೇಷಿಸಿ", "खेत के स्थान का विश्लेषण करें")}</h3>
+              <p>{tx("Enter coordinates to retrieve the SoilGrids modelled surface-soil estimates (0–5 cm).", "SoilGrids ಮೇಲ್ಮೈ ಮಣ್ಣಿನ ಅಂದಾಜುಗಳನ್ನು (0–5 ಸೆಂ.ಮೀ) ಪಡೆಯಲು ನಿರ್ದೇಶಾಂಕಗಳನ್ನು ನಮೂದಿಸಿ.", "SoilGrids सतही मिट्टी के अनुमान (0–5 सेमी) प्राप्त करने के लिए निर्देशांक दर्ज करें।")}</p>
             </div>
           </div>
           <SourceBadge source={assessment?.source === "SoilGrids" ? "live_api" : "official_dataset"} />
         </div>
         <form className="soil-coordinate-form" onSubmit={lookupSoil}>
           <label>
-            Latitude
+            {tx("Latitude", "ಅಕ್ಷಾಂಶ (Latitude)", "अक्षांश (Latitude)")}
             <input
               name="latitude"
               type="number"
@@ -269,7 +271,7 @@ function SoilIntelligence({ farm = null }) {
             />
           </label>
           <label>
-            Longitude
+            {tx("Longitude", "ರೇಖಾಂಶ (Longitude)", "देशांतर (Longitude)")}
             <input
               name="longitude"
               type="number"
@@ -283,7 +285,7 @@ function SoilIntelligence({ farm = null }) {
             />
           </label>
           <button className="primary-button soil-lookup-button" type="submit" disabled={lookupLoading}>
-            {lookupLoading ? <><RefreshCw size={16} className="soil-spin" /> Retrieving soil...</> : "Analyze soil"}
+            {lookupLoading ? <><RefreshCw size={16} className="soil-spin" /> {tx("Retrieving soil...", "ಮಣ್ಣಿನ ಮಾಹಿತಿ ಪಡೆಯಲಾಗುತ್ತಿದೆ...", "मिट्टी की जानकारी लाई जा रही है...")}</> : tx("Analyze soil", "ಮಣ್ಣನ್ನು ವಿಶ್ಲೇಷಿಸಿ", "मिट्टी का विश्लेषण करें")}
           </button>
         </form>
         {lookupError && (
@@ -296,9 +298,11 @@ function SoilIntelligence({ farm = null }) {
       <div className="soil-source-note" role="note">
         <AlertCircle size={17} />
         <p>
-          SoilGrids values are <strong>modelled estimates, not laboratory measurements</strong>.
-          In particular, SoilGrids nitrogen and organic carbon are not laboratory NPK results.
-          Confirm decisions with a local soil test.
+          {tx(
+            "SoilGrids values are modelled estimates, not laboratory measurements. In particular, SoilGrids nitrogen and organic carbon are not laboratory NPK results. Confirm decisions with a local soil test.",
+            "SoilGrids ಮೌಲ್ಯಗಳು ಮಾದರಿ ಅಂದಾಜುಗಳಾಗಿವೆ, ಪ್ರಯೋಗಾಲಯದ ಅಳತೆಗಳಲ್ಲ. ನಿರ್ಧಾರಗಳನ್ನು ಸ್ಥಳೀಯ ಮಣ್ಣಿನ ಪರೀಕ್ಷೆಯೊಂದಿಗೆ ದೃಢೀಕರಿಸಿ.",
+            "SoilGrids मान मॉडल किए गए अनुमान हैं, प्रयोगशाला माप नहीं। स्थानीय मिट्टी परीक्षण से निर्णयों की पुष्टि करें।"
+          )}
         </p>
       </div>
 
@@ -306,18 +310,18 @@ function SoilIntelligence({ farm = null }) {
         <>
           <section className="soil-results-heading">
             <div>
-              <span className="welcome-label">SOIL PROFILE</span>
-              <h2>Soil health at {soilLocation(assessment)}</h2>
+              <span className="welcome-label">{tx("SOIL PROFILE", "ಮಣ್ಣಿನ ವಿವರ", "मिट्टी प्रोफ़ाइल")}</span>
+              <h2>{tx("Soil health at", "ಈ ಸ್ಥಳದಲ್ಲಿ ಮಣ್ಣಿನ ಆರೋಗ್ಯ:", "इस स्थान पर मिट्टी का स्वास्थ्य:")} {soilLocation(assessment)}</h2>
               <p>
                 {assessment.retrievedAt
-                  ? `Retrieved ${new Date(assessment.retrievedAt).toLocaleString()}`
-                  : "Laboratory report"}
+                  ? `${tx("Retrieved", "ಪಡೆಯಲಾಗಿದೆ", "प्राप्त")} ${new Date(assessment.retrievedAt).toLocaleString()}`
+                  : tx("Laboratory report", "ಪ್ರಯೋಗಾಲಯ ವರದಿ", "प्रयोगशाला रिपोर्ट")}
                 {" · "}
-                {assessment.source === "SoilGrids" ? "SoilGrids · 0–5 cm" : "Laboratory data"}
+                {assessment.source === "SoilGrids" ? tx("SoilGrids · 0–5 cm", "SoilGrids · 0–5 ಸೆಂ.ಮೀ", "SoilGrids · 0–5 सेमी") : tx("Laboratory data", "ಪ್ರಯೋಗಾಲಯ ದತ್ತಾಂಶ", "प्रयोगशाला डेटा")}
               </p>
             </div>
             {assessment.source === "SoilGrids" && (
-              <span className="soil-model-badge"><Sprout size={14} /> Modelled estimates</span>
+              <span className="soil-model-badge"><Sprout size={14} /> {tx("Modelled estimates", "ಮಾದರಿ ಅಂದಾಜುಗಳು", "मॉडल अनुमान")}</span>
             )}
           </section>
 
@@ -356,8 +360,8 @@ function SoilIntelligence({ farm = null }) {
             <section className="panel soil-chart-panel">
               <div className="soil-panel-heading">
                 <div>
-                  <h3>Soil texture</h3>
-                  <p>Estimated particle composition by mass</p>
+                  <h3>{tx("Soil texture", "ಮಣ್ಣಿನ ರಚನೆ", "मिट्टी की बनावट")}</h3>
+                  <p>{tx("Estimated particle composition by mass", "ತೂಕದ ಆಧಾರದ ಮೇಲೆ ಅಂದಾಜು ಕಣ ಸಂಯೋಜನೆ", "द्रव्यमान के अनुसार अनुमानित कण संरचना")}</p>
                 </div>
                 <span>%</span>
               </div>
@@ -382,8 +386,8 @@ function SoilIntelligence({ farm = null }) {
             <section className="panel soil-summary-panel">
               <div className="soil-panel-heading">
                 <div>
-                  <h3>Soil summary</h3>
-                  <p>Use as a screening view, not a fertilizer prescription.</p>
+                  <h3>{tx("Soil summary", "ಮಣ್ಣಿನ ಸಾರಾಂಶ", "मिट्टी सारांश")}</h3>
+                  <p>{tx("Use as a screening view, not a fertilizer prescription.", "ರಸಗೊಬ್ಬರ ಶಿಫಾರಸು ಅಲ್ಲ, ಪ್ರಾಥಮಿಕ ಪರಿಶೀಲನೆಗೆ ಮಾತ್ರ ಬಳಸಿ.", "इसे उर्वरक नुस्खे के बजाय प्रारंभिक जांच के रूप में उपयोग करें।")}</p>
                 </div>
                 <Leaf size={19} />
               </div>
@@ -422,14 +426,14 @@ function SoilIntelligence({ farm = null }) {
       ) : (
         <section className="panel soil-empty-state">
           {lookupLoading ? (
-            <><RefreshCw size={22} className="soil-spin" /><strong>Requesting SoilGrids data...</strong></>
+            <><RefreshCw size={22} className="soil-spin" /><strong>{tx("Requesting SoilGrids data...", "SoilGrids ದತ್ತಾಂಶವನ್ನು ಪಡೆಯಲಾಗುತ್ತಿದೆ...", "SoilGrids डेटा प्राप्त किया जा रहा है...")}</strong></>
           ) : historyLoading ? (
-            <><RefreshCw size={22} className="soil-spin" /><strong>Loading saved assessments...</strong></>
+            <><RefreshCw size={22} className="soil-spin" /><strong>{tx("Loading saved assessments...", "ಉಳಿಸಿದ ಮೌಲ್ಯಮಾಪನಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...", "सहेजे गए मूल्यांकन लोड हो रहे हैं...")}</strong></>
           ) : (
             <>
               <div className="soil-empty-icon"><MapPin size={24} /></div>
-              <strong>No soil profile selected</strong>
-              <p>Enter the latitude and longitude of your farm to see available SoilGrids estimates.</p>
+              <strong>{tx("No soil profile selected", "ಯಾವುದೇ ಮಣ್ಣಿನ ವಿವರ ಆಯ್ಕೆಯಾಗಿಲ್ಲ", "कोई मिट्टी प्रोफ़ाइल चयनित नहीं")}</strong>
+              <p>{tx("Enter the latitude and longitude of your farm to see available SoilGrids estimates.", "ಲಭ್ಯವಿರುವ SoilGrids ಅಂದಾಜುಗಳನ್ನು ನೋಡಲು ನಿಮ್ಮ ಜಮೀನಿನ ಅಕ್ಷಾಂಶ ಮತ್ತು ರೇಖಾಂಶವನ್ನು ನಮೂದಿಸಿ.", "उपलब्ध SoilGrids अनुमान देखने के लिए अपने खेत का अक्षांश और देशांतर दर्ज करें।")}</p>
             </>
           )}
         </section>
@@ -439,25 +443,25 @@ function SoilIntelligence({ farm = null }) {
         <div className="soil-section-heading">
           <div className="soil-section-icon soil-fertilizer-icon"><FlaskConical size={19} /></div>
           <div>
-            <h3>Fertilizer intelligence</h3>
-            <p>Use your laboratory report, including the lab's own nutrient status interpretation.</p>
+            <h3>{tx("Fertilizer intelligence", "ರಸಗೊಬ್ಬರ ಮತ್ತು STCR ಸಲಹೆ", "उर्वरक और STCR सलाह")}</h3>
+            <p>{tx("Use your laboratory report, including the lab's own nutrient status interpretation.", "ಪ್ರಯೋಗಾಲಯದ ವರದಿ ಮತ್ತು ಪೋಷಕಾಂಶಗಳ ಸ್ಥಿತಿಯ ವಿವರಣೆಯನ್ನು ಬಳಸಿ.", "प्रयोगशाला की रिपोर्ट और उसके पोषक तत्व स्तर विवरण का उपयोग करें।")}</p>
           </div>
         </div>
         <form className="soil-lab-form" onSubmit={submitRecommendation}>
           <label>
-            Selected crop
+            {tx("Selected crop", "ಆಯ್ಕೆ ಮಾಡಿದ ಬೆಳೆ", "चयनित फसल")}
             <select value={crop} onChange={(event) => setCrop(event.target.value)} required>
               {CROPS.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
           </label>
           {crop === "Other" && (
             <label>
-              Crop name
+              {tx("Crop name", "ಬೆಳೆಯ ಹೆಸರು", "फसल का नाम")}
               <input value={otherCrop} onChange={(event) => setOtherCrop(event.target.value)} maxLength={60} required />
             </label>
           )}
           <label>
-            Soil pH (laboratory result, optional)
+            {tx("Soil pH (laboratory result, optional)", "ಮಣ್ಣಿನ pH (ಪ್ರಯೋಗಾಲಯ ವರದಿ, ಐಚ್ಛಿಕ)", "मिट्टी का pH (प्रयोगशाला रिपोर्ट, वैकल्पिक)")}
             <input
               type="number"
               min="0"
@@ -469,7 +473,7 @@ function SoilIntelligence({ farm = null }) {
             />
           </label>
           <label>
-            NPK unit from the report
+            {tx("NPK unit from the report", "ವರದಿಯ NPK ಘಟಕ", "रिपोर्ट की NPK इकाई")}
             <select value={npkUnit} onChange={(event) => setNpkUnit(event.target.value)}>
               <option value="kg/ha">kg/ha</option>
               <option value="mg/kg">mg/kg</option>
@@ -478,7 +482,7 @@ function SoilIntelligence({ farm = null }) {
           {NUTRIENTS.map((nutrient) => (
             <div className="soil-lab-nutrient" key={nutrient.key}>
               <label>
-                {nutrient.label} lab value
+                {nutrient.label} {tx("lab value", "ಪ್ರಯೋಗಾಲಯ ಮೌಲ್ಯ", "लैब मान")}
                 <input
                   type="number"
                   min="0"
@@ -493,7 +497,7 @@ function SoilIntelligence({ farm = null }) {
                 />
               </label>
               <label>
-                Lab interpretation
+                {tx("Lab interpretation", "ಪ್ರಯೋಗಾಲಯ ವಿಶ್ಲೇಷಣೆ", "लैब व्याख्या")}
                 <select
                   value={npkStatuses[nutrient.key]}
                   onChange={(event) => setNpkStatuses((current) => ({
@@ -510,7 +514,7 @@ function SoilIntelligence({ farm = null }) {
           ))}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "10px", margin: "12px 0", background: "#f8fafc", padding: "12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
             <label>
-              🎯 Target Yield (Q/Acre)
+              🎯 {tx("Target Yield (Q/Acre)", "ಗುರಿ ಇಳುವರಿ (ಕ್ವಿಂಟಾಲ್/ಎಕರೆ)", "लक्ष्य उपज (क्विंटल/एकड़)")}
               <input
                 type="number"
                 step="0.5"
@@ -520,10 +524,10 @@ function SoilIntelligence({ farm = null }) {
                 onChange={(e) => setTargetYield(e.target.value)}
                 placeholder="e.g. 22"
               />
-              <small style={{ fontSize: "10px", color: "#64748b" }}>Powers ICAR-IISS STCR Target Yield Model</small>
+              <small style={{ fontSize: "10px", color: "#64748b" }}>{tx("Powers ICAR-IISS STCR Target Yield Model", "ICAR-IISS STCR ಗುರಿ ಇಳುವರಿ ಮಾದರಿ", "ICAR-IISS STCR लक्ष्य उपज मॉडल")}</small>
             </label>
             <label>
-              Organic Carbon (OC %)
+              {tx("Organic Carbon (OC %)", "ಸಾವಯವ ಇಂಗಾಲ (OC %)", "जैविक कार्बन (OC %)")}
               <input
                 type="number"
                 step="0.01"
@@ -536,7 +540,7 @@ function SoilIntelligence({ farm = null }) {
               <small style={{ fontSize: "10px", color: "#64748b" }}>Sujala-3 Benchmark: 0.45 - 0.75%</small>
             </label>
             <label>
-              Electrical Conductivity (EC dS/m)
+              {tx("Electrical Conductivity (EC dS/m)", "ವಿದ್ಯುತ್ ವಾಹಕತೆ (EC dS/m)", "विद्युत चालकता (EC dS/m)")}
               <input
                 type="number"
                 step="0.01"
@@ -546,10 +550,10 @@ function SoilIntelligence({ farm = null }) {
                 onChange={(e) => setSoilEC(e.target.value)}
                 placeholder="e.g. 0.45"
               />
-              <small style={{ fontSize: "10px", color: "#64748b" }}>Normal limit &lt; 1.0 dS/m</small>
+              <small style={{ fontSize: "10px", color: "#64748b" }}>{tx("Normal limit < 1.0 dS/m", "ಸಾಮಾನ್ಯ ಮಿತಿ < 1.0 dS/m", "सामान्य सीमा < 1.0 dS/m")}</small>
             </label>
             <label>
-              Available Zinc (Zn ppm)
+              {tx("Available Zinc (Zn ppm)", "ಲಭ್ಯವಿರುವ ಜಿಂಕ್ (Zn ppm)", "उपलब्ध जिंक (Zn ppm)")}
               <input
                 type="number"
                 step="0.01"
@@ -572,7 +576,9 @@ function SoilIntelligence({ farm = null }) {
             </div>
           )}
           <button className="primary-button" type="submit" disabled={recommendationLoading}>
-            {recommendationLoading ? "Preparing guidance..." : "Get fertilizer guidance"}
+            {recommendationLoading
+              ? tx("Preparing guidance...", "ಸಲಹೆ ಸಿದ್ಧವಾಗುತ್ತಿದೆ...", "सलाह तैयार की जा रही है...")
+              : tx("Get fertilizer guidance", "ರಸಗೊಬ್ಬರ ಸಲಹೆ ಪಡೆಯಿರಿ", "उर्वरक सलाह प्राप्त करें")}
           </button>
         </form>
 
@@ -580,8 +586,8 @@ function SoilIntelligence({ farm = null }) {
           <div className="soil-recommendation-results" aria-live="polite">
             <div className="soil-panel-heading">
               <div>
-                <h3>Guidance for {recommendation.crop}</h3>
-                <p>Based on the lab's stated nutrient classes</p>
+                <h3>{tx("Guidance for", "ಇದಕ್ಕೆ ಸಲಹೆ:", "इसके लिए सलाह:")} {recommendation.crop}</h3>
+                <p>{tx("Based on the lab's stated nutrient classes", "ಪ್ರಯೋಗಾಲಯದ ಪೋಷಕಾಂಶ ಸ್ಥಿತಿಗಳ ಆಧಾರದ ಮೇಲೆ", "प्रयोगशाला द्वारा बताए गए पोषक तत्व स्तरों के आधार पर")}</p>
               </div>
               <ClipboardList size={19} />
             </div>
@@ -607,7 +613,7 @@ function SoilIntelligence({ farm = null }) {
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.75rem" }}>
                   <div>
                     <h4 style={{ margin: "0 0 0.25rem", color: "#14532d", fontSize: "1.05rem" }}>
-                      Verified Agronomic Package of Practices (POP) Dosage
+                      {tx("Verified Agronomic Package of Practices (POP) Dosage", "ಪರಿಶೀಲಿಸಿದ ಕೃಷಿ ಪದ್ಧತಿ (POP) ರಸಗೊಬ್ಬರ ಪ್ರಮಾಣ", "सत्यापित कृषि पद्धति (POP) उर्वरक मात्रा")}
                     </h4>
                     <span style={{ fontSize: "0.78rem", color: "#166534", fontWeight: "600" }}>
                       Official Guidelines: {recommendation.verifiedPackageOfPractices.source}
@@ -662,7 +668,7 @@ function SoilIntelligence({ farm = null }) {
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.75rem" }}>
                   <div>
                     <h4 style={{ margin: "0 0 0.25rem", color: "#0369a1", fontSize: "1.05rem" }}>
-                      🎯 ICAR-IISS STCR Target Yield Fertilizer Formulation
+                      🎯 {tx("ICAR-IISS STCR Target Yield Fertilizer Formulation", "ICAR-IISS STCR ಗುರಿ ಇಳುವರಿ ರಸಗೊಬ್ಬರ ಲೆಕ್ಕಾಚಾರ", "ICAR-IISS STCR लक्ष्य उपज उर्वरक गणना")}
                     </h4>
                     <span style={{ fontSize: "0.78rem", color: "#0284c7", fontWeight: "600" }}>
                       Target Yield: {recommendation.stcrTargetYieldGuidance.targetYieldQuintalsAcre} Quintals / Acre • Model: {recommendation.stcrTargetYieldGuidance.model}
@@ -702,7 +708,7 @@ function SoilIntelligence({ farm = null }) {
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem", flexWrap: "wrap", gap: "0.5rem" }}>
                   <div>
                     <h4 style={{ margin: 0, color: "#854d0e", fontSize: "1.05rem" }}>
-                      🌿 Official Soil Health Card Diagnostic Grid (12 Parameters)
+                      🌿 {tx("Official Soil Health Card Diagnostic Grid (12 Parameters)", "ಅಧಿಕೃತ ಮಣ್ಣು ಆರೋಗ್ಯ ಕಾರ್ಡ್ ವಿಶ್ಲೇಷಣೆ (12 ನಿಯತಾಂಕಗಳು)", "आधिकारिक मृदा स्वास्थ्य कार्ड जांच (12 मानदंड)")}
                     </h4>
                     <span style={{ fontSize: "0.78rem", color: "#a16207" }}>
                       Graded under Department of Agriculture, Cooperation & Farmers Welfare (DAC&FW) Norms
@@ -783,13 +789,13 @@ function SoilIntelligence({ farm = null }) {
       <section className="panel soil-history-panel">
         <div className="soil-panel-heading">
           <div>
-            <h3>Recent soil assessments</h3>
-            <p>Saved privately to your farmer account</p>
+            <h3>{tx("Recent soil assessments", "ಇತ್ತೀಚಿನ ಮಣ್ಣಿನ ಮೌಲ್ಯಮಾಪನಗಳು", "हाल के मिट्टी मूल्यांकन")}</h3>
+            <p>{tx("Saved privately to your farmer account", "ನಿಮ್ಮ ರೈತ ಖಾತೆಯಲ್ಲಿ ಖಾಸಗಿಯಾಗಿ ಉಳಿಸಲಾಗಿದೆ", "आपके किसान खाते में सुरक्षित सहेजा गया")}</p>
           </div>
         </div>
         {historyError && <p className="soil-inline-error" role="status">{historyError}</p>}
         {historyLoading ? (
-          <p className="soil-empty-note">Loading assessment history...</p>
+          <p className="soil-empty-note">{tx("Loading assessment history...", "ಮೌಲ್ಯಮಾಪನ ಇತಿಹಾಸ ಲೋಡ್ ಆಗುತ್ತಿದೆ...", "मूल्यांकन इतिहास लोड हो रहा है...")}</p>
         ) : history.length ? (
           <div className="soil-history-list">
             {history.slice(0, 8).map((item) => (
@@ -801,8 +807,8 @@ function SoilIntelligence({ farm = null }) {
               >
                 <span className="soil-history-icon"><Sprout size={16} /></span>
                 <span className="soil-history-copy">
-                  <strong>{item.selectedCrop || "Soil profile"}</strong>
-                  <small>{soilLocation(item)} · {item.source === "SoilGrids" ? "SoilGrids estimate" : "Lab report"}</small>
+                  <strong>{item.selectedCrop || tx("Soil profile", "ಮಣ್ಣಿನ ವಿವರ", "मिट्टी प्रोफ़ाइल")}</strong>
+                  <small>{soilLocation(item)} · {item.source === "SoilGrids" ? tx("SoilGrids estimate", "SoilGrids ಅಂದಾಜು", "SoilGrids अनुमान") : tx("Lab report", "ಪ್ರಯೋಗಾಲಯ ವರದಿ", "प्रयोगशाला रिपोर्ट")}</small>
                 </span>
                 <span className="soil-history-date">
                   {new Date(item.retrievedAt || item.createdAt).toLocaleDateString()}
@@ -811,7 +817,7 @@ function SoilIntelligence({ farm = null }) {
             ))}
           </div>
         ) : (
-          <p className="soil-empty-note">Saved assessments will appear here.</p>
+          <p className="soil-empty-note">{tx("Saved assessments will appear here.", "ಉಳಿಸಿದ ಮೌಲ್ಯಮಾಪನಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.", "सहेजे गए मूल्यांकन यहाँ दिखाई देंगे।")}</p>
         )}
       </section>
     </div>
