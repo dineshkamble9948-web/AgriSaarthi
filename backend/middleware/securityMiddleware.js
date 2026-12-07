@@ -1,4 +1,5 @@
 import rateLimit from "express-rate-limit";
+import { isBearerAuthEnabled } from "./authMiddleware.js";
 
 /**
  * Strip MongoDB operator keys ($-prefixed or containing dots) cleanly without
@@ -94,7 +95,7 @@ export const csrfProtectionMiddleware = (req, res, next) => {
 
   const hasAuthCookie = String(req.headers?.cookie || "").includes("agrisaarthi_auth=");
   const hasBearerHeader = String(req.headers?.authorization || "").startsWith("Bearer ");
-  if (!hasAuthCookie && hasBearerHeader && process.env.ENABLE_BEARER_AUTH === "true") {
+  if (!hasAuthCookie && hasBearerHeader && isBearerAuthEnabled()) {
     return next();
   }
 

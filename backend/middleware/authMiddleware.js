@@ -38,12 +38,22 @@ export function getClearAuthCookieOptions() {
   };
 }
 
+export function isBearerAuthEnabled() {
+  const explicit = process.env.ENABLE_BEARER_AUTH;
+  if (explicit === "true") return true;
+  if (explicit === "false") return false;
+  // On Render cross-site deployments (*.onrender.com static site + web service),
+  // browsers often block third-party cookies across subdomains. Automatically enable
+  // Bearer header fallback on Render unless explicitly disabled with ENABLE_BEARER_AUTH=false.
+  return process.env.RENDER === "true";
+}
+
 const protect = async (req, res, next) => {
   try {
     const cookies = parseCookies(req.headers.cookie);
     let token = cookies[AUTH_COOKIE_NAME] || null;
 
-    if (!token && process.env.ENABLE_BEARER_AUTH === "true") {
+    if (!token && isBearerAuthEnabled()) {
       const authHeader = req.headers.authorization;
       if (authHeader && authHeader.startsWith("Bearer ")) {
         token = authHeader.split(" ")[1];

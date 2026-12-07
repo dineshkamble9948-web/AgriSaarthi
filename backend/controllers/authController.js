@@ -23,7 +23,8 @@ import {
 import {
   AUTH_COOKIE_NAME,
   getAuthCookieOptions,
-  getClearAuthCookieOptions
+  getClearAuthCookieOptions,
+  isBearerAuthEnabled
 } from "../middleware/authMiddleware.js";
 
 import logger from "../utils/logger.js";
@@ -157,7 +158,7 @@ const sendAuthSession = (res, { statusCode = 200, message, token, user }) => {
     success: true,
     message,
     user,
-    ...(process.env.ENABLE_BEARER_AUTH === "true" ? { token } : {})
+    ...(isBearerAuthEnabled() ? { token } : {})
   };
   return res.status(statusCode).json(payload);
 };

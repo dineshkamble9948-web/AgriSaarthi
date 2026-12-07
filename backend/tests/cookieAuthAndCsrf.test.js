@@ -95,3 +95,38 @@ test("Cookie Auth: logout clears cookie, expired cookie returns 401, missing CSR
     .set("Authorization", `Bearer ${validToken}`);
   assert.equal(bearerAllowed.status, 200);
 });
+
+test("Cookie Auth: Render runtime automatically enables cross-site Bearer fallback unless ENABLE_BEARER_AUTH=false", async (t) => {
+  setFallbackMode(true);
+  const prevBearer = process.env.ENABLE_BEARER_AUTH;
+  const prevRender = process.env.RENDER;
+  delete process.env.ENABLE_BEARER_AUTH;
+  process.env.RENDER = "true";
+  t.after(() => {
+    if (prevBearer === undefined) delete process.env.ENABLE_BEARER_AUTH;
+    else process.env.ENABLE_BEARER_AUTH = prevBearer;
+    if (prevRender === undefined) delete process.env.RENDER;
+    else process.env.RENDER = prevRender;
+  });
+
+  const app = createApp();
+  const email = `render_bearer_${Date.now()}@example.com`;
+  const regRes = await request(app)
+    .post("/api/auth/register")
+    .send({ name: "Render Farmer", email, password: "StrongPassword#2026" });
+
+  assert.equal(regRes.status, 201);
+  assert.ok(regRes.body.token, "Render runtime should return session token alongside httpOnly cookie");
+
+  const meRes = await request(app)
+    .get("/api/auth/me")
+    .set("Authorization", `Bearer ${regRes.body.token}`);
+  assert.equal(meRes.status, 200);
+  assert.equal(meRes.body.user.email, email);
+
+  process.env.ENABLE_BEARER_AUTH = "false";
+  const blockedRes = await request(app)
+    .get("/api/auth/me")
+    .set("Authorization", `Bearer ${regRes.body.token}`);
+  assert.equal(blockedRes.status, 401);
+});
