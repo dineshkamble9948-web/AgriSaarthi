@@ -120,7 +120,17 @@ export default function DiseaseDetection({ farm }) {
 
   const prediction = result?.prediction;
   const visualMetrics = prediction?.visual_metrics;
+  const isNonLeafMode =
+    result?.mode === "non_leaf" ||
+    result?.is_plant_leaf === false ||
+    prediction?.mode === "non_leaf" ||
+    prediction?.is_plant_leaf === false;
+  const isUncertainMode =
+    result?.mode === "uncertain" ||
+    prediction?.mode === "uncertain";
   const isHeuristicMode =
+    isNonLeafMode ||
+    isUncertainMode ||
     result?.mode === "heuristic" ||
     result?.is_diagnosis === false ||
     prediction?.mode === "heuristic" ||
@@ -235,10 +245,18 @@ export default function DiseaseDetection({ farm }) {
                           {result?.warning || prediction.warning || "Model unavailable: this is a rough colour check, not a diagnosis. Consult the nearest RSK/KVK officer."}
                         </strong>
                         <span style={{ fontSize: "12px" }}>
-                          Automated disease classification and confidence scores are hidden because the vision model could not be loaded.
+                          {isNonLeafMode
+                            ? "Please take a well-lit close-up photo where the crop leaf fills most of the frame."
+                            : "Automated disease classification and confidence scores are hidden because no reliable diagnosis could be made."}
                         </span>
                       </div>
                     </div>
+
+                    {prediction.leaf_validation && (
+                      <div style={{ background: "#f8fafc", padding: "10px", borderRadius: "8px", marginBottom: "10px", fontSize: "12px" }}>
+                        <span>Leaf foliage coverage: {prediction.leaf_validation.green_percent}% green · {prediction.leaf_validation.leaf_tone_percent}% leaf tones</span>
+                      </div>
+                    )}
 
                     {visualMetrics && (
                       <div style={{ background: "#f8fafc", padding: "10px", borderRadius: "8px", marginBottom: "10px", fontSize: "12px" }}>
@@ -271,6 +289,12 @@ export default function DiseaseDetection({ farm }) {
                     {visualMetrics && (
                       <div style={{ background: "#f8fafc", padding: "10px", borderRadius: "8px", marginBottom: "10px", fontSize: "12px" }}>
                         <span>Healthy: {visualMetrics.healthy_tissue_percent}% · Chlorosis: {visualMetrics.chlorosis_percent}% · Necrosis: {visualMetrics.necrosis_percent}%</span>
+                      </div>
+                    )}
+
+                    {prediction.crop_mismatch_warning && (
+                      <div style={{ background: "#fffbeb", border: "1px solid #fcd34d", color: "#92400e", padding: "8px 10px", borderRadius: "6px", marginBottom: "10px", fontSize: "12px" }}>
+                        {prediction.crop_mismatch_warning}
                       </div>
                     )}
 

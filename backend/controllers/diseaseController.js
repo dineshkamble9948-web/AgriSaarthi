@@ -234,6 +234,7 @@ export const analyzeDisease = async (req, res) => {
     const formData = new FormData();
     const blob = new Blob([req.file.buffer], { type: req.file.mimetype });
     formData.append("file", blob, req.file.originalname || "leaf.jpg");
+    if (crop) formData.append("crop", crop);
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
@@ -255,52 +256,66 @@ export const analyzeDisease = async (req, res) => {
 
   if (mlData?.success && mlData?.prediction) {
     const pred = mlData.prediction;
-    const isHeuristic =
-      mlData.mode === "heuristic" ||
+    const mode = mlData.mode || pred.mode || (pred.prediction_source === "heuristic_fallback" ? "heuristic" : "model");
+    const isNonDiagnostic =
+      mode === "heuristic" ||
+      mode === "non_leaf" ||
+      mode === "uncertain" ||
       mlData.is_diagnosis === false ||
-      pred.mode === "heuristic" ||
+      mlData.is_plant_leaf === false ||
       pred.is_diagnosis === false ||
+      pred.is_plant_leaf === false ||
       pred.prediction_source === "heuristic_fallback";
 
-    if (isHeuristic) {
-      const warning =
-        pred.warning ||
-        mlData.warning ||
-        "Model unavailable: this is a rough colour check, not a diagnosis. Consult the nearest RSK/KVK officer.";
+    if (isNonDiagnostic) {
+      const defaultWarning = mode === "non_leaf"
+        ? "No crop leaf detected in this image (non-plant object or unclear background). Please upload a close-up photograph of a crop leaf."
+        : mode === "uncertain"
+          ? "Uncertain image: could not reliably identify a crop leaf disease. Please upload a clearer leaf photograph or consult an RSK/KVK officer."
+          : "Model unavailable: this is a rough colour check, not a diagnosis. Consult the nearest RSK/KVK officer.";
+
+      const warning = pred.warning || mlData.warning || defaultWarning;
+      const resolvedMode = mode === "model" ? "heuristic" : mode;
+      const isPlantLeaf = mlData.is_plant_leaf ?? pred.is_plant_leaf ?? (resolvedMode !== "non_leaf");
 
       const safePrediction = {
         ...pred,
-        mode: "heuristic",
+        mode: resolvedMode,
         is_diagnosis: false,
+        is_plant_leaf: isPlantLeaf,
         prediction: null,
         disease_name: null,
         confidence: null,
         confidence_percent: null
       };
 
-      const report = createDiseaseReport(req.user.id, {
-        fileName: req.file.originalname,
-        fileType: req.file.mimetype,
-        crop,
-        provider: "HeuristicColourCheck",
-        model: pred.model_name || "Rough Colour Check (ML model unavailable)",
-        mode: "heuristic",
-        is_diagnosis: false,
-        prediction: safePrediction,
-        results: [],
-        symptoms: pred.symptoms || [],
-        recommendation: pred.recommendation || warning,
-        success: true,
-        analysisTime: new Date().toISOString()
-      });
+      const shouldPersistHistory = resolvedMode === "heuristic";
+      const report = shouldPersistHistory
+        ? createDiseaseReport(req.user.id, {
+            fileName: req.file.originalname,
+            fileType: req.file.mimetype,
+            crop,
+            provider: "HeuristicColourCheck",
+            model: pred.model_name || "Rough Colour Check (ML model unavailable)",
+            mode: resolvedMode,
+            is_diagnosis: false,
+            prediction: safePrediction,
+            results: [],
+            symptoms: pred.symptoms || [],
+            recommendation: pred.recommendation || warning,
+            success: true,
+            analysisTime: new Date().toISOString()
+          })
+        : null;
 
       return res.status(200).json({
         success: true,
-        mode: "heuristic",
+        mode: resolvedMode,
         is_diagnosis: false,
+        is_plant_leaf: isPlantLeaf,
         source: "fallback",
-        provider: "HeuristicColourCheck",
-        model: pred.model_name || "Rough Colour Check (ML model unavailable)",
+        provider: resolvedMode === "non_leaf" ? "LeafPreScreen" : "HeuristicColourCheck",
+        model: pred.model_name || pred.model_architecture || "Leaf Screening Gate",
         warning,
         message: warning,
         crop,
@@ -308,7 +323,7 @@ export const analyzeDisease = async (req, res) => {
         results: [],
         symptoms: pred.symptoms || [],
         recommendation: pred.recommendation || warning,
-        report
+        ...(report ? { report } : {})
       });
     }
 

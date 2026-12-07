@@ -100,3 +100,32 @@ def test_disease_model_mode_with_mocked_mobilenet(monkeypatch):
     assert data["is_diagnosis"] is True
     assert data["prediction"]["prediction"] == "Tomato with Early Blight"
     assert data["prediction"]["confidence_percent"] == 91.0
+
+
+def test_non_plant_bottle_image_is_rejected_without_fake_disease_confidence():
+    from PIL import ImageDraw
+
+    disease_detection._reset_disease_model_state()
+    img = Image.new("RGB", (224, 224), color=(215, 215, 220))
+    draw = ImageDraw.Draw(img)
+    # Water bottle silhouette with blue cap and white label
+    draw.rectangle([80, 40, 144, 205], fill=(165, 200, 225))
+    draw.rectangle([98, 20, 126, 40], fill=(35, 90, 185))
+    draw.rectangle([82, 100, 142, 145], fill=(245, 245, 245))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+
+    resp = client.post(
+        "/predict-disease",
+        files={"file": ("bottle.png", buf.getvalue(), "image/png")},
+        data={"crop": "Rice"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["mode"] == "non_leaf"
+    assert data["is_diagnosis"] is False
+    assert data["is_plant_leaf"] is False
+    assert data["prediction"]["prediction"] is None
+    assert data["prediction"]["confidence"] is None
+    assert data["prediction"]["confidence_percent"] is None
+    assert "No crop leaf detected" in data["warning"]

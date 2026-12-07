@@ -125,3 +125,56 @@ test("analyzeDisease returns full MobileNetV2 diagnosis in model mode", async ()
     globalThis.fetch = prevFetch;
   }
 });
+
+test("analyzeDisease rejects non-leaf bottle images without fake diagnosis or confidence", async () => {
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    async json() {
+      return {
+        success: true,
+        mode: "non_leaf",
+        is_diagnosis: false,
+        is_plant_leaf: false,
+        warning: "No crop leaf detected in this image (non-plant object or unclear background). Please upload a close-up photograph of a crop leaf.",
+        prediction: {
+          mode: "non_leaf",
+          is_diagnosis: false,
+          is_plant_leaf: false,
+          prediction: null,
+          confidence: null,
+          confidence_percent: null,
+          leaf_validation: { is_plant_leaf: false, green_percent: 1.2, leaf_tone_percent: 2.0 },
+          prediction_source: "non_leaf_rejected"
+        }
+      };
+    }
+  });
+
+  try {
+    const req = {
+      user: { id: "user-bottle-test" },
+      body: { crop: "Rice" },
+      file: {
+        buffer: VALID_PNG_BUFFER,
+        mimetype: "image/png",
+        originalname: "bottle.png"
+      }
+    };
+    const res = createResponse();
+    await analyzeDisease(req, res);
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.mode, "non_leaf");
+    assert.equal(res.body.is_diagnosis, false);
+    assert.equal(res.body.is_plant_leaf, false);
+    assert.equal(res.body.prediction.prediction, null);
+    assert.equal(res.body.prediction.confidence_percent, null);
+    assert.deepEqual(res.body.results, []);
+    assert.equal(res.body.report, undefined);
+    assert.match(res.body.warning, /No crop leaf detected/i);
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 from PIL import Image, ImageOps
@@ -21,6 +21,7 @@ from model_utils import (
     predict_top_three,
 )
 from disease_detection import (
+    assess_plant_leaf_likelihood,
     is_disease_model_available,
     is_disease_model_files_present,
     is_disease_model_loaded,
@@ -355,7 +356,10 @@ def recommend(request: CropRecommendationRequest) -> dict[str, Any]:
 
 
 @app.post("/predict-disease", dependencies=[Depends(verify_internal_token)])
-async def predict_disease(file: UploadFile = File(...)) -> dict[str, Any]:
+async def predict_disease(
+    file: UploadFile = File(...),
+    crop: str | None = Form(default=None),
+) -> dict[str, Any]:
     if not file.filename:
         raise HTTPException(status_code=400, detail="A valid image file is required.")
 
@@ -370,20 +374,64 @@ async def predict_disease(file: UploadFile = File(...)) -> dict[str, Any]:
 
         image = _image_to_rgb(image_bytes)
 
+        leaf_check = assess_plant_leaf_likelihood(image)
+        if not leaf_check["is_plant_leaf"]:
+            warning_msg = (
+                "No crop leaf detected in this image (non-plant object or unclear background). "
+                "Please upload a close-up photograph of a crop leaf."
+            )
+            return {
+                "success": True,
+                "mode": "non_leaf",
+                "is_diagnosis": False,
+                "is_plant_leaf": False,
+                "warning": warning_msg,
+                "image_name": file.filename,
+                "prediction": {
+                    "mode": "non_leaf",
+                    "is_diagnosis": False,
+                    "is_plant_leaf": False,
+                    "prediction": None,
+                    "disease_name": None,
+                    "crop": crop or "Unknown",
+                    "confidence": None,
+                    "confidence_percent": None,
+                    "top_predictions": [],
+                    "symptoms": [leaf_check["reason"] or "Non-leaf object detected."],
+                    "recommendation": "Upload a clear close-up crop leaf photo or use the Symptom Diagnostic Matrix.",
+                    "warning": warning_msg,
+                    "leaf_validation": leaf_check,
+                    "prediction_source": "non_leaf_rejected",
+                },
+                "model_status": {
+                    "available": is_disease_model_available(),
+                    "loaded": is_disease_model_loaded(),
+                    "name": "Leaf Visual Pre-Screen",
+                    "note": warning_msg,
+                },
+            }
+
         if is_disease_model_available() and load_disease_model() is not None:
             try:
-                prediction = predict_disease_mobilenet(image)
+                try:
+                    prediction = predict_disease_mobilenet(image, selected_crop=crop)
+                except TypeError:
+                    prediction = predict_disease_mobilenet(image)
+                mode = prediction.get("mode", "model")
+                is_diag = bool(prediction.get("is_diagnosis", mode == "model"))
                 return {
                     "success": True,
-                    "mode": "model",
-                    "is_diagnosis": True,
+                    "mode": mode,
+                    "is_diagnosis": is_diag,
+                    "is_plant_leaf": prediction.get("is_plant_leaf", True),
+                    **({"warning": prediction["warning"]} if prediction.get("warning") else {}),
                     "image_name": file.filename,
                     "prediction": prediction,
                     "model_status": {
                         "available": True,
                         "loaded": True,
                         "name": "MobileNetV2 (PlantVillage Pretrained)",
-                        "note": "Classified using MobileNetV2 across 38 crop disease & healthy conditions.",
+                        "note": prediction.get("warning") or "Classified using MobileNetV2 across 38 crop disease & healthy conditions.",
                     },
                 }
             except (MemoryError, RuntimeError):
@@ -394,6 +442,7 @@ async def predict_disease(file: UploadFile = File(...)) -> dict[str, Any]:
             "success": True,
             "mode": "heuristic",
             "is_diagnosis": False,
+            "is_plant_leaf": True,
             "warning": prediction["warning"],
             "image_name": file.filename,
             "prediction": prediction,
