@@ -4,6 +4,11 @@ import api from "../../services/api";
 import { useLanguage } from "../../utils/LanguageContext";
 import SourceBadge from "../../components/SourceBadge";
 import {
+  enrichProcessTasks,
+  getFallbackStepsForCrop,
+  MAJOR_PROCESS_CROPS as MAJOR_CROPS
+} from "../../utils/cropProcessFallback";
+import {
   CalendarDays,
   CheckCircle2,
   Circle,
@@ -13,17 +18,6 @@ import {
   BookOpen,
   PlayCircle
 } from "lucide-react";
-
-const MAJOR_CROPS = [
-  { id: "cotton", name: "Cotton", kannada: "ಹತ್ತಿ", hindi: "कपास" },
-  { id: "rice", name: "Paddy (Rice)", kannada: "ಭತ್ತ", hindi: "धान (चावल)" },
-  { id: "maize", name: "Maize (Corn)", kannada: "ಮೆಕ್ಕೆಜೋಳ", hindi: "मक्का" },
-  { id: "chickpea", name: "Chickpea (Bengal Gram)", kannada: "ಕಡಲೆ", hindi: "चना" },
-  { id: "groundnut", name: "Groundnut", kannada: "ಶೇಂಗಾ", hindi: "मूंगफली" },
-  { id: "pigeonpea", name: "Tur (Pigeonpea)", kannada: "ತೊಗರಿ", hindi: "अरहर / तुअर" },
-  { id: "ragi", name: "Ragi (Finger Millet)", kannada: "ರಾಗಿ", hindi: "रागी" },
-  { id: "sugarcane", name: "Sugarcane", kannada: "ಕಬ್ಬು", hindi: "गन्ना" }
-];
 
 function FarmingCalendarPanel({ farm }) {
   const { lang } = useLanguage();
@@ -46,10 +40,11 @@ function FarmingCalendarPanel({ farm }) {
           params: { crop: selectedCrop, sowingDate }
         });
         if (!active) return;
-        const list = response.data?.tasks || [];
-        setTasks(list);
+        const rawList = response.data?.tasks || [];
+        setTasks(enrichProcessTasks(rawList, selectedCrop, sowingDate));
       } catch (err) {
         console.error("Calendar fetch error:", err);
+        if (active) setTasks(getFallbackStepsForCrop(selectedCrop, sowingDate));
       } finally {
         if (active) setLoading(false);
       }
@@ -370,6 +365,29 @@ function FarmingCalendarPanel({ farm }) {
                           >
                             <PlayCircle size={15} />
                             ಕನ್ನಡ ವೀಡಿಯೊ ನೋಡಿ (Kannada Video)
+                          </a>
+                        )}
+                        {task.youtubeVideo.hindiUrl && (
+                          <a
+                            href={task.youtubeVideo.hindiUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "6px",
+                              padding: "0.42rem 0.8rem",
+                              borderRadius: "6px",
+                              background: "#ffffff",
+                              border: "1px solid #fca5a5",
+                              color: "#991b1b",
+                              fontSize: "0.8rem",
+                              fontWeight: "600",
+                              textDecoration: "none"
+                            }}
+                          >
+                            <PlayCircle size={15} />
+                            हिंदी वीडियो देखें (Hindi)
                           </a>
                         )}
                       </div>

@@ -483,4 +483,35 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
     setSessionAuthToken(null);
     expect(getSessionAuthToken()).toBeNull();
   });
+
+  it("renders YouTube step videos and mistake guidance even when /api/calendar returns legacy task shape", async () => {
+    server.use(
+      http.get(/\/api\/calendar/, () =>
+        HttpResponse.json({
+          success: true,
+          crop: "Cotton",
+          tasks: [
+            {
+              taskId: "legacy_1",
+              stage: "Land Preparation & Sowing",
+              activity: "Deep summer ploughing and 90x60 cm sowing.",
+              category: "Sowing",
+              dayOffset: 0,
+              scheduledDate: "2026-06-15",
+              isCompleted: false
+            }
+          ]
+        })
+      )
+    );
+
+    renderWithProviders(<FarmingCalendar farm={sampleFarm} />);
+    await waitFor(() => {
+      expect(screen.getByText(/How to Do This Step Correctly/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Common Mistakes Farmers Make/i)).toBeInTheDocument();
+    const ytLink = screen.getByRole("link", { name: /Watch Step Video \(YouTube\)/i });
+    expect(ytLink).toHaveAttribute("href", expect.stringContaining("https://www.youtube.com/results?search_query="));
+    expect(screen.getByRole("link", { name: /ಕನ್ನಡ ವೀಡಿಯೊ ನೋಡಿ/i })).toBeInTheDocument();
+  });
 });

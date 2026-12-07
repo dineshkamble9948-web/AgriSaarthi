@@ -35,6 +35,11 @@ import useWeather from "../hooks/useWeather";
 import formatWeatherTime from "../utils/formatWeatherTime";
 import { useLanguage } from "../utils/LanguageContext";
 import districtCropYieldBenchmarks from "../data/districtCropYieldBenchmarks.json";
+import {
+  enrichProcessTasks,
+  getFallbackStepsForCrop,
+  MAJOR_PROCESS_CROPS
+} from "../utils/cropProcessFallback";
 
 export default function Dashboard({ setActivePage, farm, user }) {
   const { t } = useLanguage();
@@ -131,15 +136,22 @@ export default function Dashboard({ setActivePage, farm, user }) {
     api.get("/calendar", { params: { crop: targetCrop, ...(sowingDate ? { sowingDate } : {}) } })
       .then((res) => {
         if (!active) return;
-        const tasks = Array.isArray(res.data?.tasks) ? res.data.tasks : [];
-        const majorCrops = Array.isArray(res.data?.majorCrops) ? res.data.majorCrops : [];
+        const rawTasks = Array.isArray(res.data?.tasks) ? res.data.tasks : [];
+        const tasks = enrichProcessTasks(rawTasks, targetCrop, sowingDate);
+        const majorCrops = Array.isArray(res.data?.majorCrops) && res.data.majorCrops.length > 0
+          ? res.data.majorCrops
+          : MAJOR_PROCESS_CROPS;
         const firstPending = tasks.findIndex((t) => t.isCurrentStage && !t.isCompleted);
         const anyPending = tasks.findIndex((t) => !t.isCompleted);
         setProcessData({ loading: false, tasks, majorCrops });
         setSpotlightIdx(firstPending >= 0 ? firstPending : anyPending >= 0 ? anyPending : 0);
       })
       .catch(() => {
-        if (active) setProcessData((prev) => ({ ...prev, loading: false }));
+        if (active) {
+          const fallbackTasks = getFallbackStepsForCrop(targetCrop, sowingDate);
+          setProcessData({ loading: false, tasks: fallbackTasks, majorCrops: MAJOR_PROCESS_CROPS });
+          setSpotlightIdx(0);
+        }
       });
 
     return () => { active = false; };
