@@ -1,11 +1,13 @@
 import Farm from "../models/Farm.js";
 import FarmPlot from "../models/FarmPlot.js";
 import CropCycle from "../models/CropCycle.js";
+import SoilAssessment from "../models/SoilAssessment.js";
 import {
   findFarmByIdAndOwner,
   findFarmPlotById,
   isFallbackMode,
-  listCropCyclesByFarm
+  listCropCyclesByFarm,
+  listSoilAssessmentsByOwner
 } from "../config/fallbackStore.js";
 import { getRegionalSoilProfile } from "../services/karnatakaAgriculturalService.js";
 import { getWeatherForCoordinates } from "../services/weatherService.js";
@@ -15,7 +17,9 @@ import { createIrrigationRecommendation } from "../services/irrigationRecommenda
 import logger from "../utils/logger.js";
 export const getPlotHealthReport = async (req, res) => {
   try {
-    const { plotId, farmId } = req.params;
+    const { plotId, farmId: paramFarmId } = req.params;
+    const queryFarmId = typeof req.query?.farmId === "string" ? req.query.farmId.trim() : "";
+    const farmId = paramFarmId || queryFarmId;
     if (!plotId && !farmId) {
       return res.status(400).json({ success: false, message: "plotId or farmId is required." });
     }
@@ -30,25 +34,50 @@ export const getPlotHealthReport = async (req, res) => {
           farm = findFarmByIdAndOwner(plot.farm, req.user._id);
         }
       } else {
-        plot = await FarmPlot.findOne({ _id: plotId, owner: req.user._id });
+        try {
+          plot = await FarmPlot.findOne({ _id: plotId, owner: req.user._id });
+        } catch (err) {
+          if (err?.name !== "CastError") throw err;
+        }
         if (plot) {
           farm = await Farm.findOne({ _id: plot.farm, owner: req.user._id });
         }
       }
-      if (!plot) {
+      if (!plot && !farmId) {
         return res.status(404).json({ success: false, message: "Plot not found or access denied." });
       }
-    } else {
+    }
+
+    if (!farm && farmId) {
       farm = isFallbackMode()
         ? findFarmByIdAndOwner(farmId, req.user._id)
         : await Farm.findOne({ _id: farmId, owner: req.user._id });
-      if (!farm) {
-        return res.status(404).json({ success: false, message: "Farm not found or access denied." });
-      }
-      const cycles = isFallbackMode()
-        ? listCropCyclesByFarm(farm._id, req.user._id)
-        : await CropCycle.find({ farm: farm._id, owner: req.user._id }).sort({ sowingDate: -1 }).lean();
-      const activeCycle = cycles[0] || null;
+    }
+
+    if (!plot && !farm) {
+      return res.status(404).json({ success: false, message: "Farm or plot not found." });
+    }
+
+    const activeFarmId = farm?._id || plot?.farm;
+    const cycles = activeFarmId
+      ? (isFallbackMode()
+        ? listCropCyclesByFarm(activeFarmId, req.user._id)
+        : await CropCycle.find({ farm: activeFarmId, owner: req.user._id }).sort({ sowingDate: -1 }).lean())
+      : [];
+    const activeCycle = (plot?._id
+      ? cycles.find((c) => String(c.plot) === String(plot._id) && !c.actualHarvestDate)
+      : null)
+      || cycles.find((c) => !c.actualHarvestDate)
+      || cycles[0]
+      || null;
+
+    const latestSoil = activeFarmId
+      ? (isFallbackMode()
+        ? listSoilAssessmentsByOwner(req.user._id, activeFarmId)[0] || null
+        : await SoilAssessment.findOne({ farmerId: req.user._id, farm: activeFarmId }).sort({ retrievedAt: -1, createdAt: -1 }).lean())
+      : null;
+
+    if (!plot) {
       plot = {
         _id: farm._id,
         plotName: farm.farmName || "Main Farm",
@@ -58,21 +87,27 @@ export const getPlotHealthReport = async (req, res) => {
         latitude: farm.latitude,
         longitude: farm.longitude,
         soilType: farm.soilType,
-        irrigationType: activeCycle?.irrigationMethod || "Drip",
+        irrigationType: activeCycle?.irrigationMethod || farm.irrigationType || "Drip",
         currentCrop: activeCycle?.cropName || farm.primaryCrop || "Cotton",
         growthStage: activeCycle?.currentStage || activeCycle?.growthStage || "Vegetative Growth",
         previousCrops: []
       };
     }
 
+    const rawAreaValue = typeof plot.area === "object" ? Number(plot.area?.value) : Number(plot.area);
+    const cleanArea = Number.isFinite(rawAreaValue) && rawAreaValue > 0 ? +rawAreaValue.toFixed(2) : 1;
     const district = farm?.district || "Raichur";
     const lat = plot.latitude ?? farm?.latitude ?? 16.205;
     const lon = plot.longitude ?? farm?.longitude ?? 77.355;
-    const cropName = plot.currentCrop || farm?.primaryCrop || "Cotton";
-    const growthStage = plot.growthStage || "Vegetative Growth";
+    const cropName = (plot.currentCrop && plot.currentCrop.trim())
+      || activeCycle?.cropName
+      || farm?.primaryCrop
+      || "Cotton";
+    const growthStage = plot.growthStage || activeCycle?.currentStage || activeCycle?.growthStage || "Vegetative Growth";
 
     // Soil summary
     const soilSummary = getRegionalSoilProfile(district, plot.locationName || farm?.village);
+    const soilPhValue = latestSoil?.soilParameters?.ph?.value ?? soilSummary?.ph ?? 7.2;
 
     // Weather summary
     let weatherSummary = null;
@@ -88,9 +123,11 @@ export const getPlotHealthReport = async (req, res) => {
     // Fertilizer Plan
     const fertilizerPlan = createFertilizerRecommendation({
       crop: cropName,
-      soilPh: soilSummary?.ph || 7.2,
-      laboratoryNPK: { status: { nitrogen: "medium", phosphorus: "adequate", potassium: "adequate" } },
-      landArea: plot.area || 1,
+      soilPh: soilPhValue,
+      laboratoryNPK: latestSoil?.laboratoryNPK?.status
+        ? latestSoil.laboratoryNPK
+        : { status: { nitrogen: "medium", phosphorus: "adequate", potassium: "adequate" } },
+      landArea: cleanArea,
       areaUnit: plot.areaUnit || "acres",
       district
     });
@@ -104,7 +141,7 @@ export const getPlotHealthReport = async (req, res) => {
           precipitationProbabilityPercent: 10
         }))
       } : null,
-      soilAssessment: { source: "Karnataka Benchmark" }
+      soilAssessment: latestSoil || { source: "Karnataka Benchmark" }
     });
 
     const rawCondition = weatherSummary?.current?.condition;
@@ -135,11 +172,13 @@ export const getPlotHealthReport = async (req, res) => {
         id: plot._id || plot.id,
         plotName: plot.plotName || plot.name,
         name: plot.plotName || plot.name,
-        area: plot.area,
+        area: cleanArea,
         areaUnit: plot.areaUnit || "acres",
         coordinates: [lat, lon],
         soilType: plot.soilType || soilSummary.soil_type,
-        irrigationType: plot.irrigationType || "Drip",
+        irrigationType: (plot.irrigationType && plot.irrigationType !== "Unknown")
+          ? plot.irrigationType
+          : (activeCycle?.irrigationMethod || farm?.irrigationType || "Drip"),
         currentCrop: cropName,
         previousCrops: plot.previousCrops || []
       },

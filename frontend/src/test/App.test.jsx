@@ -601,4 +601,42 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
     expect(screen.getByText(/Basal \(Sowing Day 0\):/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Print \/ Save PDF Report/i })).not.toBeDisabled();
   });
+
+  it("formats decimal plot area cleanly and falls back to farm report if plot report endpoint fails", async () => {
+    server.use(
+      http.get(/\/api\/farms\/f1\/plots/, () =>
+        HttpResponse.json({
+          success: true,
+          plots: [{ _id: "p1", plotName: "plot1", area: 2.272293732358682, areaUnit: "acres" }]
+        })
+      ),
+      http.get(/\/api\/reports\/plots\/p1\/health-report/, () =>
+        HttpResponse.json({ success: false, message: "Plot not found" }, { status: 404 })
+      ),
+      http.get(/\/api\/reports\/farms\/f1\/health-report/, () =>
+        HttpResponse.json({
+          success: true,
+          report: {
+            reportId: "REP-RECOVER-1",
+            healthScore: 84,
+            generatedAt: "2026-12-08T00:00:00.000Z",
+            farmer: { name: "Dinesh", phone: "9876543210", village: "Sirwar", taluk: "Raichur", district: "Raichur", state: "Karnataka" },
+            plot: { plotName: "plot1", area: 2.272293732358682, areaUnit: "acres", soilType: "Medium Black", irrigationType: "Drip", currentCrop: "Cotton" },
+            soilCondition: { nitrogenValue: "210 kg/ha", nitrogenStatus: "Low", phosphorusValue: "18.5 kg/ha", phosphorusStatus: "Medium", potassiumValue: "310 kg/ha", potassiumStatus: "High", ph: 8.2, phStatus: "Alkaline" },
+            fertilizerPrescription: { commercialProducts: [], splitSchedule: [] },
+            irrigationStatus: { guidance: "Inspect field today." },
+            weatherSummary: { rainfallOutlookMm: 0, condition: "Clear sky" },
+            disclaimer: "Advisory report."
+          }
+        })
+      )
+    );
+
+    renderWithProviders(<FarmHealthReport farm={sampleFarm} />);
+    expect(await screen.findByText(/plot1 \(2\.27 acres\)/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/REP-RECOVER-1/i)).toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: /Print \/ Save PDF Report/i })).not.toBeDisabled();
+  });
 });

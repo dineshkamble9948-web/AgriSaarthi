@@ -11,8 +11,14 @@ import {
   CloudSun,
   FlaskConical,
   Sparkles,
-  Info
+  Info,
+  RefreshCw
 } from "lucide-react";
+
+const formatArea = (rawArea) => {
+  const num = typeof rawArea === "object" ? Number(rawArea?.value) : Number(rawArea);
+  return Number.isFinite(num) ? +num.toFixed(2) : (rawArea ?? "—");
+};
 
 function FarmHealthReportPanel({ farm }) {
   const { tx } = useLanguage();
@@ -22,6 +28,7 @@ function FarmHealthReportPanel({ farm }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [usingFarmFallback, setUsingFarmFallback] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
 
   // Fetch farmer plots (fall back to farm-level report if no sub-plots exist yet)
   useEffect(() => {
@@ -55,27 +62,49 @@ function FarmHealthReportPanel({ farm }) {
     fetchPlots();
   }, [farm?._id, farm?.farmName, farm?.area, farm?.areaUnit]);
 
-  // Fetch health report for selected plot (or entire farm when no sub-plots exist)
+  // Fetch health report for selected plot (automatically falls back to farm report if plot request fails)
   useEffect(() => {
+    let active = true;
     const fetchReport = async () => {
       if (!selectedPlotId || !farm?._id) return;
       setLoading(true);
       setError(null);
       try {
-        const endpoint = selectedPlotId === "__farm__"
-          ? `/reports/farms/${farm._id}/health-report`
-          : `/reports/plots/${selectedPlotId}/health-report`;
-        const response = await api.get(endpoint);
-        setReport(response.data?.report || response.data?.data || null);
+        if (selectedPlotId === "__farm__") {
+          const response = await api.get(`/reports/farms/${farm._id}/health-report`);
+          if (active) setReport(response.data?.report || response.data?.data || null);
+          return;
+        }
+        try {
+          const response = await api.get(`/reports/plots/${selectedPlotId}/health-report`, {
+            params: { farmId: farm._id }
+          });
+          if (active) setReport(response.data?.report || response.data?.data || null);
+        } catch (plotErr) {
+          console.warn("Plot health report failed, trying farm-level fallback:", plotErr?.message);
+          const fallbackRes = await api.get(`/reports/farms/${farm._id}/health-report`);
+          if (active) {
+            setReport(fallbackRes.data?.report || fallbackRes.data?.data || null);
+            setUsingFarmFallback(true);
+          }
+        }
       } catch (err) {
         console.error("Report generation error:", err);
-        setError(tx("Could not generate health report for this plot.", "ಈ ಪ್ಲಾಟ್‌ಗೆ ಆರೋಗ್ಯ ವರದಿಯನ್ನು ರಚಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.", "इस प्लॉट के लिए स्वास्थ्य रिपोर्ट तैयार नहीं हो सकी।"));
+        const detail = err?.response?.data?.message || err?.message || "";
+        if (active) {
+          setReport(null);
+          setError(
+            tx("Could not generate health report for this plot.", "ಈ ಪ್ಲಾಟ್‌ಗೆ ಆರೋಗ್ಯ ವರದಿಯನ್ನು ರಚಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.", "इस प्लॉट के लिए स्वास्थ्य रिपोर्ट तैयार नहीं हो सकी।")
+            + (detail ? ` (${detail})` : "")
+          );
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     fetchReport();
-  }, [selectedPlotId, farm?._id]);
+    return () => { active = false; };
+  }, [selectedPlotId, farm?._id, retryTick]);
 
   const handlePrint = () => {
     window.print();
@@ -97,7 +126,7 @@ function FarmHealthReportPanel({ farm }) {
             >
               {plots.map((p) => (
                 <option key={p._id || p.id} value={p._id || p.id}>
-                  {p.plotName || p.name} ({typeof p.area === "object" ? p.area.value : p.area} {p.areaUnit || "acres"})
+                  {p.plotName || p.name} ({formatArea(p.area)} {p.areaUnit || "acres"})
                 </option>
               ))}
             </select>
@@ -190,9 +219,20 @@ function FarmHealthReportPanel({ farm }) {
           <p>{tx("Generating comprehensive Farm Health Report...", "ಸಮಗ್ರ ಜಮೀನಿನ ಆರೋಗ್ಯ ವರದಿಯನ್ನು ರಚಿಸಲಾಗುತ್ತಿದೆ...", "संपूर्ण खेत स्वास्थ्य रिपोर्ट तैयार की जा रही है...")}</p>
         </div>
       ) : error ? (
-        <div style={{ padding: "1.5rem", background: "#fef2f2", color: "#991b1b", borderRadius: "8px" }}>
-          <AlertCircle size={20} />
-          <span>{error}</span>
+        <div style={{ padding: "1.5rem", background: "#fef2f2", color: "#991b1b", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+            <AlertCircle size={20} />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => setRetryTick((n) => n + 1)}
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
+          >
+            <RefreshCw size={15} />
+            <span>{tx("Retry", "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ", "पुनः प्रयास करें")}</span>
+          </button>
         </div>
       ) : report ? (
         /* Printable Report Document */
@@ -251,7 +291,7 @@ function FarmHealthReportPanel({ farm }) {
                 {report.plot?.plotName || report.plot?.name} ({tx("Current:", "ಪ್ರಸ್ತುತ:", "वर्तमान:")} {report.plot?.currentCrop})
               </p>
               <p style={{ margin: "0.2rem 0", fontSize: "0.85rem", color: "#475569" }}>
-                {tx("Area:", "ವಿಸ್ತೀರ್ಣ:", "क्षेत्रफल:")} {typeof report.plot?.area === "object" ? report.plot.area.value : report.plot?.area} {report.plot?.areaUnit || "acres"}
+                {tx("Area:", "ವಿಸ್ತೀರ್ಣ:", "क्षेत्रफल:")} {formatArea(report.plot?.area)} {report.plot?.areaUnit || "acres"}
               </p>
               <p style={{ margin: "0.2rem 0", fontSize: "0.85rem", color: "#475569" }}>
                 {tx("Soil:", "ಮಣ್ಣು:", "मिट्टी:")} {report.plot?.soilType} • {tx("Irrigation:", "ನೀರಾವರಿ:", "सिंचाई:")} {report.plot?.irrigationType}
@@ -316,7 +356,7 @@ function FarmHealthReportPanel({ farm }) {
             </h4>
             <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "8px", fontSize: "0.85rem" }}>
               <div style={{ marginBottom: "0.75rem" }}>
-                <strong>{tx("Prescribed Commercial Fertilizers", "ಶಿಫಾರಸು ಮಾಡಿದ ವಾಣಿಜ್ಯ ರಸಗೊಬ್ಬರಗಳು", "अनुशंसित व्यावसायिक उर्वरक")} ({tx("Total for", "ಒಟ್ಟು ವಿಸ್ತೀರ್ಣ:", "कुल क्षेत्रफल:")} {report.plot?.area?.value || report.plot?.area} {report.plot?.areaUnit || "acres"}):</strong>
+                <strong>{tx("Prescribed Commercial Fertilizers", "ಶಿಫಾರಸು ಮಾಡಿದ ವಾಣಿಜ್ಯ ರಸಗೊಬ್ಬರಗಳು", "अनुशंसित व्यावसायिक उर्वरक")} ({tx("Total for", "ಒಟ್ಟು ವಿಸ್ತೀರ್ಣ:", "कुल क्षेत्रफल:")} {formatArea(report.plot?.area)} {report.plot?.areaUnit || "acres"}):</strong>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem", marginTop: "0.4rem" }}>
                   {report.fertilizerPrescription?.commercialProducts?.map((prod, i) => (
                     <span key={i} style={{ background: "#e0f2fe", color: "#0369a1", padding: "0.3rem 0.6rem", borderRadius: "6px", fontWeight: "600" }}>
