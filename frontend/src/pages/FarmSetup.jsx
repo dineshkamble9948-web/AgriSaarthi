@@ -23,8 +23,12 @@ import FarmLocationMap from "../components/FarmLocationMap";
 import {
   calculatePolygonAreaSquareMeters,
   calculateLandArea,
+  createDefaultBoundaryBox,
   geoJSONToPolygonPath,
-  polygonPathToGeoJSON
+  hasSelfIntersection,
+  isDuplicatePoint,
+  polygonPathToGeoJSON,
+  untanglePolygonPoints
 } from "../utils/geospatial";
 
 const SQUARE_METERS_PER_ACRE = 4046.8564224;
@@ -97,6 +101,11 @@ export default function FarmSetup({
     [boundaryPoints]
   );
 
+  const hasCrossingLines = useMemo(
+    () => hasSelfIntersection(boundaryPoints),
+    [boundaryPoints]
+  );
+
   const updateCenter = ([latitude, longitude]) => {
     setForm((current) => ({
       ...current,
@@ -107,11 +116,59 @@ export default function FarmSetup({
   };
 
   const handleVertexMove = (index, [lat, lng]) => {
+    setUndoStack((u) => [...u, boundaryPoints]);
+    setRedoStack([]);
     setBoundaryPoints((prev) => {
       const next = [...prev];
       next[index] = [Number(lat.toFixed(6)), Number(lng.toFixed(6))];
       return next;
     });
+  };
+
+  const handleVertexRemove = (index) => {
+    setUndoStack((u) => [...u, boundaryPoints]);
+    setRedoStack([]);
+    setBoundaryPoints((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handleVertexInsert = (insertIndex, position) => {
+    setUndoStack((u) => [...u, boundaryPoints]);
+    setRedoStack([]);
+    setBoundaryPoints((prev) => {
+      const next = [...prev];
+      next.splice(insertIndex, 0, position);
+      return next;
+    });
+  };
+
+  const handleAutoFixCrossing = () => {
+    if (!hasSelfIntersection(boundaryPoints)) return;
+    setUndoStack((u) => [...u, boundaryPoints]);
+    setRedoStack([]);
+    const cleaned = untanglePolygonPoints(boundaryPoints);
+    setBoundaryPoints(cleaned);
+    setLocationSuccess("Crossing boundary lines were automatically arranged into a clean boundary.");
+    setError("");
+  };
+
+  const handleDropQuickBox = () => {
+    const baseLat = form.latitude !== "" && Number.isFinite(Number(form.latitude)) ? Number(form.latitude) : 16.2076;
+    const baseLng = form.longitude !== "" && Number.isFinite(Number(form.longitude)) ? Number(form.longitude) : 77.3463;
+    const box = createDefaultBoundaryBox([baseLat, baseLng], Number(form.area) || 2);
+    setUndoStack((u) => [...u, boundaryPoints]);
+    setRedoStack([]);
+    setBoundaryPoints(box);
+    setDrawingBoundary(false);
+    setError("");
+    if (form.latitude === "" || form.longitude === "") {
+      updateCenter([baseLat, baseLng]);
+    }
+    const boxArea = calculateLandArea(box);
+    setForm((current) => ({
+      ...current,
+      area: current.area || String(boxArea.acres || "")
+    }));
+    setLocationSuccess("Placed a 4-corner starter box! Drag corners 1–4 to match your field, or click + on any line to add extra corners.");
   };
 
   // Synchronize manual coords text when switching to table mode
@@ -278,6 +335,9 @@ export default function FarmSetup({
 
   const handleMapClick = (position) => {
     if (drawingBoundary) {
+      if (isDuplicatePoint(boundaryPoints, position)) {
+        return;
+      }
       setUndoStack((u) => [...u, boundaryPoints]);
       setRedoStack([]);
       setBoundaryPoints((points) => [...points, position]);
@@ -386,11 +446,21 @@ export default function FarmSetup({
       return;
     }
 
+    let finalPoints = boundaryPoints;
+    if (hasSelfIntersection(boundaryPoints)) {
+      setUndoStack((u) => [...u, boundaryPoints]);
+      setRedoStack([]);
+      finalPoints = untanglePolygonPoints(boundaryPoints);
+      setBoundaryPoints(finalPoints);
+      setLocationSuccess("Crossing boundary lines were automatically fixed into a clean polygon.");
+    }
+
+    const updatedArea = calculateLandArea(finalPoints);
     setDrawingBoundary(false);
     setError("");
     setForm((current) => ({
       ...current,
-      area: String(landArea.acres || "")
+      area: String(updatedArea.acres || "")
     }));
   };
 
@@ -462,17 +532,21 @@ export default function FarmSetup({
 
     setLoading(true);
 
+    const cleanBoundaryPoints = hasSelfIntersection(boundaryPoints)
+      ? untanglePolygonPoints(boundaryPoints)
+      : boundaryPoints;
+
     try {
       const response = await api.post("/farms", {
         ...form,
-        area: Number(form.area || landArea.acres || 1),
+        area: Number(form.area || calculateLandArea(cleanBoundaryPoints).acres || 1),
         ph: form.ph === "" ? null : Number(form.ph),
         nitrogen: form.nitrogen === "" ? null : Number(form.nitrogen),
         phosphorus: form.phosphorus === "" ? null : Number(form.phosphorus),
         potassium: form.potassium === "" ? null : Number(form.potassium),
         latitude,
         longitude,
-        boundary: polygonPathToGeoJSON(boundaryPoints),
+        boundary: polygonPathToGeoJSON(cleanBoundaryPoints),
         ...(existingFarm?._id ? { farmId: existingFarm._id } : {}),
         ...(createNewFarm ? { createNew: true } : {})
       });
@@ -948,14 +1022,26 @@ export default function FarmSetup({
             onCenterChange={updateCenter}
             onMapClick={handleMapClick}
             onVertexMove={handleVertexMove}
+            onVertexRemove={handleVertexRemove}
+            onVertexInsert={handleVertexInsert}
+            onFinishDrawing={finishBoundary}
+            onAutoFixCrossing={handleAutoFixCrossing}
             mapType={mapType}
             onMapTypeToggle={setMapType}
             drawingMode={drawingBoundary}
             height={isExpandedMap ? 700 : 520}
           />
 
-          {/* Point Manipulation Actions: Undo, Redo, Delete Last, Clear, Finish */}
+          {/* Point Manipulation Actions: Quick Box, Draw/Finish, Fix Crossing, Undo, Redo, Clear */}
           <div className="farm-boundary-actions" style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "10px", alignItems: "center" }}>
+            <button
+              type="button"
+              onClick={handleDropQuickBox}
+              style={{ background: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", padding: "7px 12px", borderRadius: "6px", fontWeight: "600", fontSize: "12px", cursor: "pointer" }}
+            >
+              ⬜ Quick 4-Corner Box
+            </button>
+
             {drawingBoundary ? (
               <button
                 type="button"
@@ -972,7 +1058,17 @@ export default function FarmSetup({
                 onClick={() => setDrawingBoundary(true)}
                 style={{ background: "#f0fdf4", color: "#166534", border: "1px solid #bbf7d0", padding: "7px 14px", borderRadius: "6px", fontWeight: "600", fontSize: "12px", cursor: "pointer" }}
               >
-                ✏ {boundaryPoints.length >= 3 ? "Edit / Redraw Boundary" : "Draw Boundary Points"}
+                ✏ {boundaryPoints.length >= 3 ? "Add / Redraw Points" : "Draw Boundary Points"}
+              </button>
+            )}
+
+            {hasCrossingLines && (
+              <button
+                type="button"
+                onClick={handleAutoFixCrossing}
+                style={{ background: "#dc2626", color: "#ffffff", border: "none", padding: "7px 12px", borderRadius: "6px", fontWeight: "700", fontSize: "12px", cursor: "pointer" }}
+              >
+                ✨ Fix Crossing Lines
               </button>
             )}
 

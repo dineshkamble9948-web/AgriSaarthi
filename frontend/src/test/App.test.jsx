@@ -18,6 +18,13 @@ import DiseaseDetection from "../pages/modules/DiseaseDetection";
 import SourceBadge from "../components/SourceBadge";
 import Header from "../components/Header";
 import ProtectedRoute from "../components/ProtectedRoute";
+import {
+  calculateLandArea,
+  createDefaultBoundaryBox,
+  hasSelfIntersection,
+  untanglePolygonPoints,
+  wouldNextSegmentIntersect
+} from "../utils/geospatial";
 
 const sampleFarm = {
   _id: "f1",
@@ -293,5 +300,39 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
     expect(enKeys.length).toBeGreaterThan(20);
     expect(knKeys).toEqual(enKeys);
     expect(hiKeys).toEqual(enKeys);
+  });
+
+  it("detects and untangles self-intersecting farm boundary polygons and generates quick starter boxes", () => {
+    // Bowtie / crossed 4-corner boundary: (top-left -> bottom-right -> top-right -> bottom-left)
+    const bowtie = [
+      [16.210, 77.340],
+      [16.200, 77.350],
+      [16.210, 77.350],
+      [16.200, 77.340]
+    ];
+    expect(hasSelfIntersection(bowtie)).toBe(true);
+
+    const untangled = untanglePolygonPoints(bowtie);
+    expect(untangled).toHaveLength(4);
+    expect(hasSelfIntersection(untangled)).toBe(false);
+    expect(calculateLandArea(untangled).acres).toBeGreaterThan(0);
+
+    // Live next-segment preview crossing check
+    expect(
+      wouldNextSegmentIntersect(
+        [
+          [16.210, 77.340],
+          [16.210, 77.350],
+          [16.200, 77.350]
+        ],
+        [16.215, 77.345]
+      )
+    ).toBe(true);
+
+    // Quick 4-corner starter box should be non-intersecting and near requested acreage
+    const box = createDefaultBoundaryBox([16.2076, 77.3463], 2);
+    expect(box).toHaveLength(4);
+    expect(hasSelfIntersection(box)).toBe(false);
+    expect(calculateLandArea(box).acres).toBeCloseTo(2, 0);
   });
 });

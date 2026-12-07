@@ -34,8 +34,12 @@ import FarmLocationMap from "../../components/FarmLocationMap";
 import FarmSetup from "../FarmSetup";
 import {
   calculatePolygonAreaSquareMeters,
+  createDefaultBoundaryBox,
   geoJSONToPolygonPath,
-  polygonPathToGeoJSON
+  hasSelfIntersection,
+  isDuplicatePoint,
+  polygonPathToGeoJSON,
+  untanglePolygonPoints
 } from "../../utils/geospatial";
 
 const CROP_STAGES = [
@@ -112,12 +116,17 @@ function PlotEditor({ farm, plot, onCancel, onSaved }) {
     () => calculatePolygonAreaSquareMeters(boundaryPoints),
     [boundaryPoints]
   );
-
-  const areaFromBoundary = (unit) => (
-    areaSquareMeters > 0
-      ? (areaSquareMeters / (unit === "hectares" ? SQUARE_METERS_PER_HECTARE : SQUARE_METERS_PER_ACRE)).toFixed(2)
-      : ""
+  const hasCrossingLines = useMemo(
+    () => hasSelfIntersection(boundaryPoints),
+    [boundaryPoints]
   );
+
+  const areaFromBoundary = (unit, pts = boundaryPoints) => {
+    const sqM = pts === boundaryPoints ? areaSquareMeters : calculatePolygonAreaSquareMeters(pts);
+    return sqM > 0
+      ? (sqM / (unit === "hectares" ? SQUARE_METERS_PER_HECTARE : SQUARE_METERS_PER_ACRE)).toFixed(2)
+      : "";
+  };
 
   const changeCenter = ([latitude, longitude]) => {
     setForm((current) => ({
@@ -129,11 +138,66 @@ function PlotEditor({ farm, plot, onCancel, onSaved }) {
 
   const handleMapClick = (position) => {
     if (drawing) {
+      if (isDuplicatePoint(boundaryPoints, position)) return;
       setBoundaryPoints((points) => [...points, position]);
       if (!form.latitude || !form.longitude) changeCenter(position);
     } else {
       changeCenter(position);
     }
+  };
+
+  const handleVertexMove = (idx, [lat, lng]) => {
+    setBoundaryPoints((points) => {
+      const next = [...points];
+      next[idx] = [Number(lat.toFixed(6)), Number(lng.toFixed(6))];
+      return next;
+    });
+  };
+
+  const handleVertexRemove = (idx) => {
+    setBoundaryPoints((points) => points.filter((_, i) => i !== idx));
+  };
+
+  const handleVertexInsert = (insertIdx, pos) => {
+    setBoundaryPoints((points) => {
+      const next = [...points];
+      next.splice(insertIdx, 0, pos);
+      return next;
+    });
+  };
+
+  const handleAutoFixCrossing = () => {
+    if (!hasSelfIntersection(boundaryPoints)) return;
+    setBoundaryPoints((points) => untanglePolygonPoints(points));
+    setError("");
+  };
+
+  const handleQuickPlotBox = () => {
+    const lat = form.latitude !== "" && Number.isFinite(Number(form.latitude)) ? Number(form.latitude) : 16.2076;
+    const lng = form.longitude !== "" && Number.isFinite(Number(form.longitude)) ? Number(form.longitude) : 77.3463;
+    const box = createDefaultBoundaryBox([lat, lng], Number(form.area) || 1);
+    setBoundaryPoints(box);
+    setDrawing(false);
+    setError("");
+    if (!form.area) {
+      setForm((current) => ({ ...current, area: areaFromBoundary(current.areaUnit, box) }));
+    }
+  };
+
+  const handleFinishDrawing = () => {
+    if (boundaryPoints.length < 3) {
+      setError("Add at least three boundary points.");
+      return;
+    }
+    const cleanPoints = hasSelfIntersection(boundaryPoints)
+      ? untanglePolygonPoints(boundaryPoints)
+      : boundaryPoints;
+    if (cleanPoints !== boundaryPoints) {
+      setBoundaryPoints(cleanPoints);
+    }
+    setDrawing(false);
+    setError("");
+    setForm((current) => ({ ...current, area: areaFromBoundary(current.areaUnit, cleanPoints) }));
   };
 
   const handleSubmit = async (event) => {
@@ -153,14 +217,18 @@ function PlotEditor({ farm, plot, onCancel, onSaved }) {
       return;
     }
 
+    const cleanBoundary = hasSelfIntersection(boundaryPoints)
+      ? untanglePolygonPoints(boundaryPoints)
+      : boundaryPoints;
+
     setSaving(true);
     try {
       const payload = {
         ...form,
-        area: Number(form.area || areaFromBoundary(form.areaUnit)),
+        area: Number(form.area || areaFromBoundary(form.areaUnit, cleanBoundary)),
         latitude,
         longitude,
-        boundary: polygonPathToGeoJSON(boundaryPoints)
+        boundary: polygonPathToGeoJSON(cleanBoundary)
       };
       const url = `/farms/${farm._id}/plots${plot?._id ? `/${plot._id}` : ""}`;
       const response = plot?._id
@@ -206,9 +274,18 @@ function PlotEditor({ farm, plot, onCancel, onSaved }) {
         boundaryPath={boundaryPoints}
         onCenterChange={changeCenter}
         onMapClick={handleMapClick}
+        onVertexMove={handleVertexMove}
+        onVertexRemove={handleVertexRemove}
+        onVertexInsert={handleVertexInsert}
+        onFinishDrawing={handleFinishDrawing}
+        onAutoFixCrossing={handleAutoFixCrossing}
+        drawingMode={drawing}
         showHint={false}
       />
       <div className="twin-editor-actions">
+        <button type="button" className="secondary-button" onClick={handleQuickPlotBox}>
+          Quick 4-corner box
+        </button>
         <button type="button" className="secondary-button" onClick={() => {
           if (drawing) {
             setDrawing(false);
@@ -220,15 +297,18 @@ function PlotEditor({ farm, plot, onCancel, onSaved }) {
           {drawing ? "Stop drawing" : boundaryPoints.length ? "Redraw boundary" : "Draw boundary"}
         </button>
         {drawing && (
-          <button type="button" className="secondary-button" onClick={() => {
-            if (boundaryPoints.length < 3) {
-              setError("Add at least three boundary points.");
-              return;
-            }
-            setDrawing(false);
-            setForm((current) => ({ ...current, area: areaFromBoundary(current.areaUnit) }));
-          }}>
+          <button type="button" className="secondary-button" onClick={handleFinishDrawing}>
             Finish boundary
+          </button>
+        )}
+        {hasCrossingLines && (
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={handleAutoFixCrossing}
+            style={{ background: "#dc2626", color: "#ffffff", borderColor: "#dc2626" }}
+          >
+            Fix crossing lines
           </button>
         )}
         {boundaryPoints.length > 0 && (
