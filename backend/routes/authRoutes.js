@@ -1,3 +1,4 @@
+
 import express from "express";
 
 import {
@@ -8,12 +9,7 @@ import {
   getMe,
   updateLocation,
   updateProfile,
-  reverseGeocodeEndpoint,
-  googleAuthConfig,
-  googleAuth,
-  googleAuthStart,
-  googleAuthCallback,
-  googleAuthExchange
+  reverseGeocodeEndpoint
 } from "../controllers/authController.js";
 
 import protect from "../middleware/authMiddleware.js";
@@ -26,12 +22,6 @@ router.post("/register", authLimiter, registerUser);
 router.post("/login", authLimiter, loginUser);
 
 router.post("/demo-login", authLimiter, demoLogin);
-
-router.get("/google/config", googleAuthConfig);
-router.post("/google", authLimiter, (req, res) => googleAuth(req, res));
-router.get("/google/start", googleAuthStart);
-router.get("/google/callback", googleAuthCallback);
-router.post("/google/exchange", authLimiter, googleAuthExchange);
 
 router.post("/logout", logoutUser);
 

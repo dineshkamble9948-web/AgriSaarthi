@@ -894,39 +894,4 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
     renderWithProviders(<CropRecommendation farm={sampleFarm} />);
     expect(screen.getByLabelText(/Season \(Auto-Detected\)/i)).toHaveValue(getCurrentKharifRabiSummerSeason());
   });
-
-  it("renders Continue with Google on AuthPage, handles unconfigured guidance, and completes google_code exchange", async () => {
-    const user = userEvent.setup();
-    const onAuth = vi.fn().mockResolvedValue(undefined);
-    const { container } = renderWithProviders(<AuthPage onAuth={onAuth} initialMode="login" />);
-
-    const googleBtn = await screen.findByRole("button", { name: /Continue with Google/i });
-    expect(googleBtn).toBeInTheDocument();
-
-    const axeRes = await axe(container);
-    expect(axeRes.violations).toHaveLength(0);
-
-    await user.click(googleBtn);
-    expect(screen.getByText(/GOOGLE_CLIENT_ID/i)).toBeInTheDocument();
-
-    server.use(
-      http.post(/\/api\/auth\/google\/exchange/, () =>
-        HttpResponse.json({
-          success: true,
-          token: "google-jwt-77",
-          user: { id: "g1", name: "Dinesh", email: "dinesh@gmail.com" }
-        })
-      )
-    );
-    window.history.pushState({}, "", "/login?google_code=abc123");
-    renderWithProviders(<AuthPage onAuth={onAuth} initialMode="login" />);
-
-    await waitFor(() => {
-      expect(onAuth).toHaveBeenCalledWith(
-        expect.objectContaining({ email: "dinesh@gmail.com" }),
-        "google-jwt-77"
-      );
-    });
-    window.history.pushState({}, "", "/");
-  });
 });

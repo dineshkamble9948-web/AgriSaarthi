@@ -14,12 +14,6 @@ if (typeof window !== "undefined" && !window.ResizeObserver) {
 
 export const handlers = [
   http.get(/\/api\/health/, () => HttpResponse.json({ success: true, database: "fallback" })),
-  http.get(/\/api\/auth\/google\/config/, () => HttpResponse.json({
-    success: true,
-    enabled: false,
-    clientId: "",
-    oauthRedirectEnabled: false
-  })),
   http.get(/\/api\/auth\/me/, () => HttpResponse.json({
     success: true,
     user: { _id: "u1", name: "Ramesh Patil", email: "ramesh@example.com" }

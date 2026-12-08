@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   Sprout,
   Lock,
@@ -32,62 +32,7 @@ export default function AuthPage({ onAuth, initialMode = "login" }) {
   const [showPassword, setShowPassword] = useState(false);
   const [consentGiven, setConsentGiven] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
-  const [googleConfig, setGoogleConfig] = useState({
-    enabled: Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID),
-    clientId: import.meta.env.VITE_GOOGLE_CLIENT_ID || "",
-    oauthRedirectEnabled: false
-  });
   const [error, setError] = useState("");
-  const gsiContainerRef = useRef(null);
-
-  useEffect(() => {
-    let active = true;
-    const params = new URLSearchParams(window.location.search);
-    const googleCode = params.get("google_code");
-    const googleErr = params.get("google_error");
-
-    if (googleErr) {
-      setError(googleErr);
-      params.delete("google_error");
-      const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}`;
-      window.history.replaceState({}, "", cleanUrl);
-    }
-
-    if (googleCode) {
-      setGoogleLoading(true);
-      params.delete("google_code");
-      const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}`;
-      window.history.replaceState({}, "", cleanUrl);
-
-      api.post("/auth/google/exchange", { code: googleCode })
-        .then(async (res) => {
-          if (!active) return;
-          const { user, token } = res.data || {};
-          await onAuth(user, token);
-        })
-        .catch((err) => {
-          if (!active) return;
-          setError(err.response?.data?.message || err.message || "Google sign-in could not be completed.");
-        })
-        .finally(() => {
-          if (active) setGoogleLoading(false);
-        });
-    }
-
-    api.get("/auth/google/config", { skipUnauthorizedEvent: true })
-      .then((res) => {
-        if (!active || !res?.data) return;
-        setGoogleConfig({
-          enabled: Boolean(res.data.enabled || import.meta.env.VITE_GOOGLE_CLIENT_ID),
-          clientId: res.data.clientId || import.meta.env.VITE_GOOGLE_CLIENT_ID || "",
-          oauthRedirectEnabled: Boolean(res.data.oauthRedirectEnabled)
-        });
-      })
-      .catch(() => {});
-
-    return () => { active = false; };
-  }, [onAuth]);
 
   const passwordChecks = {
     length: form.password.length >= 8,
@@ -186,83 +131,6 @@ export default function AuthPage({ onAuth, initialMode = "login" }) {
       );
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleGoogleContinue = async () => {
-    setError("");
-    if (googleConfig.oauthRedirectEnabled) {
-      setGoogleLoading(true);
-      const base = String(api.defaults.baseURL || "").replace(/\/+$/, "");
-      window.location.assign(`${base}/auth/google/start?redirect=${encodeURIComponent(window.location.origin)}`);
-      return;
-    }
-
-    const clientId = String(googleConfig.clientId || "").trim();
-    if (!clientId) {
-      setError(
-        "Google Sign-In is not configured on the backend yet. Add GOOGLE_CLIENT_ID (and optional GOOGLE_CLIENT_SECRET) in your Render backend environment variables."
-      );
-      return;
-    }
-
-    setGoogleLoading(true);
-    try {
-      await new Promise((resolve, reject) => {
-        if (window.google?.accounts?.id) {
-          resolve();
-          return;
-        }
-        const existingScript = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
-        if (existingScript) {
-          existingScript.addEventListener("load", resolve, { once: true });
-          existingScript.addEventListener("error", reject, { once: true });
-          return;
-        }
-        const script = document.createElement("script");
-        script.src = "https://accounts.google.com/gsi/client";
-        script.async = true;
-        script.defer = true;
-        script.onload = resolve;
-        script.onerror = () => reject(new Error("Could not load Google Sign-In script."));
-        document.head.appendChild(script);
-      });
-
-      window.google.accounts.id.initialize({
-        client_id: clientId,
-        callback: async (response) => {
-          try {
-            if (!response?.credential) {
-              setError("Google Sign-In did not return a credential.");
-              return;
-            }
-            const res = await api.post("/auth/google", { credential: response.credential });
-            const { user, token } = res.data || {};
-            await onAuth(user, token);
-          } catch (err) {
-            setError(err.response?.data?.message || err.message || "Google Sign-In failed.");
-          } finally {
-            setGoogleLoading(false);
-          }
-        }
-      });
-
-      if (gsiContainerRef.current) {
-        gsiContainerRef.current.innerHTML = "";
-        window.google.accounts.id.renderButton(gsiContainerRef.current, {
-          theme: "outline",
-          size: "large",
-          width: gsiContainerRef.current.offsetWidth || 360
-        });
-      }
-      window.google.accounts.id.prompt((notification) => {
-        if (notification?.isNotDisplayed?.() || notification?.isSkippedMoment?.()) {
-          setGoogleLoading(false);
-        }
-      });
-    } catch (err) {
-      setError(err?.message || "Could not launch Google Sign-In.");
-      setGoogleLoading(false);
     }
   };
 
@@ -594,7 +462,7 @@ export default function AuthPage({ onAuth, initialMode = "login" }) {
             {error && <div className="auth-error">{error}</div>}
 
             {/* Primary Submit Button */}
-            <button className="auth-submit" type="submit" disabled={loading || googleLoading}>
+            <button className="auth-submit" type="submit" disabled={loading}>
               {loading
                 ? "Please wait..."
                 : isRegister
@@ -602,26 +470,6 @@ export default function AuthPage({ onAuth, initialMode = "login" }) {
                   : t("loginButton")}
               <ArrowRight size={18} />
             </button>
-
-            <div className="auth-divider">
-              <span>{t("orContinueWith")}</span>
-            </div>
-
-            <button
-              type="button"
-              className="auth-google"
-              onClick={handleGoogleContinue}
-              disabled={loading || googleLoading}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
-                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
-                <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
-                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
-              </svg>
-              <span>{googleLoading ? "Connecting to Google..." : t("continueWithGoogle")}</span>
-            </button>
-            <div ref={gsiContainerRef} style={{ marginTop: "8px", display: "flex", justifyContent: "center" }} />
 
             {/* Local dev demo button (only shown when explicitly enabled) */}
             {import.meta.env.VITE_ENABLE_DEMO_LOGIN === "true" && (
