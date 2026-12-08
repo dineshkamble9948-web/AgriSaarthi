@@ -790,4 +790,22 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
     const results = await axe(container);
     expect(results.violations).toHaveLength(0);
   });
+
+  it("keeps Nearby Fertilizer Shops and cooperative centers visible in AgriculturalOfficers even if /api/officers/shops returns 404", async () => {
+    server.use(
+      http.get(/\/api\/officers\/shops/, () => HttpResponse.json({ success: false, message: "Not Found" }, { status: 404 })),
+      http.get(/\/api\/officers/, () => HttpResponse.json({ success: true, source: "official_dataset", officers: [] }))
+    );
+
+    const { container } = renderWithProviders(<AgriculturalOfficers farm={{ ...sampleFarm, district: "Mysuru" }} />);
+    await waitFor(() => {
+      expect(screen.getByText(/Nearby Fertilizer Shops & Agro Kendras/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/TAPCMS & PACS Cooperative Fertilizer Society/i)).toBeInTheDocument();
+    expect(screen.getByText(/IFFCO Bazar \/ Authorized Agro-Input Dealers/i)).toBeInTheDocument();
+    expect(screen.getByText(/Safe Buying Checklist Before Purchasing Fertilizers or Insecticides/i)).toBeInTheDocument();
+
+    const results = await axe(container);
+    expect(results.violations).toHaveLength(0);
+  });
 });

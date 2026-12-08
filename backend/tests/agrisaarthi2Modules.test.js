@@ -181,7 +181,7 @@ test("Phase 7B: Nearby Fertilizer, Pesticide & Insecticide Shops provides live O
 
   // Offline / fallback path when external geocoder fails
   const fallbackResult = await findNearbyAgroInputShops({
-    district: "Raichur",
+    district: "Mandya",
     fetcher: async () => {
       throw new Error("Network down");
     }
@@ -189,7 +189,8 @@ test("Phase 7B: Nearby Fertilizer, Pesticide & Insecticide Shops provides live O
   assert.equal(fallbackResult.source, "official_dataset");
   assert.equal(fallbackResult.liveShops.length, 0);
   assert.ok(fallbackResult.quickNearbySearches.some((s) => s.category.includes("Pesticides")));
-  assert.ok(fallbackResult.rskInputCounters.length > 0);
+  assert.ok(fallbackResult.rskInputCounters.length >= 2);
+  assert.ok(fallbackResult.rskInputCounters.some((c) => c.name.includes("TAPCMS")));
 
   // Controller endpoint test (stubbing global fetch briefly so test stays offline)
   const originalFetch = globalThis.fetch;
