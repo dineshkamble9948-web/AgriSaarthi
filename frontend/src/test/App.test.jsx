@@ -808,4 +808,42 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
     const results = await axe(container);
     expect(results.violations).toHaveLength(0);
   });
+
+  it("runs WhatIfSimulator locally when /api/simulate fails (500) and accepts any decimal area, price, cost, or shock value", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post(/\/api\/simulate/, () =>
+        HttpResponse.json({ success: false, message: "Backend cold starting" }, { status: 500 })
+      )
+    );
+
+    const { container } = renderWithProviders(<WhatIfSimulator farm={sampleFarm} />);
+    await waitFor(() => {
+      expect(screen.getByText(/Local DES & MSP Engine/i)).toBeInTheDocument();
+    });
+
+    const areaInput = screen.getByLabelText(/Area \(acres\)/i);
+    await user.clear(areaInput);
+    await user.type(areaInput, "2.275");
+
+    const priceInputs = screen.getAllByLabelText(/Market price override/i);
+    await user.clear(priceInputs[0]);
+    await user.type(priceInputs[0], "3412.5");
+
+    const costInputs = screen.getAllByLabelText(/Cost override/i);
+    await user.clear(costInputs[0]);
+    await user.type(costInputs[0], "18425");
+
+    const shockInput = screen.getByLabelText(/Market Price Shock \(%\)/i);
+    await user.clear(shockInput);
+    await user.type(shockInput, "12.5");
+
+    await user.click(screen.getByRole("button", { name: /Run Simulation/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/For 2\.275 acres in Raichur/i)).toBeInTheDocument();
+    });
+
+    const results = await axe(container);
+    expect(results.violations).toHaveLength(0);
+  });
 });

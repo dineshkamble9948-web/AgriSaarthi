@@ -262,7 +262,7 @@ export function runFarmSimulation({
   yieldFactorPercent = 100
 } = {}) {
   const constants = loadSimulationConstants();
-  const areaAcres = Math.max(0.01, Number(area) || 1);
+  const areaAcres = Math.max(0.001, Number(area) || 1);
   const safePriceShock = Math.max(-60, Math.min(100, Number(priceShockPercent) || 0));
   const safeYieldFactor = Math.max(40, Math.min(150, Number(yieldFactorPercent) || 100));
   const priceMultiplier = Math.max(0.1, 1 + safePriceShock / 100);
@@ -306,8 +306,13 @@ export function runFarmSimulation({
 
     // 4. Price statistics (prefers farmer override > live/MSP > transparent synthetic fallback, adjusted by price shock)
     const liveOverride = liveMarketPrices[key] || null;
-    const rawOverridePrice = Number(opt.priceOverride);
-    const hasPriceOverride = Number.isFinite(rawOverridePrice) && rawOverridePrice > 0;
+    const hasPriceOverride =
+      opt.priceOverride !== undefined &&
+      opt.priceOverride !== null &&
+      String(opt.priceOverride).trim() !== "" &&
+      Number.isFinite(Number(opt.priceOverride)) &&
+      Number(opt.priceOverride) >= 0;
+    const rawOverridePrice = hasPriceOverride ? Number(opt.priceOverride) : NaN;
     const baseExpectedPrice = hasPriceOverride
       ? {
           meanPerQtl: Math.round(rawOverridePrice * 100) / 100,
@@ -348,7 +353,12 @@ export function runFarmSimulation({
       confidence: "estimated"
     };
 
-    const hasCostOverride = Number(opt.costPerAcre) > 0;
+    const hasCostOverride =
+      opt.costPerAcre !== undefined &&
+      opt.costPerAcre !== null &&
+      String(opt.costPerAcre).trim() !== "" &&
+      Number.isFinite(Number(opt.costPerAcre)) &&
+      Number(opt.costPerAcre) >= 0;
     const baseCostPerAcre = hasCostOverride
       ? Number(opt.costPerAcre)
       : Math.max(8000, costEntry.value + methodCfg.costDeltaPerAcre);
