@@ -6,6 +6,7 @@ import ModuleLayout from "../../components/ModuleLayout";
 import CropResultCards from "../../components/CropResultCards";
 import { useLanguage } from "../../utils/LanguageContext";
 import { formatCropDisplay, getActiveCropName, setActiveRecommendedCrop } from "../../utils/activeCrop";
+import { getCurrentKharifRabiSummerSeason } from "../../utils/agroSeason";
 
 const KARNATAKA_DISTRICTS_LIST = [
   "Raichur", "Bengaluru Urban", "Bengaluru Rural", "Mysuru", "Belagavi",
@@ -21,7 +22,7 @@ export default function CropRecommendation({ farm }) {
   ));
   const [taluks, setTaluks] = useState(["Raichur", "Manvi", "Sindhanur", "Devadurga", "Lingsugur"]);
   const [selectedTaluk, setSelectedTaluk] = useState(() => farm?.taluk || "Raichur");
-  const [season, setSeason] = useState("Kharif");
+  const [season, setSeason] = useState(() => getCurrentKharifRabiSummerSeason());
   const [dataSource, setDataSource] = useState("benchmark");
   const [micronutrients, setMicronutrients] = useState({ organic_carbon: "0.42", zinc: "0.52", boron: "0.45", sulphur: "12.0" });
   const [form, setForm] = useState({ N: "210", P: "18.5", K: "310", temperature: "27", humidity: "72", ph: "8.2", rainfall: "618" });
@@ -280,7 +281,7 @@ export default function CropRecommendation({ farm }) {
                 {taluks.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </label>
-            <label>{tx("Season", "ಋತು", "मौसम")}
+            <label>{tx("Season (Auto-Detected)", "ಋತು (ಸ್ವಯಂ ಆಯ್ಕೆ)", "मौसम (स्वतः चयनित)")}
               <select value={season} onChange={(e) => setSeason(e.target.value)}>
                 <option value="Kharif">Kharif</option>
                 <option value="Rabi">Rabi</option>

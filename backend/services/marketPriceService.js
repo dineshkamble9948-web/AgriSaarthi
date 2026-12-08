@@ -2,7 +2,7 @@ import axios from "axios";
 import MarketPriceCache from "../models/MarketPriceCache.js";
 import { isFallbackMode } from "../config/fallbackStore.js";
 import { getMarketPricesFromDataset, loadMarketRecords } from "./datasetLoaderService.js";
-import { cropsMatch } from "../utils/cropNames.js";
+import { cropsMatch, normalizeCropKey } from "../utils/cropNames.js";
 
 import logger from "../utils/logger.js";
 const API_BASE_URL = "https://mandi-api.onrender.com/v1";
@@ -138,12 +138,13 @@ const writeSnapshot = async (cacheKey, records, fetchedAt) => {
     cachedAt: new Date()
   };
 
+  if (memoryCache.size >= MAX_MEMORY_CACHE_ENTRIES) {
+    const oldestKey = memoryCache.keys().next().value;
+    if (oldestKey) memoryCache.delete(oldestKey);
+  }
+  memoryCache.set(cacheKey, snapshot);
+
   if (isFallbackMode()) {
-    if (memoryCache.size >= MAX_MEMORY_CACHE_ENTRIES) {
-      const oldestKey = memoryCache.keys().next().value;
-      if (oldestKey) memoryCache.delete(oldestKey);
-    }
-    memoryCache.set(cacheKey, snapshot);
     return "";
   }
 
@@ -686,4 +687,47 @@ export const getSellingAdvisory = ({ commodity = "Cotton", modalPrice = 7200, di
     procurementAgency: mspEntry?.procurementAgency || "State Civil Supplies / NAFED",
     provenance: "Commission for Agricultural Costs and Prices (CACP) & Karnataka Agricultural Price Commission (KAPC)"
   };
+};
+
+
+const warmCooldown = new Map();
+
+/**
+ * Synchronously return cached live Mandi API modal prices keyed by normalized crop key
+ * and trigger background cache warm-up if stale.
+ */
+export const getCachedLiveMandiMap = ({ state = "Karnataka", district = "" } = {}) => {
+  const normState = textValue(state).toLowerCase();
+  const normDistrict = textValue(district).toLowerCase();
+  const liveMap = {};
+
+  for (const [key, snap] of memoryCache.entries()) {
+    if (!key.startsWith("prices:") || !Array.isArray(snap?.records)) continue;
+    for (const raw of snap.records) {
+      const rec = normalizePriceRecord(raw);
+      if (!Number.isFinite(rec.modalPrice) || rec.modalPrice <= 0) continue;
+      if (normState && rec.state && !rec.state.toLowerCase().includes(normState)) continue;
+      const cropKey = normalizeCropKey(rec.commodity);
+      if (!cropKey) continue;
+      const distMatch = normDistrict && rec.district.toLowerCase().includes(normDistrict);
+      if (!liveMap[cropKey] || distMatch) {
+        liveMap[cropKey] = {
+          modalPrice: rec.modalPrice,
+          market: rec.market || rec.district || "APMC Market",
+          district: rec.district || district,
+          arrivalDate: rec.arrivalDate || ""
+        };
+      }
+    }
+  }
+
+  const stateKey = state || "Karnataka";
+  const lastWarm = warmCooldown.get(stateKey) || 0;
+  const storageReady = isFallbackMode() || MarketPriceCache?.db?.readyState === 1;
+  if (process.env.NODE_ENV !== "test" && storageReady && Date.now() - lastWarm > CACHE_TTL_MS) {
+    warmCooldown.set(stateKey, Date.now());
+    fetchCachedRecords("prices", { state: stateKey }, "/prices").catch(() => {});
+  }
+
+  return liveMap;
 };

@@ -31,6 +31,22 @@ function FarmingCalendarPanel({ farm }) {
 
   const [selectedCrop, setSelectedCrop] = useState(initialCrop);
   const [sowingDate, setSowingDate] = useState(() => new Date().toISOString().split("T")[0]);
+
+  useEffect(() => {
+    if (!farm?._id) return undefined;
+    let active = true;
+    api.get(`/farms/${farm._id}/crops`)
+      .then((res) => {
+        if (!active) return;
+        const cycles = Array.isArray(res.data?.cycles) ? res.data.cycles : Array.isArray(res.data?.cropCycles) ? res.data.cropCycles : [];
+        const currentCycle = cycles.find((c) => !c.actualHarvestDate) || cycles[0];
+        if (currentCycle?.sowingDate) {
+          setSowingDate(String(currentCycle.sowingDate).split("T")[0]);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [farm?._id]);
   const [tasks, setTasks] = useState([]);
   const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);

@@ -181,3 +181,25 @@ test("Phase 3 What-If Simulator: supports arbitrary priceOverride, stress shocks
   assert.ok(res.body.highlights.bestByWaterProductivity);
   assert.ok(res.body.highlights.bestByRiskAdjusted);
 });
+
+test("Phase 3 Simulator Controller: automatically merges liveMarketPrices into price calculation", () => {
+  const res = createResponse();
+  simulateFarm({
+    body: {
+      options: [{ crop: "Chickpea" }],
+      area: 2,
+      irrigationMethod: "Drip",
+      sowingMonth: "December",
+      district: "Raichur",
+      liveMarketPrices: {
+        chickpea: { modalPrice: 6850, market: "Raichur APMC", district: "Raichur" }
+      }
+    }
+  }, res);
+
+  assert.equal(res.statusCode, 200);
+  const [chickpea] = res.body.results;
+  assert.equal(chickpea.expectedPrice.price_source, "live_api");
+  assert.equal(chickpea.expectedPrice.meanPerQtl, 6850);
+  assert.match(chickpea.expectedPrice.provenanceNote, /Raichur APMC/i);
+});

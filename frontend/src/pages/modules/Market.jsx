@@ -6,6 +6,7 @@ import SourceBadge from "../../components/SourceBadge";
 import MarketTickerBar from "../../components/MarketTickerBar";
 import MarketChartsSection from "../../components/MarketChartsSection";
 import { useLanguage } from "../../utils/LanguageContext";
+import { formatCropDisplay, getActiveCropName, hasExplicitActiveCrop } from "../../utils/activeCrop";
 
 const MARKET_PAGE_SIZE = 20;
 const EMPTY_MARKET_FILTERS = { state: "", district: "", commodity: "", market: "", date: "" };
@@ -39,15 +40,20 @@ const normalizeMarketRecord = (record) => ({
 
 export default function Market({ farm }) {
   const { tx } = useLanguage();
+  const initialCommodity = hasExplicitActiveCrop(farm)
+    ? formatCropDisplay(getActiveCropName(farm)).replace(/\s*\(.*?\)/g, "").trim()
+    : "";
   const [draftFilters, setDraftFilters] = useState(() => ({
     ...EMPTY_MARKET_FILTERS,
-    state: farm?.state || "",
-    district: farm?.district || ""
+    state: farm?.state || "Karnataka",
+    district: farm?.district || "",
+    commodity: initialCommodity
   }));
   const [activeFilters, setActiveFilters] = useState(() => ({
     ...EMPTY_MARKET_FILTERS,
-    state: farm?.state || "",
-    district: farm?.district || ""
+    state: farm?.state || "Karnataka",
+    district: farm?.district || "",
+    commodity: initialCommodity
   }));
   const [states, setStates] = useState(["Karnataka", "Maharashtra", "Uttar Pradesh", "Punjab", "Madhya Pradesh"]);
   const [districts, setDistricts] = useState([]);
@@ -107,6 +113,14 @@ export default function Market({ farm }) {
       .catch(() => {});
     return () => { cancelled = true; };
   }, [draftFilters.state]);
+
+  // Automatically fetch live mandi prices on mount using farm state, district, and active crop
+  useEffect(() => {
+    if (activeFilters.state || activeFilters.commodity) {
+      loadPrices(activeFilters);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

@@ -6,6 +6,7 @@ import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
 import { useLanguage } from "../../utils/LanguageContext";
 import { getActiveCropName, matchCropFromOptions, normalizeCropKey } from "../../utils/activeCrop";
+import { getCurrentMonthName, getSeasonForMonth } from "../../utils/agroSeason";
 import districtCropYieldBenchmarks from "../../data/districtCropYieldBenchmarks.json";
 
 const WHAT_IF_CROPS = [
@@ -86,7 +87,8 @@ function buildClientFallbackSimulation({
   state,
   options,
   priceShockPercent,
-  yieldFactorPercent
+  yieldFactorPercent,
+  liveMarketPrices = {}
 }) {
   const areaAcres = Math.max(0.001, Number(area) || 1);
   const safePriceShock = Math.max(-60, Math.min(100, Number(priceShockPercent) || 0));
@@ -115,8 +117,14 @@ function buildClientFallbackSimulation({
     const totalMinQtl = +(totalMeanQtl * 0.82).toFixed(2);
     const totalMaxQtl = +(totalMeanQtl * 1.18).toFixed(2);
 
+    const liveRate = liveMarketPrices[cfgKey];
+    const hasLiveMandi = Number.isFinite(Number(liveRate?.modalPrice)) && Number(liveRate.modalPrice) > 0;
     const hasCustomPrice = opt.priceOverride !== undefined && opt.priceOverride !== null && String(opt.priceOverride).trim() !== "" && Number.isFinite(Number(opt.priceOverride)) && Number(opt.priceOverride) >= 0;
-    const basePrice = hasCustomPrice ? Math.round(Number(opt.priceOverride) * 100) / 100 : cfg.mspPerQtl;
+    const basePrice = hasCustomPrice
+      ? Math.round(Number(opt.priceOverride) * 100) / 100
+      : hasLiveMandi
+        ? Math.round(Number(liveRate.modalPrice))
+        : cfg.mspPerQtl;
     const effectivePrice = safePriceShock === 0 ? basePrice : Math.round(basePrice * priceMult);
 
     const hasCustomCost = opt.costPerAcre !== undefined && opt.costPerAcre !== null && String(opt.costPerAcre).trim() !== "" && Number.isFinite(Number(opt.costPerAcre)) && Number(opt.costPerAcre) >= 0;
@@ -161,12 +169,14 @@ function buildClientFallbackSimulation({
         baseMeanPerQtl: basePrice,
         meanPerQtl: effectivePrice,
         stdPerQtl: hasCustomPrice ? 0 : Math.round(effectivePrice * 0.08),
-        price_source: hasCustomPrice ? "user_override" : cfg.syntheticPrice ? "synthetic" : "official_msp",
+        price_source: hasCustomPrice ? "user_override" : hasLiveMandi ? "live_api" : cfg.syntheticPrice ? "synthetic" : "official_msp",
         provenanceNote: hasCustomPrice
           ? `Farmer price override (₹${basePrice}/Qtl)`
-          : cfg.syntheticPrice
-            ? "Estimated regional mandi average — confirm APMC rate"
-            : "CCEA Official MSP Benchmark"
+          : hasLiveMandi
+            ? `Auto Mandi Rate (${liveRate.market || district})`
+            : cfg.syntheticPrice
+              ? "Estimated regional mandi average — confirm APMC rate"
+              : "CCEA Official MSP Benchmark"
       },
       costOfCultivation: {
         perAcre: Math.round(baseCostPerAcre),
@@ -282,8 +292,10 @@ export default function WhatIfSimulator({ farm }) {
 
   const [area, setArea] = useState(String(initialAreaAcres));
   const [irrigationMethod, setIrrigationMethod] = useState(IRRIGATION_METHODS.includes(farm?.irrigationType) ? farm.irrigationType : "Drip");
-  const [sowingMonth, setSowingMonth] = useState("June");
+  const [sowingMonth, setSowingMonth] = useState(() => getCurrentMonthName());
   const [district, setDistrict] = useState(farm?.district || "Raichur");
+  const [liveMandiPrices, setLiveMandiPrices] = useState({});
+  const [mandiSyncLabel, setMandiSyncLabel] = useState("");
   const [priceShockPercent, setPriceShockPercent] = useState("0");
   const [yieldFactorPercent, setYieldFactorPercent] = useState("100");
   const [showUseGuide, setShowUseGuide] = useState(true);
@@ -300,6 +312,53 @@ export default function WhatIfSimulator({ farm }) {
   const [simLoading, setSimLoading] = useState(false);
   const [simError, setSimError] = useState("");
   const hasMountedRef = useRef(false);
+
+  // Automatically fetch live Mandi & APMC ticker rates whenever district/state changes
+  useEffect(() => {
+    let active = true;
+    const targetState = farm?.state || "Karnataka";
+    Promise.allSettled([
+      api.get("/market/prices", { params: { state: targetState, district } }),
+      api.get("/market/ticker", { params: { district } })
+    ]).then(([pricesRes, tickerRes]) => {
+      if (!active) return;
+      const nextMap = {};
+      const tickerRows = tickerRes.status === "fulfilled" && Array.isArray(tickerRes.value?.data?.tickers)
+        ? tickerRes.value.data.tickers
+        : [];
+      for (const t of tickerRows) {
+        const key = normalizeCropKey(t.commodity);
+        const modal = Number(t.modalPrice);
+        if (key && Number.isFinite(modal) && modal > 0) {
+          nextMap[key] = {
+            modalPrice: Math.round(modal),
+            market: t.market || `${district} APMC`,
+            district: t.district || district,
+            arrivalDate: t.arrivalDate || ""
+          };
+        }
+      }
+      const liveRows = pricesRes.status === "fulfilled" && Array.isArray(pricesRes.value?.data?.records)
+        ? pricesRes.value.data.records
+        : [];
+      for (const r of liveRows) {
+        const key = normalizeCropKey(r.commodity);
+        const modal = Number(r.modalPrice);
+        if (key && Number.isFinite(modal) && modal > 0) {
+          nextMap[key] = {
+            modalPrice: Math.round(modal),
+            market: r.market || `${district} APMC`,
+            district: r.district || district,
+            arrivalDate: r.arrivalDate || ""
+          };
+        }
+      }
+      setLiveMandiPrices(nextMap);
+      const count = Object.keys(nextMap).length;
+      setMandiSyncLabel(count > 0 ? `Auto-synced ${count} live ${district} mandi rate(s)` : "");
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [district, farm?.state]);
 
   const runSimulation = useCallback(async (overrides = {}) => {
     setSimLoading(true);
@@ -318,6 +377,7 @@ export default function WhatIfSimulator({ farm }) {
         sowingMonth,
         district,
         state: farm?.state || "Karnataka",
+        ...(Object.keys(liveMandiPrices).length > 0 ? { liveMarketPrices: liveMandiPrices } : {}),
         priceShockPercent: safePriceShock,
         yieldFactorPercent: safeYieldFactor,
         options: options.map((opt) => {
@@ -344,14 +404,15 @@ export default function WhatIfSimulator({ farm }) {
           state: farm?.state || "Karnataka",
           options,
           priceShockPercent: safePriceShock,
-          yieldFactorPercent: safeYieldFactor
+          yieldFactorPercent: safeYieldFactor,
+          liveMarketPrices: liveMandiPrices
         });
         setSimResult(localSim);
       }
     } finally {
       setSimLoading(false);
     }
-  }, [area, irrigationMethod, sowingMonth, district, farm?.state, options, priceShockPercent, yieldFactorPercent]);
+  }, [area, irrigationMethod, sowingMonth, district, farm?.state, options, priceShockPercent, yieldFactorPercent, liveMandiPrices]);
 
   useEffect(() => {
     if (!hasMountedRef.current) {
@@ -499,7 +560,7 @@ export default function WhatIfSimulator({ farm }) {
                   {IRRIGATION_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
               </label>
-              <label>{tx("Sowing month", "ಬಿತ್ತನೆ ತಿಂಗಳು", "बुवाई का महीना")}
+              <label>{tx("Sowing month", "ಬಿತ್ತನೆ ತಿಂಗಳು", "बुवाई का महीना")} ({getSeasonForMonth(sowingMonth)})
                 <select value={sowingMonth} onChange={(e) => setSowingMonth(e.target.value)}>
                   {SOWING_MONTHS.map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
@@ -685,6 +746,11 @@ export default function WhatIfSimulator({ farm }) {
               <button type="submit" className="primary-button" disabled={simLoading}>
                 {simLoading ? tx("Simulating...", "ಲೆಕ್ಕಹಾಕಲಾಗುತ್ತಿದೆ...", "सिमुलेशन चल रहा है...") : tx("Run Simulation", "ಸಿಮ್ಯುಲೇಶನ್ ನಡೆಸಿ", "सिमुलेशन चलाएं")}
               </button>
+              {mandiSyncLabel && (
+                <span style={{ fontSize: "12px", color: "#15803d", background: "#f0fdf4", border: "1px solid #bbf7d0", padding: "4px 10px", borderRadius: "999px", fontWeight: 600 }}>
+                  {mandiSyncLabel}
+                </span>
+              )}
               {simError && <span role="alert" style={{ color: "#b91c1c", fontSize: "13px" }}>{simError}</span>}
             </div>
           </form>

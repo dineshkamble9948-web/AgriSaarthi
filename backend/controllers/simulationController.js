@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { runFarmSimulation } from "../services/simulationService.js";
+import { getCachedLiveMandiMap } from "../services/marketPriceService.js";
 import { formatZodError } from "../validators/schemas.js";
 
 const simulationSchema = z.object({
@@ -32,6 +33,17 @@ const simulationSchema = z.object({
     .default("June"),
   district: z.string().trim().max(100).optional(),
   state: z.string().trim().max(100).optional(),
+  liveMarketPrices: z
+    .record(
+      z.string(),
+      z.object({
+        modalPrice: z.number().positive(),
+        market: z.string().optional(),
+        district: z.string().optional(),
+        arrivalDate: z.string().optional()
+      })
+    )
+    .optional(),
   priceShockPercent: z.preprocess(
     (val) => (val === "" || val === undefined || val === null ? 0 : Number(val)),
     z.number().min(-60).max(100).default(0)
@@ -51,15 +63,22 @@ export const simulateFarm = (req, res) => {
     });
   }
 
-  const { options, area, irrigationMethod, sowingMonth, district, state, priceShockPercent, yieldFactorPercent } = parsed.data;
+  const { options, area, irrigationMethod, sowingMonth, district, state, liveMarketPrices, priceShockPercent, yieldFactorPercent } = parsed.data;
+  const resolvedDistrict = district || req.user?.district || "Raichur";
+  const resolvedState = state || req.user?.state || "Karnataka";
+  const mergedLivePrices = {
+    ...getCachedLiveMandiMap({ state: resolvedState, district: resolvedDistrict }),
+    ...(liveMarketPrices || {})
+  };
   try {
     const output = runFarmSimulation({
       options,
       area,
       irrigationMethod,
       sowingMonth,
-      district: district || req.user?.district || "Raichur",
-      state: state || req.user?.state || "Karnataka",
+      district: resolvedDistrict,
+      state: resolvedState,
+      liveMarketPrices: mergedLivePrices,
       priceShockPercent,
       yieldFactorPercent
     });

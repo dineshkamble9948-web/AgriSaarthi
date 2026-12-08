@@ -21,6 +21,7 @@ import FarmHealthReport from "../pages/modules/FarmHealthReport";
 import CropRecommendation from "../pages/modules/CropRecommendation";
 import Fertilizer from "../pages/modules/Fertilizer";
 import Soil from "../pages/modules/Soil";
+import { getCurrentKharifRabiSummerSeason, getCurrentMonthName, getSeasonForMonth } from "../utils/agroSeason";
 import navigation from "../components/navigation";
 import SourceBadge from "../components/SourceBadge";
 import Header from "../components/Header";
@@ -845,5 +846,52 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
 
     const results = await axe(container);
     expect(results.violations).toHaveLength(0);
+  });
+
+  it("auto-detects current season, sowing month, and syncs live mandi rates into WhatIfSimulator", async () => {
+    expect(getCurrentKharifRabiSummerSeason(new Date(2026, 6, 15))).toBe("Kharif");
+    expect(getCurrentKharifRabiSummerSeason(new Date(2026, 11, 8))).toBe("Rabi");
+    expect(getCurrentKharifRabiSummerSeason(new Date(2026, 3, 10))).toBe("Summer");
+    expect(getSeasonForMonth("December")).toBe("Rabi");
+
+    const capturedPayloads = [];
+    server.use(
+      http.post(/\/api\/simulate/, async ({ request }) => {
+        const body = await request.json();
+        capturedPayloads.push(body);
+        return HttpResponse.json({
+          success: true,
+          source: "live_api",
+          inputs: { areaAcres: body.area || 5, irrigationMethod: "Drip", sowingMonth: body.sowingMonth, district: "Raichur" },
+          highlights: { bestByProfit: "Cotton", bestByLowestWater: "Chickpea", bestByLowestRisk: "Chickpea" },
+          results: [
+            {
+              crop: "Cotton",
+              expectedYield: { totalMeanQtl: 40, totalMinQtl: 34, totalMaxQtl: 46 },
+              waterNeed: { cropEtcMm: 690, grossIrrigationMm: 767 },
+              diseaseRisk: { score: 35, level: "Low", drivers: ["Drip"] },
+              expectedPrice: { meanPerQtl: body.liveMarketPrices?.cotton?.modalPrice || 7450, stdPerQtl: 200 },
+              costOfCultivation: { total: 100000, confidence: "cited" },
+              expectedRevenue: 298000,
+              expectedProfit: 198000,
+              roiPercent: 198
+            }
+          ]
+        });
+      })
+    );
+
+    renderWithProviders(<WhatIfSimulator farm={sampleFarm} />);
+    await waitFor(() => {
+      expect(screen.getByText(/Auto-synced 1 live Raichur mandi rate\(s\)/i)).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText(/Sowing month/i)).toHaveValue(getCurrentMonthName());
+
+    await waitFor(() => {
+      expect(capturedPayloads.some((p) => p.liveMarketPrices?.cotton?.modalPrice === 7450)).toBe(true);
+    });
+
+    renderWithProviders(<CropRecommendation farm={sampleFarm} />);
+    expect(screen.getByLabelText(/Season \(Auto-Detected\)/i)).toHaveValue(getCurrentKharifRabiSummerSeason());
   });
 });

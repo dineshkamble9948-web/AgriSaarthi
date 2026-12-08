@@ -146,6 +146,34 @@ function SoilIntelligence({ farm = null }) {
     };
   }, []);
 
+  // Automatically pre-fill district DAC&FW Soil Benchmark N/P/K/pH when farm has no logged lab values
+  useEffect(() => {
+    const targetDist = farm?.district || "";
+    if (!targetDist) return undefined;
+    const alreadyHasNpk = farm?.nitrogen != null || farm?.phosphorus != null || farm?.potassium != null;
+    if (alreadyHasNpk) return undefined;
+
+    let active = true;
+    api.get("/crops/karnataka/soil", {
+      params: { district: targetDist, ...(farm?.taluk ? { taluk: farm.taluk } : {}) }
+    })
+      .then(({ data }) => {
+        if (!active || !data?.soil) return;
+        const s = data.soil;
+        setNpkValues((prev) => ({
+          nitrogen: prev.nitrogen || (s.nitrogen != null ? String(s.nitrogen) : ""),
+          phosphorus: prev.phosphorus || (s.phosphorus != null ? String(s.phosphorus) : ""),
+          potassium: prev.potassium || (s.potassium != null ? String(s.potassium) : "")
+        }));
+        if (s.ph != null) setSoilPh((prev) => prev || String(s.ph));
+        if (s.organic_carbon_percent != null) setOrganicCarbon(String(s.organic_carbon_percent));
+        if (s.zinc_ppm != null) setZinc(String(s.zinc_ppm));
+      })
+      .catch(() => {});
+
+    return () => { active = false; };
+  }, [farm?.district, farm?.taluk, farm?.nitrogen, farm?.phosphorus, farm?.potassium]);
+
   const compositionData = useMemo(() => (
     ["clay", "sand", "silt"].map((key) => ({
       name: key.charAt(0).toUpperCase() + key.slice(1),
