@@ -61,6 +61,10 @@ services:
         value: 1d
       - key: ENABLE_BEARER_AUTH
         value: "true"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
       - key: OPENWEATHER_API_KEY
         sync: false
       - key: PLANTNET_API_KEY

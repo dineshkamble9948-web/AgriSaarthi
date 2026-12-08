@@ -35,13 +35,15 @@ export const findUserById = (id) => {
   return fallbackStore.users.find((user) => normalizeId(user.id || user._id) === target);
 };
 
-export const createUser = ({ name, email, password, state = "", district = "", village = "", city = "", pincode = "", latitude = null, longitude = null }) => {
+export const createUser = ({ name, email, password, googleId = "", authProvider = "local", state = "", district = "", village = "", city = "", pincode = "", latitude = null, longitude = null }) => {
   const user = {
     id: `user_${Date.now()}_${fallbackStore.users.length + 1}`,
     _id: `user_${Date.now()}_${fallbackStore.users.length + 1}`,
     name: String(name || "").trim(),
     email: String(email || "").trim().toLowerCase(),
     password,
+    googleId: String(googleId || "").trim(),
+    authProvider,
     role: "farmer",
     state: String(state || "").trim(),
     district: String(district || "").trim(),
