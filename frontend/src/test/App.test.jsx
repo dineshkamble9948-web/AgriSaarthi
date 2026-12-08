@@ -18,6 +18,9 @@ import DiseaseDetection from "../pages/modules/DiseaseDetection";
 import AgriculturalOfficers from "../pages/modules/AgriculturalOfficers";
 import FarmingCalendar from "../pages/modules/FarmingCalendar";
 import FarmHealthReport from "../pages/modules/FarmHealthReport";
+import CropRecommendation from "../pages/modules/CropRecommendation";
+import Fertilizer from "../pages/modules/Fertilizer";
+import Soil from "../pages/modules/Soil";
 import navigation from "../components/navigation";
 import SourceBadge from "../components/SourceBadge";
 import Header from "../components/Header";
@@ -645,5 +648,88 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
     await user.click(printBtn);
     expect(printSpy).toHaveBeenCalledTimes(1);
     printSpy.mockRestore();
+  });
+
+  it("builds printable FarmHealthReport locally when both server report endpoints return 404", async () => {
+    localStorage.removeItem("agrisaarthi_active_crop");
+    server.use(
+      http.get(/\/api\/farms\/f1\/plots/, () =>
+        HttpResponse.json({
+          success: true,
+          plots: [{ _id: "p1", plotName: "plot1", area: 2.272293732358682, areaUnit: "acres" }]
+        })
+      ),
+      http.get(/\/api\/reports\/plots\/p1\/health-report/, () =>
+        HttpResponse.json({ success: false }, { status: 404 })
+      ),
+      http.get(/\/api\/reports\/farms\/f1\/health-report/, () =>
+        HttpResponse.json({ success: false }, { status: 404 })
+      )
+    );
+
+    renderWithProviders(<FarmHealthReport farm={sampleFarm} user={sampleUser} />);
+    await waitFor(() => {
+      expect(screen.getByText(/REP-LOCAL-/i)).toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: /Print \/ Save PDF Report/i })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: /Download Report/i })).not.toBeDisabled();
+    expect(screen.getByText(/Di-Ammonium Phosphate \(DAP\):/i)).toBeInTheDocument();
+  });
+
+  it("sets selected recommended crop (e.g. Paddy/Rice) as default across Dashboard, Farming Process, Fertilizer, Soil, Disease, and Simulator", async () => {
+    const user = userEvent.setup();
+    localStorage.removeItem("agrisaarthi_active_crop");
+
+    server.use(
+      http.post(/\/api\/crops\/recommend/, () =>
+        HttpResponse.json({
+          success: true,
+          source: "ml_model",
+          recommendations: [{ crop: "rice", score: 0.94, score_percent: 94 }],
+          top_three_recommendations: [
+            { crop: "rice", canonical_name: "Paddy (Rice)", suitability_score: 94, suitable_seasons: ["Kharif"], active_season_match: true }
+          ]
+        })
+      )
+    );
+
+    renderWithProviders(<CropRecommendation farm={sampleFarm} />);
+    await user.click(screen.getByRole("button", { name: /Get Location-Aware Crop Recommendations/i }));
+
+    const selectBtn = await screen.findByRole("button", { name: /Select Paddy \(Rice\)/i });
+    await user.click(selectBtn);
+
+    expect(screen.getByText(/is now your default active crop across Dashboard/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Selected Active Crop/i })).toBeInTheDocument();
+
+    // FarmingCalendar, Fertilizer, Soil, DiseaseDetection, WhatIfSimulator, and Dashboard should all default to Paddy/Rice
+    const calView = renderWithProviders(<FarmingCalendar farm={sampleFarm} />);
+    expect(calView.container.querySelector("select")).toHaveValue("rice");
+    calView.unmount();
+
+    const fertView = renderWithProviders(<Fertilizer farm={sampleFarm} />);
+    expect(fertView.container.querySelector("select")).toHaveValue("Rice");
+    fertView.unmount();
+
+    const soilView = renderWithProviders(<Soil farm={sampleFarm} />);
+    await waitFor(() => expect(soilView.container.querySelector("form.soil-lab-form select")).toHaveValue("Rice"));
+    soilView.unmount();
+
+    const diseaseView = renderWithProviders(<DiseaseDetection farm={sampleFarm} />);
+    expect(diseaseView.container.querySelector("select")).toHaveValue("Rice");
+    diseaseView.unmount();
+
+    const simView = renderWithProviders(<WhatIfSimulator farm={sampleFarm} />);
+    const simCropSelects = simView.container.querySelectorAll(".what-if-scenario select");
+    expect(simCropSelects[0]).toHaveValue("Rice");
+    simView.unmount();
+
+    const dashView = renderWithProviders(<Dashboard farm={sampleFarm} user={sampleUser} />);
+    await waitFor(() => {
+      expect(dashView.container.querySelector("select")).toHaveValue("rice");
+    });
+    dashView.unmount();
+
+    localStorage.removeItem("agrisaarthi_active_crop");
   });
 });

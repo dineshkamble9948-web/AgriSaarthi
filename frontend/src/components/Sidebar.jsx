@@ -1,4 +1,5 @@
 
+import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import {
   Sprout,
@@ -7,9 +8,21 @@ import {
 } from "lucide-react";
 import navigation from "./navigation";
 import { useLanguage } from "../utils/LanguageContext";
+import { ACTIVE_CROP_EVENT, formatCropDisplay, getActiveCropName } from "../utils/activeCrop";
 
 export default function Sidebar({ mobileOpen, setMobileOpen }) {
   const { t } = useLanguage();
+  const [activeCrop, setActiveCrop] = useState(() => getActiveCropName());
+
+  useEffect(() => {
+    const refreshCrop = () => setActiveCrop(getActiveCropName());
+    window.addEventListener(ACTIVE_CROP_EVENT, refreshCrop);
+    window.addEventListener("storage", refreshCrop);
+    return () => {
+      window.removeEventListener(ACTIVE_CROP_EVENT, refreshCrop);
+      window.removeEventListener("storage", refreshCrop);
+    };
+  }, []);
 
   return (
     <>
@@ -35,7 +48,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }) {
           <div className="farm-avatar">F</div>
           <div>
             <strong>{t("myFarm")}</strong>
-            <span>{t("primaryFarmland")}</span>
+            <span>{activeCrop ? `${formatCropDisplay(activeCrop)} · ${t("primaryFarmland")}` : t("primaryFarmland")}</span>
           </div>
         </div>
 

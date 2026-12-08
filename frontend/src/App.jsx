@@ -10,6 +10,7 @@ import ColdStartBanner from "./components/ColdStartBanner";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { CardSkeleton, FarmAppSkeleton } from "./components/SkeletonLoader";
 import { useLanguage } from "./utils/LanguageContext";
+import { ACTIVE_CROP_EVENT, getActiveCropName } from "./utils/activeCrop";
 import api, { setSessionAuthToken } from "./services/api";
 
 const AuthPage = lazy(() => import("./pages/AuthPage"));
@@ -73,8 +74,30 @@ export function AppRoutes() {
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [farm, setFarm] = useState(null);
+  const [activeCropOverride, setActiveCropOverride] = useState(() => getActiveCropName(null));
   const [loading, setLoading] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    const syncActiveCrop = () => {
+      setActiveCropOverride(getActiveCropName(farm));
+    };
+    window.addEventListener(ACTIVE_CROP_EVENT, syncActiveCrop);
+    window.addEventListener("storage", syncActiveCrop);
+    return () => {
+      window.removeEventListener(ACTIVE_CROP_EVENT, syncActiveCrop);
+      window.removeEventListener("storage", syncActiveCrop);
+    };
+  }, [farm]);
+
+  const effectiveFarm = farm
+    ? {
+        ...farm,
+        ...(activeCropOverride
+          ? { currentCrop: activeCropOverride, primaryCrop: activeCropOverride }
+          : {})
+      }
+    : farm;
 
   const handleLogout = useCallback(async () => {
     try {
@@ -207,7 +230,7 @@ export function AppRoutes() {
 
           <Route
             element={(
-              <ProtectedRoute user={user} farm={farm}>
+              <ProtectedRoute user={user} farm={effectiveFarm}>
                 <AuthenticatedShell
                   mobileOpen={mobileOpen}
                   setMobileOpen={setMobileOpen}
@@ -217,23 +240,23 @@ export function AppRoutes() {
               </ProtectedRoute>
             )}
           >
-            <Route index element={<Dashboard farm={farm} user={user} />} />
-            <Route path="/crops" element={<CropRecommendation farm={farm} />} />
-            <Route path="/disease" element={<DiseaseDetection farm={farm} />} />
-            <Route path="/weather" element={<Weather farm={farm} />} />
-            <Route path="/soil" element={<Soil farm={farm} />} />
-            <Route path="/fertilizer" element={<Fertilizer farm={farm} />} />
-            <Route path="/irrigation" element={<Irrigation farm={farm} />} />
-            <Route path="/satellite" element={<Satellite farm={farm} />} />
-            <Route path="/calendar" element={<FarmingCalendar farm={farm} />} />
-            <Route path="/health-report" element={<FarmHealthReport farm={farm} />} />
-            <Route path="/farm-history" element={<FarmHistoryModule farm={farm} />} />
-            <Route path="/digital-twin" element={<DigitalTwin farm={farm} onFarmUpdated={handleFarmUpdated} />} />
-            <Route path="/simulator" element={<WhatIfSimulator farm={farm} />} />
-            <Route path="/actions" element={<NextBestAction farm={farm} />} />
-            <Route path="/market" element={<Market farm={farm} />} />
-            <Route path="/schemes" element={<GovernmentSchemes farm={farm} />} />
-            <Route path="/officers" element={<AgriculturalOfficers farm={farm} />} />
+            <Route index element={<Dashboard farm={effectiveFarm} user={user} />} />
+            <Route path="/crops" element={<CropRecommendation farm={effectiveFarm} />} />
+            <Route path="/disease" element={<DiseaseDetection farm={effectiveFarm} />} />
+            <Route path="/weather" element={<Weather farm={effectiveFarm} />} />
+            <Route path="/soil" element={<Soil farm={effectiveFarm} />} />
+            <Route path="/fertilizer" element={<Fertilizer farm={effectiveFarm} />} />
+            <Route path="/irrigation" element={<Irrigation farm={effectiveFarm} />} />
+            <Route path="/satellite" element={<Satellite farm={effectiveFarm} />} />
+            <Route path="/calendar" element={<FarmingCalendar farm={effectiveFarm} />} />
+            <Route path="/health-report" element={<FarmHealthReport farm={effectiveFarm} user={user} />} />
+            <Route path="/farm-history" element={<FarmHistoryModule farm={effectiveFarm} />} />
+            <Route path="/digital-twin" element={<DigitalTwin farm={effectiveFarm} onFarmUpdated={handleFarmUpdated} />} />
+            <Route path="/simulator" element={<WhatIfSimulator farm={effectiveFarm} />} />
+            <Route path="/actions" element={<NextBestAction farm={effectiveFarm} />} />
+            <Route path="/market" element={<Market farm={effectiveFarm} />} />
+            <Route path="/schemes" element={<GovernmentSchemes farm={effectiveFarm} />} />
+            <Route path="/officers" element={<AgriculturalOfficers farm={effectiveFarm} />} />
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />

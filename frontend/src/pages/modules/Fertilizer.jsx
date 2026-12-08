@@ -5,13 +5,16 @@ import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
 import { CardSkeleton } from "../../components/SkeletonLoader";
 import { useLanguage } from "../../utils/LanguageContext";
+import { getActiveCropName, matchCropFromOptions } from "../../utils/activeCrop";
 
 const CROPS = ["", "Rice", "Cotton", "Maize", "Chickpea", "Groundnut", "Sugarcane", "Soybean", "Pigeonpea"];
 const SOIL_TYPES = ["", "Black Soil", "Red Loamy Soil", "Alluvial Soil", "Sandy Loam"];
 
 export default function Fertilizer({ farm }) {
   const { tx } = useLanguage();
-  const [crop, setCrop] = useState(farm?.primaryCrop || "Rice");
+  const [crop, setCrop] = useState(() => (
+    matchCropFromOptions(CROPS.filter(Boolean), getActiveCropName(farm), "Rice")
+  ));
   const [soilType, setSoilType] = useState(farm?.soilType || "");
   const [district, setDistrict] = useState(farm?.district || "Raichur");
   const [rows, setRows] = useState([]);

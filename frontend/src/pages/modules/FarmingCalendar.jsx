@@ -8,6 +8,7 @@ import {
   getFallbackStepsForCrop,
   MAJOR_PROCESS_CROPS as MAJOR_CROPS
 } from "../../utils/cropProcessFallback";
+import { getActiveCropName, matchCropProcessId } from "../../utils/activeCrop";
 import {
   CalendarDays,
   CheckCircle2,
@@ -21,9 +22,12 @@ import {
 
 function FarmingCalendarPanel({ farm }) {
   const { lang, tx } = useLanguage();
-  const initialCrop = MAJOR_CROPS.find(
-    (c) => c.id === String(farm?.currentCrop || "").toLowerCase() || c.name.toLowerCase().includes(String(farm?.currentCrop || "").toLowerCase())
-  )?.id || "cotton";
+  const activeCropName = getActiveCropName(farm);
+  const initialCrop = activeCropName
+    ? matchCropProcessId(activeCropName, "cotton")
+    : (MAJOR_CROPS.find(
+        (c) => c.id === String(farm?.currentCrop || "").toLowerCase() || c.name.toLowerCase().includes(String(farm?.currentCrop || "").toLowerCase())
+      )?.id || "cotton");
 
   const [selectedCrop, setSelectedCrop] = useState(initialCrop);
   const [sowingDate, setSowingDate] = useState(() => new Date().toISOString().split("T")[0]);

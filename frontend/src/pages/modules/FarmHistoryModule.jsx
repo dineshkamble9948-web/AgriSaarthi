@@ -3,6 +3,7 @@ import ModuleLayout from "../../components/ModuleLayout";
 import { useEffect, useState } from "react";
 import api from "../../services/api";
 import { useLanguage } from "../../utils/LanguageContext";
+import { formatCropDisplay, getActiveCropName } from "../../utils/activeCrop";
 
 const initialForm = {
   activityType: "Planting",
@@ -14,14 +15,17 @@ const initialForm = {
   notes: ""
 };
 
-function FarmHistory() {
+function FarmHistory({ farm }) {
   const { tx } = useLanguage();
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState(initialForm);
+  const [form, setForm] = useState(() => ({
+    ...initialForm,
+    cropName: formatCropDisplay(getActiveCropName(farm)) || ""
+  }));
 
   const loadRecords = async () => {
     try {
@@ -67,6 +71,7 @@ function FarmHistory() {
       }
 
       resetForm();
+      setForm((prev) => ({ ...prev, cropName: formatCropDisplay(getActiveCropName(farm)) || "" }));
       await loadRecords();
     } catch (err) {
       setError(err.response?.data?.message || tx("Unable to save record.", "ದಾಖಲೆಯನ್ನು ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.", "रिकॉर्ड सहेजा नहीं जा सका।"));

@@ -5,6 +5,7 @@ import api from "../../services/api";
 import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
 import { useLanguage } from "../../utils/LanguageContext";
+import { getActiveCropName, matchCropFromOptions } from "../../utils/activeCrop";
 
 const WHAT_IF_CROPS = ["Cotton", "Rice", "Maize", "Pigeonpea", "Chickpea", "Groundnut", "Sunflower", "Soybean", "Sorghum", "Tomato", "Onion"];
 const IRRIGATION_METHODS = ["Drip", "Sprinkler", "Flood", "Rainfed"];
@@ -26,11 +27,15 @@ export default function WhatIfSimulator({ farm }) {
   const [irrigationMethod, setIrrigationMethod] = useState(IRRIGATION_METHODS.includes(farm?.irrigationType) ? farm.irrigationType : "Drip");
   const [sowingMonth, setSowingMonth] = useState("June");
   const [district, setDistrict] = useState(farm?.district || "Raichur");
-  const [options, setOptions] = useState([
-    { crop: "Cotton", costPerAcre: "" },
-    { crop: "Groundnut", costPerAcre: "" },
-    { crop: "Chickpea", costPerAcre: "" }
-  ]);
+  const [options, setOptions] = useState(() => {
+    const preferred = matchCropFromOptions(WHAT_IF_CROPS, getActiveCropName(farm), "Cotton");
+    const secondaryPool = ["Groundnut", "Chickpea", "Cotton", "Maize"].filter((c) => c !== preferred);
+    return [
+      { crop: preferred, costPerAcre: "" },
+      { crop: secondaryPool[0], costPerAcre: "" },
+      { crop: secondaryPool[1], costPerAcre: "" }
+    ];
+  });
   const [simResult, setSimResult] = useState(null);
   const [simLoading, setSimLoading] = useState(false);
   const [simError, setSimError] = useState("");

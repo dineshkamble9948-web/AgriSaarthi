@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { CheckCircle2, Landmark, LocateFixed, Sparkles, Sprout } from "lucide-react";
 import api from "../../services/api";
 import ModuleLayout from "../../components/ModuleLayout";
 import CropResultCards from "../../components/CropResultCards";
 import { useLanguage } from "../../utils/LanguageContext";
+import { formatCropDisplay, getActiveCropName, setActiveRecommendedCrop } from "../../utils/activeCrop";
 
 const KARNATAKA_DISTRICTS_LIST = [
   "Raichur", "Bengaluru Urban", "Bengaluru Rural", "Mysuru", "Belagavi",
@@ -35,6 +37,22 @@ export default function CropRecommendation({ farm }) {
   const [agroZones, setAgroZones] = useState([]);
   const [modelInfo, setModelInfo] = useState(null);
   const [recSource, setRecSource] = useState("ml_model");
+  const [selectedActiveCrop, setSelectedActiveCrop] = useState(() => getActiveCropName(farm));
+  const [selectionMessage, setSelectionMessage] = useState("");
+
+  const handleSelectRecommendedCrop = (cropName) => {
+    const saved = setActiveRecommendedCrop(cropName, farm?._id);
+    if (saved) {
+      setSelectedActiveCrop(saved.displayName || saved.crop);
+      setSelectionMessage(
+        tx(
+          `${saved.displayName} is now your default active crop across Dashboard, Crop Farming Process, Fertilizer, Soil, Disease Detection, Simulator, and Health Report.`,
+          `${saved.displayName} ಈಗ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಮತ್ತು ಎಲ್ಲಾ ಮಾಡ್ಯೂಲ್‌ಗಳಲ್ಲಿ ನಿಮ್ಮ ಡೀಫಾಲ್ಟ್ ಬೆಳೆಯಾಗಿದೆ.`,
+          `${saved.displayName} अब डैशबोर्ड और सभी मॉड्यूल में आपकी डिफ़ॉल्ट सक्रिय फसल है।`
+        )
+      );
+    }
+  };
 
   const fetchBenchmarkForDistrict = async (districtName, talukName) => {
     try {
@@ -224,6 +242,33 @@ export default function CropRecommendation({ farm }) {
             </div>
           )}
 
+          {selectionMessage && (
+            <div role="status" style={{ fontSize: "12px", color: "#14532d", background: "#dcfce7", padding: "10px 12px", borderRadius: "8px", border: "1px solid #86efac", display: "flex", flexDirection: "column", gap: "6px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: 700 }}>
+                <CheckCircle2 size={16} color="#15803d" aria-hidden="true" />
+                <span>{selectionMessage}</span>
+              </div>
+              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                <Link to="/" style={{ fontSize: "12px", fontWeight: 700, color: "#15803d" }}>
+                  {tx("Open Dashboard", "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ತೆರೆಯಿರಿ", "डैशबोर्ड खोलें")} →
+                </Link>
+                <Link to="/calendar" style={{ fontSize: "12px", fontWeight: 700, color: "#15803d" }}>
+                  {tx("Open Crop Farming Process", "ಬೆಳೆ ಕೃಷಿ ಪ್ರಕ್ರಿಯೆ ತೆರೆಯಿರಿ", "फसल खेती प्रक्रिया खोलें")} →
+                </Link>
+                <Link to="/fertilizer" style={{ fontSize: "12px", fontWeight: 700, color: "#15803d" }}>
+                  {tx("Open Fertilizer Schedule", "ಗೊಬ್ಬರ ವೇಳಾಪಟ್ಟಿ ತೆರೆಯಿರಿ", "उर्वरक सारणी खोलें")} →
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {!selectionMessage && selectedActiveCrop && (
+            <div style={{ fontSize: "12px", color: "#166534", background: "#f0fdf4", padding: "7px 12px", borderRadius: "6px", border: "1px solid #bbf7d0", display: "flex", alignItems: "center", gap: "6px" }}>
+              <Sprout size={14} aria-hidden="true" />
+              <span>{tx("Current default crop:", "ಪ್ರಸ್ತುತ ಡೀಫಾಲ್ಟ್ ಬೆಳೆ:", "वर्तमान डिफ़ॉल्ट फसल:")} <strong>{formatCropDisplay(selectedActiveCrop)}</strong></span>
+            </div>
+          )}
+
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "10px" }}>
             <label>{tx("District", "ಜಿಲ್ಲೆ", "जिला")}
               <select value={selectedDistrict} onChange={(e) => setSelectedDistrict(e.target.value)}>
@@ -256,7 +301,7 @@ export default function CropRecommendation({ farm }) {
           <div className="module-form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))" }}>
             <label>{tx("Nitrogen (N kg/ha)", "ಸಾರಜನಕ (N kg/ha)", "नाइट्रोजन (N kg/ha)")}<input type="number" step="0.1" min="0" max="400" value={form.N} onChange={(e) => setForm({ ...form, N: e.target.value })} required /></label>
             <label>{tx("Phosphorus (P kg/ha)", "ರಂಜಕ (P kg/ha)", "फास्फोरस (P kg/ha)")}<input type="number" step="0.1" min="0" max="200" value={form.P} onChange={(e) => setForm({ ...form, P: e.target.value })} required /></label>
-            <label>{tx("Potassium (K kg/ha)", "ಪೊಟ್ಯಾಶ್ (K kg/ha)", "पोटाश (K kg/ha)")}<input type="number" step="0.1" min="0" max="300" value={form.K} onChange={(e) => setForm({ ...form, K: e.target.value })} required /></label>
+            <label>{tx("Potassium (K kg/ha)", "ಪೊಟ್ಯಾಶ್ (K kg/ha)", "पोटाश (K kg/ha)")}<input type="number" step="0.1" min="0" max="600" value={form.K} onChange={(e) => setForm({ ...form, K: e.target.value })} required /></label>
             <label>{tx("Soil pH", "ಮಣ್ಣಿನ pH", "मिट्टी का pH")}<input type="number" step="0.1" min="0" max="14" value={form.ph} onChange={(e) => setForm({ ...form, ph: e.target.value })} required /></label>
             <label>{tx("Rainfall (mm)", "ಮಳೆ (mm)", "वर्षा (mm)")}<input type="number" step="1" min="0" max="5000" value={form.rainfall} onChange={(e) => setForm({ ...form, rainfall: e.target.value })} required /></label>
             <label>{tx("Temperature (°C)", "ತಾಪಮಾನ (°C)", "तापमान (°C)")}<input type="number" step="0.5" min="-10" max="60" value={form.temperature} onChange={(e) => setForm({ ...form, temperature: e.target.value })} required /></label>
@@ -286,6 +331,8 @@ export default function CropRecommendation({ farm }) {
           error={error}
           modelInfo={modelInfo}
           recSource={recSource}
+          selectedActiveCrop={selectedActiveCrop}
+          onSelectCrop={handleSelectRecommendedCrop}
         />
       </div>
     </ModuleLayout>

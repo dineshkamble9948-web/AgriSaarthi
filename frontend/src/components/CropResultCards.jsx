@@ -1,5 +1,6 @@
-import { AlertCircle, Droplets, ShieldAlert, Sprout, TrendingUp } from "lucide-react";
+import { AlertCircle, CheckCircle2, Droplets, ShieldAlert, Sprout, TrendingUp } from "lucide-react";
 import SourceBadge from "./SourceBadge";
+import { normalizeCropKey } from "../utils/activeCrop";
 
 export default function CropResultCards({
   recommendations = [],
@@ -13,7 +14,9 @@ export default function CropResultCards({
   cachedTimestamp = null,
   error = "",
   modelInfo = null,
-  recSource = "ml_model"
+  recSource = "ml_model",
+  selectedActiveCrop = "",
+  onSelectCrop = null
 }) {
   return (
     <div className="panel" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -157,6 +160,38 @@ export default function CropResultCards({
                 </div>
               )}
               {crop.explanation && <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#334155", lineHeight: 1.5 }}>{crop.explanation}</p>}
+              {typeof onSelectCrop === "function" && (() => {
+                const candidateName = crop.canonical_name || crop.crop;
+                const isSelected = selectedActiveCrop && normalizeCropKey(selectedActiveCrop) === normalizeCropKey(candidateName);
+                return (
+                  <div style={{ marginTop: "12px", paddingTop: "10px", borderTop: "1px solid #f1f5f9", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                    <span style={{ fontSize: "11px", color: "#64748b" }}>
+                      {isSelected
+                        ? "Default active crop across Dashboard & all modules"
+                        : "Use this crop as default across Dashboard & all modules"}
+                    </span>
+                    <button
+                      type="button"
+                      className={isSelected ? "secondary-button" : "primary-button"}
+                      onClick={() => onSelectCrop(candidateName)}
+                      style={{
+                        padding: "6px 14px",
+                        fontSize: "12px",
+                        minHeight: "34px",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        borderColor: isSelected ? "#16a34a" : undefined,
+                        color: isSelected ? "#15803d" : undefined,
+                        background: isSelected ? "#f0fdf4" : undefined
+                      }}
+                    >
+                      <CheckCircle2 size={14} aria-hidden="true" />
+                      <span>{isSelected ? "Selected Active Crop" : `Select ${candidateName}`}</span>
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
           ))}
 

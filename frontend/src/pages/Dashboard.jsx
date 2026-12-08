@@ -40,6 +40,12 @@ import {
   getFallbackStepsForCrop,
   MAJOR_PROCESS_CROPS
 } from "../utils/cropProcessFallback";
+import {
+  ACTIVE_CROP_EVENT,
+  getActiveCropName,
+  hasExplicitActiveCrop,
+  matchCropProcessId
+} from "../utils/activeCrop";
 
 export default function Dashboard({ setActivePage, farm, user }) {
   const { t, tx } = useLanguage();
@@ -59,7 +65,20 @@ export default function Dashboard({ setActivePage, farm, user }) {
   const farmAreaAcres = Math.max(0.01, Number(farm?.area) || 1);
   const soilText = farm?.soilType || "Medium Black";
 
-  const [selectedCrop, setSelectedCrop] = useState(farm?.currentCrop || "cotton");
+  const [selectedCrop, setSelectedCrop] = useState(() => (
+    matchCropProcessId(getActiveCropName(farm), "cotton")
+  ));
+
+  useEffect(() => {
+    const syncCrop = () => {
+      const activeName = getActiveCropName(farm);
+      if (activeName) {
+        setSelectedCrop(matchCropProcessId(activeName, "cotton"));
+      }
+    };
+    window.addEventListener(ACTIVE_CROP_EVENT, syncCrop);
+    return () => window.removeEventListener(ACTIVE_CROP_EVENT, syncCrop);
+  }, [farm]);
   const [showMoistureModal, setShowMoistureModal] = useState(false);
   const [actionsData, setActionsData] = useState({ loading: true, actions: [], source: "official_dataset" });
   const [cropCycles, setCropCycles] = useState([]);
@@ -130,7 +149,8 @@ export default function Dashboard({ setActivePage, farm, user }) {
 
   useEffect(() => {
     let active = true;
-    const targetCrop = activeCycle?.cropName || selectedCrop || "cotton";
+    const explicitCrop = hasExplicitActiveCrop(farm);
+    const targetCrop = explicitCrop ? (selectedCrop || "rice") : (activeCycle?.cropName || selectedCrop || "cotton");
     const sowingDate = activeCycle?.sowingDate ? String(activeCycle.sowingDate).split("T")[0] : "";
 
     api.get("/calendar", { params: { crop: targetCrop, ...(sowingDate ? { sowingDate } : {}) } })
@@ -403,7 +423,7 @@ export default function Dashboard({ setActivePage, farm, user }) {
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                 <select
                   aria-label="Select major crop for farming process"
-                  value={currentStep?.cropKey || "cotton"}
+                  value={selectedCrop || currentStep?.cropKey || "cotton"}
                   onChange={(e) => setSelectedCrop(e.target.value)}
                   style={{ padding: "5px 10px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#ffffff", fontSize: "13px", fontWeight: 600 }}
                 >

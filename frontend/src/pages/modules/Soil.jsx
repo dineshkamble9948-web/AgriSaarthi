@@ -22,6 +22,7 @@ import {
 import api from "../../services/api";
 import SourceBadge from "../../components/SourceBadge";
 import { useLanguage } from "../../utils/LanguageContext";
+import { formatCropDisplay, getActiveCropName, matchCropFromOptions } from "../../utils/activeCrop";
 
 const EMPTY_COORDINATES = { latitude: "", longitude: "" };
 const NUTRIENTS = [
@@ -85,8 +86,13 @@ function SoilIntelligence({ farm = null }) {
   const [recommendation, setRecommendation] = useState(null);
   const [recommendationLoading, setRecommendationLoading] = useState(false);
   const [recommendationError, setRecommendationError] = useState("");
-  const [crop, setCrop] = useState("Rice");
-  const [otherCrop, setOtherCrop] = useState("");
+  const [crop, setCrop] = useState(() => (
+    matchCropFromOptions(CROPS, getActiveCropName(farm), "Rice")
+  ));
+  const [otherCrop, setOtherCrop] = useState(() => {
+    const activeName = getActiveCropName(farm);
+    return matchCropFromOptions(CROPS, activeName, "Rice") === "Other" ? formatCropDisplay(activeName) : "";
+  });
   const [soilPh, setSoilPh] = useState(() => (farm?.ph != null ? String(farm.ph) : ""));
   const [npkUnit, setNpkUnit] = useState("kg/ha");
   const [npkValues, setNpkValues] = useState(() => ({

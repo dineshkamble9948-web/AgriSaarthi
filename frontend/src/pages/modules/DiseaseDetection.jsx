@@ -6,6 +6,9 @@ import SourceBadge from "../../components/SourceBadge";
 import SymptomDiagnosisPanel from "../../components/SymptomDiagnosisPanel";
 import VoiceInputButton from "../../components/VoiceInputButton";
 import { useLanguage } from "../../utils/LanguageContext";
+import { getActiveCropName, matchCropFromOptions } from "../../utils/activeCrop";
+
+const DISEASE_CROPS = ["Rice", "Cotton", "Maize", "Tomato", "Potato", "Chilli", "Wheat", "Other"];
 
 export default function DiseaseDetection({ farm }) {
   const { tx } = useLanguage();
@@ -14,7 +17,9 @@ export default function DiseaseDetection({ farm }) {
   const [preview, setPreview] = useState("");
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState([]);
-  const [crop, setCrop] = useState("Rice");
+  const [crop, setCrop] = useState(() => (
+    matchCropFromOptions(DISEASE_CROPS, getActiveCropName(farm), "Rice")
+  ));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { TrendingUp } from "lucide-react";
 import api from "../services/api";
 import SourceBadge from "./SourceBadge";
+import { getActiveCropName, matchCropFromOptions } from "../utils/activeCrop";
 
 const DISTRICTS = ["Raichur", "Hubballi", "Kalaburagi", "Belagavi", "Mandya", "Mysuru", "Ballari", "Vijayapura", "Gangavathi", "All"];
 const CROPS = ["Cotton", "Rice (Paddy)", "Maize (Corn)", "Pigeonpea (Tur)", "Chickpea (Bengal Gram)", "Groundnut", "Sunflower", "Soybean", "Sorghum (Jowar)"];
@@ -27,7 +28,9 @@ export default function MarketTickerBar({ initialDistrict = "Raichur" }) {
   const [tickerDistrict, setTickerDistrict] = useState(initialDistrict);
   const [tickerLoading, setTickerLoading] = useState(false);
   const [sellingAdvisory, setSellingAdvisory] = useState(null);
-  const [advisoryCrop, setAdvisoryCrop] = useState("Cotton");
+  const [advisoryCrop, setAdvisoryCrop] = useState(() => (
+    matchCropFromOptions(CROPS, getActiveCropName(), "Cotton")
+  ));
   const [advisoryLoading, setAdvisoryLoading] = useState(false);
 
   useEffect(() => {
