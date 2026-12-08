@@ -257,10 +257,16 @@ export function runFarmSimulation({
   sowingMonth = "June",
   district = "Raichur",
   state = "Karnataka",
-  liveMarketPrices = {}
+  liveMarketPrices = {},
+  priceShockPercent = 0,
+  yieldFactorPercent = 100
 } = {}) {
   const constants = loadSimulationConstants();
   const areaAcres = Math.max(0.01, Number(area) || 1);
+  const safePriceShock = Math.max(-60, Math.min(100, Number(priceShockPercent) || 0));
+  const safeYieldFactor = Math.max(40, Math.min(150, Number(yieldFactorPercent) || 100));
+  const priceMultiplier = Math.max(0.1, 1 + safePriceShock / 100);
+  const yieldMultiplier = safeYieldFactor / 100;
   const methodCfg = constants.irrigation_method_factors?.[irrigationMethod] || constants.irrigation_method_factors?.Drip;
   const monthCtx = constants.sowing_month_context?.[sowingMonth] || constants.sowing_month_context?.June;
 
@@ -268,7 +274,7 @@ export function runFarmSimulation({
     const cropName = String(opt.crop || "").trim();
     const key = resolveSupportedCropKey(cropName);
 
-    // 1. Yield benchmark from DES Karnataka + irrigation method factor
+    // 1. Yield benchmark from DES Karnataka + irrigation method factor + scenario yield multiplier
     const yieldStats = getDistrictCropYieldStatistics(district, cropName, areaAcres);
     const baseQtlPerAcre =
       Number(yieldStats?.benchmarkQtlPerAcre) ||
@@ -284,9 +290,9 @@ export function runFarmSimulation({
     const lowYieldFactor = Number(methodCfg.low ?? meanYieldFactor * 0.92);
     const highYieldFactor = Number(methodCfg.high ?? meanYieldFactor * 1.08);
 
-    const meanQtlPerAcre = +(baseQtlPerAcre * meanYieldFactor).toFixed(2);
-    const minQtlPerAcre = +(baseQtlPerAcre * lowYieldFactor * 0.85).toFixed(2);
-    const maxQtlPerAcre = +Math.min(popQtlPerAcre * 1.05, baseQtlPerAcre * highYieldFactor * 1.15).toFixed(2);
+    const meanQtlPerAcre = +(baseQtlPerAcre * meanYieldFactor * yieldMultiplier).toFixed(2);
+    const minQtlPerAcre = +(baseQtlPerAcre * lowYieldFactor * 0.85 * yieldMultiplier).toFixed(2);
+    const maxQtlPerAcre = +Math.min(popQtlPerAcre * 1.05 * Math.max(1, yieldMultiplier), baseQtlPerAcre * highYieldFactor * 1.15 * yieldMultiplier).toFixed(2);
 
     const totalMeanQtl = +(meanQtlPerAcre * areaAcres).toFixed(2);
     const totalMinQtl = +(minQtlPerAcre * areaAcres).toFixed(2);
@@ -298,22 +304,35 @@ export function runFarmSimulation({
     // 3. Disease risk (0-100)
     const diseaseRisk = computeDiseaseRiskScore(cropName, district, irrigationMethod, sowingMonth);
 
-    // 4. Price statistics (prefers live/MSP; falls back transparently to synthetic)
+    // 4. Price statistics (prefers farmer override > live/MSP > transparent synthetic fallback, adjusted by price shock)
     const liveOverride = liveMarketPrices[key] || null;
-    const expectedPrice = Number(opt.priceOverride) > 0
+    const rawOverridePrice = Number(opt.priceOverride);
+    const hasPriceOverride = Number.isFinite(rawOverridePrice) && rawOverridePrice > 0;
+    const baseExpectedPrice = hasPriceOverride
       ? {
-          meanPerQtl: Math.round(Number(opt.priceOverride)),
+          meanPerQtl: Math.round(rawOverridePrice * 100) / 100,
           stdPerQtl: 0,
-          minPerQtl: Math.round(Number(opt.priceOverride)),
-          maxPerQtl: Math.round(Number(opt.priceOverride)),
-          mspPerQtl: null,
+          minPerQtl: Math.round(rawOverridePrice * 100) / 100,
+          maxPerQtl: Math.round(rawOverridePrice * 100) / 100,
+          mspPerQtl: computeCropPriceStats(cropName, district, liveOverride)?.mspPerQtl || null,
           sampleCount: 1,
           price_source: "user_override",
           confidence: "cited",
           source: "live_api",
-          provenanceNote: "Farmer input price override"
+          provenanceNote: `Farmer price override (₹${Math.round(rawOverridePrice)}/Qtl)`
         }
       : computeCropPriceStats(cropName, district, liveOverride);
+
+    const expectedPrice = safePriceShock === 0
+      ? baseExpectedPrice
+      : {
+          ...baseExpectedPrice,
+          baseMeanPerQtl: baseExpectedPrice.meanPerQtl,
+          meanPerQtl: Math.round(baseExpectedPrice.meanPerQtl * priceMultiplier),
+          minPerQtl: Math.round((baseExpectedPrice.minPerQtl || baseExpectedPrice.meanPerQtl) * priceMultiplier),
+          maxPerQtl: Math.round((baseExpectedPrice.maxPerQtl || baseExpectedPrice.meanPerQtl) * priceMultiplier),
+          shockAppliedPercent: safePriceShock
+        };
 
     const effectivePrice = expectedPrice.meanPerQtl;
     const lowPrice = expectedPrice.minPerQtl || effectivePrice;
@@ -356,6 +375,27 @@ export function runFarmSimulation({
     const roiLow = highTotalCost > 0 ? +(((profitLow / highTotalCost) * 100).toFixed(1)) : 0;
     const roiHigh = lowTotalCost > 0 ? +(((profitHigh / lowTotalCost) * 100).toFixed(1)) : 0;
 
+    // 6. Advanced Financial & Agronomic Decision Analytics
+    const breakEvenPricePerQtl = totalMeanQtl > 0 ? Math.round(totalCost / totalMeanQtl) : null;
+    const breakEvenYieldQtlPerAcre = effectivePrice > 0 ? +(baseCostPerAcre / effectivePrice).toFixed(2) : null;
+    const marginOfSafetyPercent = expectedRevenue > 0 ? +(((expectedProfit / expectedRevenue) * 100).toFixed(1)) : 0;
+    const profitPerAcre = Math.round(expectedProfit / areaAcres);
+    const profitPerMmWater = waterNeed.cropEtcMm > 0 ? +(expectedProfit / waterNeed.cropEtcMm).toFixed(1) : 0;
+    const crash20Profit = Math.round(totalMeanQtl * effectivePrice * 0.8) - totalCost;
+    const rally20Profit = Math.round(totalMeanQtl * effectivePrice * 1.2) - totalCost;
+    const riskAdjustedScore = Math.max(
+      5,
+      Math.min(
+        99,
+        Math.round(
+          Math.max(0, Math.min(45, (roiPercent / 200) * 45)) +
+          Math.max(0, Math.min(25, (marginOfSafetyPercent / 65) * 25)) +
+          (100 - diseaseRisk.score) * 0.18 +
+          Math.max(0, Math.min(12, 12 - (waterNeed.cropEtcMm / 1300) * 12))
+        )
+      )
+    );
+
     return {
       crop: cropName,
       cropKey: key,
@@ -390,6 +430,19 @@ export function runFarmSimulation({
       expectedProfitRange: { low: profitLow, mid: expectedProfit, high: profitHigh },
       roiPercent,
       roiRange: { low: roiLow, mid: roiPercent, high: roiHigh },
+      analytics: {
+        breakEvenPricePerQtl,
+        breakEvenYieldQtlPerAcre,
+        marginOfSafetyPercent,
+        profitPerAcre,
+        profitPerMmWater,
+        priceSensitivity: {
+          crash20Profit,
+          baseProfit: expectedProfit,
+          rally20Profit
+        },
+        riskAdjustedScore
+      },
       provenance: {
         priceSource: expectedPrice.price_source,
         priceConfidence: expectedPrice.confidence,
@@ -408,10 +461,15 @@ export function runFarmSimulation({
   const bestByProfit = results.slice().sort((a, b) => b.expectedProfit - a.expectedProfit)[0]?.crop || null;
   const bestByLowestWater = results.slice().sort((a, b) => a.waterNeed.cropEtcMm - b.waterNeed.cropEtcMm)[0]?.crop || null;
   const bestByLowestRisk = results.slice().sort((a, b) => a.diseaseRisk.score - b.diseaseRisk.score)[0]?.crop || null;
+  const bestByWaterProductivity = results.slice().sort((a, b) => (b.analytics?.profitPerMmWater ?? 0) - (a.analytics?.profitPerMmWater ?? 0))[0]?.crop || null;
+  const bestByRiskAdjusted = results.slice().sort((a, b) => (b.analytics?.riskAdjustedScore ?? 0) - (a.analytics?.riskAdjustedScore ?? 0))[0]?.crop || null;
 
   const hasSyntheticPrice = results.some((r) => r.expectedPrice.price_source === "synthetic");
   const hasLivePrice = results.some((r) => r.expectedPrice.price_source === "live_api");
-  const priceSource = hasSyntheticPrice ? "synthetic" : (hasLivePrice ? "live_api" : "official_msp");
+  const hasUserOverridePrice = results.some((r) => r.expectedPrice.price_source === "user_override");
+  const priceSource = hasSyntheticPrice
+    ? "synthetic"
+    : (hasLivePrice ? "live_api" : (hasUserOverridePrice ? "user_override" : "official_msp"));
   const priceWarning = hasSyntheticPrice
     ? "Synthetic price warning: official MSP or live mandi rates were unavailable for at least one crop, so synthetic prices from data/government/market/apmc_market_prices_karnataka_10k.csv are used. Verify local APMC rates before planting."
     : null;
@@ -434,13 +492,17 @@ export function runFarmSimulation({
       sowingMonth,
       season: monthCtx.season,
       district,
-      state
+      state,
+      priceShockPercent: safePriceShock,
+      yieldFactorPercent: safeYieldFactor
     },
     results,
     highlights: {
       bestByProfit,
       bestByLowestWater,
-      bestByLowestRisk
+      bestByLowestRisk,
+      bestByWaterProductivity,
+      bestByRiskAdjusted
     },
     assumptions: [
       `Yield baseline is sourced from DES Karnataka historical district statistics (${district}) scaled by irrigation method factor (${methodCfg.value}x [${methodCfg.low}–${methodCfg.high}x] for ${irrigationMethod}, source: ${methodCfg.source}, confidence: ${methodCfg.confidence}).`,

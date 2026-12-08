@@ -732,4 +732,62 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
 
     localStorage.removeItem("agrisaarthi_active_crop");
   });
+
+  it("allows arbitrary price overrides, stress-test shocks, and renders What-If break-even analytics cleanly", async () => {
+    const user = userEvent.setup();
+    const capturedBodies = [];
+    server.use(
+      http.post(/\/api\/simulate/, async ({ request }) => {
+        const body = await request.json();
+        capturedBodies.push(body);
+        const shockFactor = 1 + (Number(body.priceShockPercent) || 0) / 100;
+        const firstOpt = body.options?.[0] || {};
+        const price = Math.round((Number(firstOpt.priceOverride) || 7450) * shockFactor);
+        return HttpResponse.json({
+          success: true,
+          source: "official_dataset",
+          inputs: { areaAcres: body.area || 5, irrigationMethod: body.irrigationMethod || "Drip", sowingMonth: body.sowingMonth || "June", district: body.district || "Raichur" },
+          assumptions: ["Custom farmer rate applied cleanly."],
+          highlights: { bestByProfit: firstOpt.crop || "Cotton", bestByLowestWater: "Chickpea", bestByLowestRisk: "Chickpea", bestByWaterProductivity: firstOpt.crop || "Cotton", bestByRiskAdjusted: firstOpt.crop || "Cotton" },
+          results: [
+            {
+              crop: firstOpt.crop || "Cotton",
+              expectedYield: { totalMeanQtl: 40, totalMinQtl: 34, totalMaxQtl: 46 },
+              waterNeed: { cropEtcMm: 690, grossIrrigationMm: 767 },
+              diseaseRisk: { score: 35, level: "Low", drivers: ["Drip lowers humidity"] },
+              expectedPrice: { meanPerQtl: price, stdPerQtl: 0, baseMeanPerQtl: Number(firstOpt.priceOverride) || 7450, price_source: firstOpt.priceOverride ? "user_override" : "official_msp", provenanceNote: firstOpt.priceOverride ? `Farmer price override` : "Official MSP" },
+              costOfCultivation: { total: 100000, confidence: "cited" },
+              expectedRevenue: 40 * price,
+              expectedProfit: 40 * price - 100000,
+              roiPercent: +(((40 * price - 100000) / 100000) * 100).toFixed(1)
+            }
+          ]
+        });
+      })
+    );
+
+    const { container } = renderWithProviders(<WhatIfSimulator farm={sampleFarm} />);
+    await waitFor(() => {
+      expect(screen.getByText(/Why & How to Use What-If Farm Simulator/i)).toBeInTheDocument();
+    });
+
+    const priceInputs = screen.getAllByLabelText(/Market price override/i);
+    await user.clear(priceInputs[0]);
+    await user.type(priceInputs[0], "2845");
+    await user.click(screen.getByRole("button", { name: /Run Simulation/i }));
+
+    await waitFor(() => {
+      expect(capturedBodies.some((b) => b.options?.[0]?.priceOverride === 2845)).toBe(true);
+    });
+    expect(screen.getByRole("rowheader", { name: /Break-even threshold/i })).toBeInTheDocument();
+    expect(screen.getByText(/Decision Summary:/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /-20% Price Crash/i }));
+    await waitFor(() => {
+      expect(capturedBodies.some((b) => b.priceShockPercent === -20)).toBe(true);
+    });
+
+    const results = await axe(container);
+    expect(results.violations).toHaveLength(0);
+  });
 });

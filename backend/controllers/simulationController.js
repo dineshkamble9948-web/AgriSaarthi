@@ -31,7 +31,15 @@ const simulationSchema = z.object({
     ])
     .default("June"),
   district: z.string().trim().max(100).optional(),
-  state: z.string().trim().max(100).optional()
+  state: z.string().trim().max(100).optional(),
+  priceShockPercent: z.preprocess(
+    (val) => (val === "" || val === undefined || val === null ? 0 : Number(val)),
+    z.number().min(-60).max(100).default(0)
+  ),
+  yieldFactorPercent: z.preprocess(
+    (val) => (val === "" || val === undefined || val === null ? 100 : Number(val)),
+    z.number().min(40).max(150).default(100)
+  )
 });
 
 export const simulateFarm = (req, res) => {
@@ -43,7 +51,7 @@ export const simulateFarm = (req, res) => {
     });
   }
 
-  const { options, area, irrigationMethod, sowingMonth, district, state } = parsed.data;
+  const { options, area, irrigationMethod, sowingMonth, district, state, priceShockPercent, yieldFactorPercent } = parsed.data;
   try {
     const output = runFarmSimulation({
       options,
@@ -51,7 +59,9 @@ export const simulateFarm = (req, res) => {
       irrigationMethod,
       sowingMonth,
       district: district || req.user?.district || "Raichur",
-      state: state || req.user?.state || "Karnataka"
+      state: state || req.user?.state || "Karnataka",
+      priceShockPercent,
+      yieldFactorPercent
     });
 
     return res.status(200).json(output);

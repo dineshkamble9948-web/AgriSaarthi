@@ -148,3 +148,36 @@ test("Phase 3 Simulator Controller: validates constraints (>3 options or invalid
   assert.equal(validRes.statusCode, 200);
   assert.equal(validRes.body.results.length, 2);
 });
+
+test("Phase 3 What-If Simulator: supports arbitrary priceOverride, stress shocks, and returns break-even analytics", () => {
+  const res = createResponse();
+  simulateFarm({
+    body: {
+      options: [
+        { crop: "Rice", priceOverride: 2875.5, costPerAcre: 24550 },
+        { crop: "Chickpea", priceOverride: 6125 }
+      ],
+      area: 2,
+      irrigationMethod: "Drip",
+      sowingMonth: "June",
+      district: "Raichur",
+      priceShockPercent: -20,
+      yieldFactorPercent: 90
+    }
+  }, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.results.length, 2);
+  const [rice] = res.body.results;
+  assert.equal(rice.expectedPrice.price_source, "user_override");
+  assert.equal(rice.expectedPrice.baseMeanPerQtl, 2875.5);
+  assert.equal(rice.expectedPrice.meanPerQtl, Math.round(2875.5 * 0.8));
+  assert.equal(rice.costOfCultivation.perAcre, 24550);
+  assert.ok(rice.analytics.breakEvenPricePerQtl > 0);
+  assert.ok(rice.analytics.breakEvenYieldQtlPerAcre > 0);
+  assert.ok(typeof rice.analytics.marginOfSafetyPercent === "number");
+  assert.ok(typeof rice.analytics.profitPerMmWater === "number");
+  assert.ok(rice.analytics.riskAdjustedScore >= 5 && rice.analytics.riskAdjustedScore <= 99);
+  assert.ok(res.body.highlights.bestByWaterProductivity);
+  assert.ok(res.body.highlights.bestByRiskAdjusted);
+});
