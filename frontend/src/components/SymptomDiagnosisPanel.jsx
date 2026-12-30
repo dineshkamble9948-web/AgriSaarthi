@@ -47,15 +47,17 @@ export default function SymptomDiagnosisPanel({
             Crop
             <select value={crop} onChange={(e) => setCrop(e.target.value)}>
               <option value="Rice">Rice (Paddy)</option>
-              <option value="Cotton">Bt Cotton</option>
-              <option value="Corn (Maize)">Corn (Maize)</option>
+              <option value="Cotton">Cotton</option>
+              <option value="Maize">Maize (Corn)</option>
               <option value="Tomato">Tomato</option>
               <option value="Potato">Potato</option>
+              <option value="Chilli">Chilli</option>
+              <option value="Wheat">Wheat</option>
               <option value="Chickpea">Chickpea (Bengal Gram)</option>
               <option value="Pigeonpea">Pigeonpea (Tur)</option>
               <option value="Sugarcane">Sugarcane</option>
-              <option value="Wheat">Wheat</option>
               <option value="Onion">Onion</option>
+              <option value="Other">Other / All Crops</option>
             </select>
           </label>
           <label>
@@ -134,12 +136,32 @@ export default function SymptomDiagnosisPanel({
                     Pathogen: {item.scientific_name} ({item.type})
                   </p>
                 )}
+                {Array.isArray(item.matched_keywords) && item.matched_keywords.length > 0 && (
+                  <p style={{ margin: "0 0 6px 0", fontSize: "11.5px", color: "#15803d", fontWeight: 600 }}>
+                    Matched cues: {item.matched_keywords.join(", ")}
+                  </p>
+                )}
                 <p style={{ margin: "0 0 8px 0", fontSize: "12px", color: "#334155" }}>
                   <strong>Symptoms: </strong>{Array.isArray(item.symptoms) ? item.symptoms.join("; ") : item.symptoms}
                 </p>
+                {item.cultural_management && (
+                  <p style={{ margin: "0 0 6px 0", fontSize: "12px", color: "#334155" }}>
+                    <strong>1. Cultural: </strong>{item.cultural_management}
+                  </p>
+                )}
+                {item.biological_control && (
+                  <p style={{ margin: "0 0 6px 0", fontSize: "12px", color: "#334155" }}>
+                    <strong>2. Biological: </strong>{item.biological_control}
+                  </p>
+                )}
                 <div style={{ background: "#fff7ed", padding: "8px 12px", borderRadius: "6px", border: "1px solid #fed7aa", fontSize: "12px", color: "#7c2d12" }}>
-                  <strong>CIBRC Chemical Control: </strong>{item.chemical_control}
+                  <strong>3. CIBRC Chemical Control: </strong>{item.chemical_control}
                 </div>
+                {item.official_source && (
+                  <p style={{ margin: "6px 0 0 0", fontSize: "11px", color: "#64748b" }}>
+                    Source: {item.official_source}
+                  </p>
+                )}
               </div>
             ))}
           </div>

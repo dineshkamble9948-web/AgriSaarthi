@@ -10,6 +10,7 @@ import {
 import {
   diagnoseCropDiseaseAccurate,
   diagnoseBySymptoms,
+  getCropPathologyReference,
   ICAR_CROP_PATHOLOGY_MATRIX
 } from "../services/governmentDiseaseDiagnosisService.js";
 import { getMlServiceHeaders } from "./cropRecommendationController.js";
@@ -56,6 +57,78 @@ const ICAR_DISEASE_ADVISORY = {
     biologicalControl: "Foliar spray with Bacillus subtilis @ 5g/L.",
     chemicalControl: "Spray Mancozeb 75% WP @ 2.5 g/L or Azoxystrobin + Difenoconazole @ 1 ml/L.",
     officialSource: "ICAR-IIMR (Indian Institute of Maize Research)"
+  },
+  "Powdery Mildew": {
+    pathogen: "Erysiphe / Podosphaera / Oidium spp.",
+    symptoms: ["White talcum-like powdery fungal growth on upper leaf surfaces", "Curling and premature yellowing of foliage"],
+    culturalManagement: "Improve plant spacing and air circulation; avoid excess nitrogen and evening overhead irrigation.",
+    biologicalControl: "Spray wettable Sulphur 80% WP @ 2 g/L or Neem oil (1500 ppm) @ 4 ml/L.",
+    chemicalControl: "Spray Hexaconazole 5% EC @ 1 ml/L or Penconazole 10% EC @ 0.5 ml/L or Azoxystrobin 23% SC @ 1 ml/L.",
+    officialSource: "ICAR-IIHR & CIBRC Approved Fungicides Bulletin"
+  },
+  "Leaf Mold": {
+    pathogen: "Passalora fulva (Cladosporium fulvum)",
+    symptoms: ["Pale green/yellowish spots on upper leaf surface", "Olive-green to velvety purple mold on leaf underside"],
+    culturalManagement: "Prune lower leaves for aeration; reduce greenhouse/canopy humidity.",
+    biologicalControl: "Foliar spray with Trichoderma harzianum @ 5 g/L.",
+    chemicalControl: "Spray Chlorothalonil 75% WP @ 2 g/L or Azoxystrobin 23% SC @ 1 ml/L.",
+    officialSource: "ICAR-IIHR Horticultural Pathology Division"
+  },
+  "Septoria Leaf Spot": {
+    pathogen: "Septoria lycopersici",
+    symptoms: ["Numerous small circular spots with grey-white centers and dark brown borders on lower leaves"],
+    culturalManagement: "Remove and burn lower infected leaves; stake plants; avoid splashing water onto lower foliage.",
+    biologicalControl: "Prophylactic spray of Pseudomonas fluorescens @ 10 g/L.",
+    chemicalControl: "Spray Mancozeb 75% WP @ 2.5 g/L or Copper Oxychloride 50% WP @ 2.5 g/L.",
+    officialSource: "ICAR-IIHR & CIBRC"
+  },
+  "Target Spot": {
+    pathogen: "Corynespora cassiicola",
+    symptoms: ["Pinpoint necrotic spots enlarging with concentric rings and yellow margins"],
+    culturalManagement: "Remove lower senescing leaves; rotate crops for 2 seasons.",
+    biologicalControl: "Spray Trichoderma viride @ 5 g/L.",
+    chemicalControl: "Spray Azoxystrobin 23% SC @ 1 ml/L or Difenoconazole 25% EC @ 0.5 ml/L.",
+    officialSource: "ICAR-IIHR & CIBRC"
+  },
+  "Spider Mites": {
+    pathogen: "Tetranychus urticae (Two-spotted Spider Mite)",
+    symptoms: ["Fine yellow stippling on upper leaf surface", "Silky webbing on undersides during hot, dry weather"],
+    culturalManagement: "Avoid water stress; conserve predatory mites; wash foliage with water jets.",
+    biologicalControl: "Spray Neem oil 1500 ppm @ 4 ml/L or Verticillium lecanii @ 5 g/L.",
+    chemicalControl: "Spray Spiromesifen 22.9% SC @ 1 ml/L or Abamectin 1.9% EC @ 0.75 ml/L or Fenpyroximate 5% EC @ 1 ml/L.",
+    officialSource: "ICAR-NBAIR & CIBRC Miticide Recommendations"
+  },
+  "Mosaic Virus": {
+    pathogen: "Tobamovirus / Cucumovirus (Sap / Aphid / Tool transmitted)",
+    symptoms: ["Light and dark green mottled mosaic pattern on leaves", "Distortion, fern-leaf narrowing, and stunted growth"],
+    culturalManagement: "Uproot and destroy infected plants; wash hands/tools with soap or skim milk; control aphids.",
+    biologicalControl: "Spray Neem oil 1500 ppm @ 3-4 ml/L for vector deterrence.",
+    chemicalControl: "No direct viricide; manage aphid/thrips vectors with Imidacloprid 17.8% SL @ 0.4 ml/L.",
+    officialSource: "ICAR-IIHR Virus Management Guidelines"
+  },
+  "Northern Leaf Blight": {
+    pathogen: "Exserohilum turcicum",
+    symptoms: ["Long cigar-shaped greyish-green to tan necrotic lesions (2.5-15 cm) along leaves"],
+    culturalManagement: "Grow tolerant maize hybrids; incorporate infected crop residue deeply after harvest.",
+    biologicalControl: "Foliar application of Trichoderma harzianum @ 5 g/L.",
+    chemicalControl: "Spray Mancozeb 75% WP @ 2.5 g/L or Azoxystrobin 18.2% + Difenoconazole 11.4% SC @ 1 ml/L.",
+    officialSource: "ICAR-IIMR Maize Pathology Advisory"
+  },
+  "Gray Leaf Spot": {
+    pathogen: "Cercospora zeae-maydis",
+    symptoms: ["Rectangular, blocky tan-to-grey lesions strictly bounded by parallel leaf veins"],
+    culturalManagement: "Practice 2-year crop rotation with pulses; plow under maize stover.",
+    biologicalControl: "Foliar spray of Bacillus subtilis @ 5 g/L.",
+    chemicalControl: "Spray Azoxystrobin 23% SC @ 1 ml/L or Propiconazole 25% EC @ 1 ml/L.",
+    officialSource: "ICAR-IIMR & CIBRC"
+  },
+  "Healthy": {
+    pathogen: "No pathogen detected",
+    symptoms: ["Uniform green foliage without visible fungal, bacterial, or viral lesions"],
+    culturalManagement: "Continue balanced nutrition, proper spacing, and regular weekly scouting.",
+    biologicalControl: "Maintain soil biological health with FYM/compost and Trichoderma/Pseudomonas soil enrichment.",
+    chemicalControl: "No chemical pesticide or fungicide spray required.",
+    officialSource: "ICAR Integrated Pest & Disease Management Standards"
   }
 };
 
@@ -125,22 +198,26 @@ const supportedCrops = new Set([
   "Apple",
   "Blueberry",
   "Cherry",
+  "Chickpea",
   "Chilli",
   "Corn",
   "Corn (Maize)",
   "Cotton",
   "Grape",
   "Maize",
+  "Onion",
   "Orange",
   "Other",
   "Peach",
   "Pepper, Bell",
+  "Pigeonpea",
   "Potato",
   "Raspberry",
   "Rice",
   "Soybean",
   "Squash",
   "Strawberry",
+  "Sugarcane",
   "Tomato",
   "Wheat"
 ]);
@@ -237,7 +314,7 @@ export const analyzeDisease = async (req, res) => {
     if (crop) formData.append("crop", crop);
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    const timeout = setTimeout(() => controller.abort(), 45000);
 
     const mlResponse = await fetch(`${mlApiUrl}/predict-disease`, {
       method: "POST",
@@ -249,6 +326,8 @@ export const analyzeDisease = async (req, res) => {
 
     if (mlResponse.ok) {
       mlData = await mlResponse.json();
+    } else {
+      logger.warn({ status: mlResponse.status }, "MobileNetV2 ML service returned non-OK HTTP status");
     }
   } catch (mlErr) {
     logger.warn({ err: mlErr.message }, "MobileNetV2 ML service call did not succeed, checking fallback");
@@ -323,6 +402,7 @@ export const analyzeDisease = async (req, res) => {
         results: [],
         symptoms: pred.symptoms || [],
         recommendation: pred.recommendation || warning,
+        cropPathologyReference: resolvedMode === "non_leaf" ? [] : getCropPathologyReference(crop),
         ...(report ? { report } : {})
       });
     }
@@ -376,11 +456,44 @@ export const analyzeDisease = async (req, res) => {
     try {
       const identification = await identifyDisease({ file: req.file, apiKey: plantNetApiKey });
       const results = identification.results;
+      const topMatch = results[0] || null;
+      const topDiseaseLabel = topMatch?.description || topMatch?.name || "";
+      const topScore = Number(topMatch?.score || 0);
+      const icarAdvisory = topDiseaseLabel ? getVerifiedAdvisory(topDiseaseLabel) : null;
+      const normalizedPrediction = topMatch
+        ? {
+            mode: "model",
+            is_diagnosis: true,
+            prediction: topDiseaseLabel,
+            crop,
+            is_healthy: topDiseaseLabel.toLowerCase().includes("healthy"),
+            confidence: topScore,
+            confidence_percent: Math.round(topScore * 100),
+            symptoms: icarAdvisory?.symptoms || [],
+            recommendation: icarAdvisory
+              ? `${icarAdvisory.culturalManagement} ${icarAdvisory.chemicalControl}`
+              : "Consult local RSK officer for field verification.",
+            model_architecture: "Pl@ntNet Diseases API"
+          }
+        : {
+            mode: "uncertain",
+            is_diagnosis: false,
+            prediction: null,
+            crop,
+            confidence: null,
+            confidence_percent: null,
+            warning: "Pl@ntNet did not identify a clear disease match. Try a closer leaf image or use the Symptom Matrix.",
+            model_architecture: "Pl@ntNet Diseases API"
+          };
+
       const report = createDiseaseReport(req.user.id, {
         fileName: req.file.originalname,
         fileType: req.file.mimetype,
         crop,
         provider: "Pl@ntNet",
+        mode: normalizedPrediction.mode,
+        is_diagnosis: normalizedPrediction.is_diagnosis,
+        prediction: normalizedPrediction,
         results,
         language: identification.language || "en",
         success: true,
@@ -389,13 +502,18 @@ export const analyzeDisease = async (req, res) => {
 
       return res.status(200).json({
         success: true,
+        mode: normalizedPrediction.mode,
+        is_diagnosis: normalizedPrediction.is_diagnosis,
         source: "live_api",
         provider: "Pl@ntNet",
         message: results.length
           ? "Possible disease matches returned by Pl@ntNet."
           : "Pl@ntNet did not identify a disease match.",
         crop,
+        prediction: normalizedPrediction,
+        ...(icarAdvisory ? { verifiedIcarAdvisory: icarAdvisory } : {}),
         results,
+        cropPathologyReference: getCropPathologyReference(crop),
         language: identification.language || "en",
         version: identification.version || null,
         remainingIdentificationRequests: identification.remainingIdentificationRequests ?? null,
@@ -507,6 +625,7 @@ export const diagnoseGovernmentDisease = async (req, res) => {
     crop,
     prediction: safePrediction,
     results: [],
+    cropPathologyReference: getCropPathologyReference(crop),
     advisory_disclaimer: warning,
     report
   });

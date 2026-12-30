@@ -343,6 +343,40 @@ export const ICAR_CROP_PATHOLOGY_MATRIX = {
       trigger_keywords: ["yellow rust", "stripe", "pustule", "wheat", "linear"]
     }
   ],
+  "chilli": [
+    {
+      name: "Chilli Leaf Curl (Murda Complex — Thrips & Mites / ChiLCV)",
+      scientific_name: "Capsicum / Chilli Leaf Curl Virus & Scirtothrips dorsalis / Polyphagotarsonemus latus",
+      type: "Viral / Sucking Pest",
+      severity_default: "Severe",
+      symptoms: [
+        "Upward boat-shaped curling (thrips) or downward cupping (mites) with elongated petioles",
+        "Bronzing on leaf underside, stunted bushy growth, and flower/bud shedding",
+        "Small deformed fruits with reduced marketability"
+      ],
+      cultural_management: "Install 15 blue/yellow sticky traps per acre; plant 2 border rows of maize/sorghum; raise seedlings under 40-mesh insect-proof net.",
+      biological_control: "Spray Neem oil 1500 ppm @ 4 ml/L or Lecanicillium lecanii @ 5 g/L at early pest appearance.",
+      chemical_control: "Rotate Fipronil 5% SC @ 1.5 ml/L (for thrips) with Spiromesifen 22.9% SC @ 1 ml/L or Propergite 57% EC @ 2 ml/L (for mites).",
+      official_source: "ICAR-IIHR Bengaluru & UAS Raichur Chilli IPM Protocol",
+      trigger_keywords: ["curl", "cupping", "murda", "thrips", "mite", "chilli", "pepper", "yellowing"]
+    },
+    {
+      name: "Die-back & Anthracnose / Fruit Rot (Colletotrichum capsici)",
+      scientific_name: "Colletotrichum truncatum (syn. C. capsici)",
+      type: "Fungal",
+      severity_default: "Severe",
+      symptoms: [
+        "Necrosis of tender twigs from tip downwards (die-back) turning greyish-white with black acervuli dots",
+        "Circular sunken water-soaked lesions on ripe fruits with concentric black spore rings",
+        "Premature fruit drop and severe post-harvest rot"
+      ],
+      cultural_management: "Use disease-free seeds; collect and burn infected twigs/fruits; avoid excess nitrogen and ensure proper drainage.",
+      biological_control: "Seed treatment with Trichoderma viride @ 4 g/kg + foliar spray of Pseudomonas fluorescens @ 10 g/L.",
+      chemical_control: "Spray Azoxystrobin 23% SC @ 1 ml/L or Difenoconazole 25% EC @ 0.5 ml/L or Copper Oxychloride 50% WP @ 2.5 g/L.",
+      official_source: "ICAR-IIVR Varanasi & CIBRC Approved Chilli Fungicides",
+      trigger_keywords: ["anthracnose", "fruit rot", "die back", "concentric", "sunken", "black dots", "chilli"]
+    }
+  ],
   "onion": [
     {
       name: "Purple Blotch (Alternaria porri)",
@@ -539,16 +573,18 @@ export function diagnoseCropDiseaseAccurate({ crop = "Rice", buffer = null, dist
   };
 }
 
-/**
- * Symptom-Based Government Diagnostic Engine
- * Matches farmer-selected field symptoms against ICAR/CIBRC records.
- */
-export function diagnoseBySymptoms({ crop = "", symptoms = [], plantPart = "Leaf", district = "Raichur" }) {
-  const normCrop = crop.toLowerCase().trim();
-  const searchTerms = symptoms.map(s => s.toLowerCase());
+const SYMPTOM_STOPWORDS = new Set([
+  "with", "from", "and", "the", "for", "into", "near", "both", "that", "this", "like",
+  "leaves", "leaf", "plant", "plants", "crop", "crops", "spots", "spot", "dark", "small", "large"
+]);
 
-  let candidates = ICAR_CROP_PATHOLOGY_MATRIX[normCrop] || [];
-  if (!candidates.length) {
+export function getCropPathologyReference(crop = "") {
+  const normCrop = String(crop || "").toLowerCase().trim();
+  if (!normCrop || normCrop === "other" || normCrop === "all") {
+    return Object.values(ICAR_CROP_PATHOLOGY_MATRIX).flat().slice(0, 6);
+  }
+  let candidates = ICAR_CROP_PATHOLOGY_MATRIX[normCrop];
+  if (!candidates) {
     for (const [k, v] of Object.entries(ICAR_CROP_PATHOLOGY_MATRIX)) {
       if (normCrop.includes(k) || k.includes(normCrop)) {
         candidates = v;
@@ -556,37 +592,86 @@ export function diagnoseBySymptoms({ crop = "", symptoms = [], plantPart = "Leaf
       }
     }
   }
+  return Array.isArray(candidates) ? candidates : [];
+}
 
-  // If crop is empty, check all crops
+/**
+ * Symptom-Based Government Diagnostic Engine
+ * Matches farmer-selected field symptoms against ICAR/CIBRC records.
+ */
+export function diagnoseBySymptoms({ crop = "", symptoms = [], plantPart = "Leaf", district = "Raichur" }) {
+  const normCrop = String(crop || "").toLowerCase().trim();
+  const searchTerms = symptoms.map((s) => String(s || "").toLowerCase().trim()).filter(Boolean);
+  const partTokens = String(plantPart || "").toLowerCase().split(/[\s/]+/).filter((w) => w.length >= 3);
+
+  let candidates = [];
+  if (normCrop && normCrop !== "other" && normCrop !== "all") {
+    candidates = ICAR_CROP_PATHOLOGY_MATRIX[normCrop] || [];
+    if (!candidates.length) {
+      for (const [k, v] of Object.entries(ICAR_CROP_PATHOLOGY_MATRIX)) {
+        if (normCrop.includes(k) || k.includes(normCrop)) {
+          candidates = v;
+          break;
+        }
+      }
+    }
+  }
+
+  // If crop is "Other", empty, or unmapped, search all ICAR crop pathology records
   if (!candidates.length) {
     candidates = Object.values(ICAR_CROP_PATHOLOGY_MATRIX).flat();
   }
 
-  // Score candidates by symptom trigger matches
-  const scored = candidates.map(cand => {
-    let matchCount = 0;
-    const combinedText = `${cand.name} ${cand.symptoms.join(" ")} ${(cand.trigger_keywords || []).join(" ")}`.toLowerCase();
-    
-    searchTerms.forEach(term => {
-      if (combinedText.includes(term)) matchCount += 2;
-    });
+  // Extract meaningful tokens from each symptom phrase so UI chips match ICAR symptom text cleanly
+  const termTokenGroups = searchTerms.map((phrase) => ({
+    phrase,
+    tokens: phrase
+      .split(/[^a-z0-9]+/i)
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 4 && !SYMPTOM_STOPWORDS.has(t))
+  }));
 
-    const confidence = Math.min(96, Math.max(45, 60 + matchCount * 12));
+  const scored = candidates.map((cand) => {
+    let matchCount = 0;
+    const matchedTerms = [];
+    const combinedText = `${cand.name} ${cand.type} ${cand.symptoms.join(" ")} ${(cand.trigger_keywords || []).join(" ")}`.toLowerCase();
+
+    for (const group of termTokenGroups) {
+      if (combinedText.includes(group.phrase)) {
+        matchCount += 4;
+        matchedTerms.push(group.phrase);
+        continue;
+      }
+      const tokenHits = group.tokens.filter((tok) => combinedText.includes(tok));
+      if (tokenHits.length > 0) {
+        matchCount += Math.min(3, tokenHits.length * 1.5);
+        matchedTerms.push(...tokenHits);
+      }
+    }
+
+    // Small plant-part alignment boost (e.g. Boll/Pod/Fruit, Stem/Sheath/Whorl, Collar/Root)
+    const partMatched = partTokens.some((pt) => combinedText.includes(pt));
+    if (partMatched) matchCount += 0.5;
+
+    const effectiveHits = Math.max(0, Math.round(matchCount * 10) / 10);
+    const confidence = Math.min(96, Math.max(38, Math.round(42 + effectiveHits * 11)));
 
     return {
       ...cand,
-      match_score: matchCount,
+      district,
+      match_score: effectiveHits,
+      matched_keywords: [...new Set(matchedTerms)].slice(0, 5),
       confidence_percent: confidence,
       confidence: confidence / 100
     };
   });
 
-  scored.sort((a, b) => b.match_score - a.match_score);
+  scored.sort((a, b) => b.match_score - a.match_score || b.confidence_percent - a.confidence_percent);
 
   return {
     success: true,
     total_checked: candidates.length,
-    matched_count: scored.length,
+    matched_count: scored.filter((item) => item.match_score > 0).length || scored.length,
     matches: scored.slice(0, 5),
     source: "ICAR National Integrated Pest & Disease Management Protocols / CIBRC Standards"
   };

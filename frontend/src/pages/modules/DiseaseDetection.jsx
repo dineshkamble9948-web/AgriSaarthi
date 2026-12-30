@@ -9,7 +9,20 @@ import { useLanguage } from "../../utils/LanguageContext";
 import { getActiveCropName, hasExplicitActiveCrop, matchCropFromOptions } from "../../utils/activeCrop";
 import { getSavedModulePrefs, persistModuleChanges } from "../../utils/userPreferences";
 
-const DISEASE_CROPS = ["Rice", "Cotton", "Maize", "Tomato", "Potato", "Chilli", "Wheat", "Other"];
+const DISEASE_CROPS = [
+  "Rice",
+  "Cotton",
+  "Maize",
+  "Tomato",
+  "Potato",
+  "Chilli",
+  "Wheat",
+  "Chickpea",
+  "Pigeonpea",
+  "Sugarcane",
+  "Onion",
+  "Other"
+];
 
 export default function DiseaseDetection({ farm }) {
   const { tx } = useLanguage();
@@ -97,7 +110,8 @@ export default function DiseaseDetection({ farm }) {
 
     try {
       const response = await api.post("/disease/analyze", formData, {
-        headers: { "Content-Type": "multipart/form-data" }
+        headers: { "Content-Type": "multipart/form-data" },
+        timeout: 55000
       });
 
       setResult(response.data);
@@ -105,6 +119,27 @@ export default function DiseaseDetection({ farm }) {
         setHistory((prev) => [response.data.report, ...prev.filter((item) => item._id !== response.data.report._id)]);
       }
     } catch (requestError) {
+      const status = requestError?.response?.status;
+      const shouldFallbackToGov = !status || status >= 500;
+      if (shouldFallbackToGov) {
+        try {
+          const fallbackForm = new FormData();
+          fallbackForm.append("file", file);
+          fallbackForm.append("crop", crop);
+          fallbackForm.append("district", farm?.district || "Raichur");
+          const govResponse = await api.post("/disease/diagnose-government", fallbackForm, {
+            headers: { "Content-Type": "multipart/form-data" },
+            timeout: 20000
+          });
+          setResult(govResponse.data);
+          if (govResponse.data.report) {
+            setHistory((prev) => [govResponse.data.report, ...prev.filter((item) => item._id !== govResponse.data.report._id)]);
+          }
+          return;
+        } catch {
+          // fall through to show primary error
+        }
+      }
       setError(requestError.response?.data?.message || "Unable to complete disease diagnostic.");
       setResult(null);
     } finally {
@@ -200,11 +235,15 @@ export default function DiseaseDetection({ farm }) {
                 <select value={crop} onChange={(e) => setCrop(e.target.value)}>
                   <option value="Rice">Rice (Paddy)</option>
                   <option value="Cotton">Cotton</option>
-                  <option value="Maize">Maize</option>
+                  <option value="Maize">Maize (Corn)</option>
                   <option value="Tomato">Tomato</option>
                   <option value="Potato">Potato</option>
                   <option value="Chilli">Chilli</option>
                   <option value="Wheat">Wheat</option>
+                  <option value="Chickpea">Chickpea (Bengal Gram)</option>
+                  <option value="Pigeonpea">Pigeonpea (Tur)</option>
+                  <option value="Sugarcane">Sugarcane</option>
+                  <option value="Onion">Onion</option>
                   <option value="Other">Other</option>
                 </select>
               </label>
@@ -226,7 +265,7 @@ export default function DiseaseDetection({ farm }) {
               )}
 
               <button type="submit" className="primary-button" disabled={loading}>
-                {loading ? tx("Running Pathology Analysis...", "ವಿಶ್ಲೇಷಣೆ ನಡೆಯುತ್ತಿದೆ...", "रोग विश्लेषण चल रहा है...") : tx("Analyze Disease & Get Treatment", "ರೋಗ ಪರೀಕ್ಷಿಸಿ ಮತ್ತು ಚಿಕಿತ್ಸೆ ಪಡೆಯಿರಿ", "रोग जांचें और उपचार पाएं")}
+                {loading ? tx("Running Pathology Analysis (may take ~20s if AI wakes up)...", "ವಿಶ್ಲೇಷಣೆ ನಡೆಯುತ್ತಿದೆ...", "रोग विश्लेषण चल रहा है...") : tx("Analyze Disease & Get Treatment", "ರೋಗ ಪರೀಕ್ಷಿಸಿ ಮತ್ತು ಚಿಕಿತ್ಸೆ ಪಡೆಯಿರಿ", "रोग जांचें और उपचार पाएं")}
               </button>
             </form>
 
@@ -281,6 +320,21 @@ export default function DiseaseDetection({ farm }) {
                       </div>
                     )}
 
+                    {!isNonLeafMode && Array.isArray(result?.cropPathologyReference) && result.cropPathologyReference.length > 0 && (
+                      <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", padding: "12px", borderRadius: "8px", marginBottom: "10px" }}>
+                        <strong style={{ display: "block", fontSize: "12.5px", color: "#166534", marginBottom: "6px" }}>
+                          Common ICAR Pathologies to Visually Check for {crop}:
+                        </strong>
+                        <ul style={{ margin: "0 0 8px 18px", padding: 0, fontSize: "12px", color: "#1e293b" }}>
+                          {result.cropPathologyReference.slice(0, 3).map((ref) => (
+                            <li key={ref.name} style={{ marginBottom: "4px" }}>
+                              <strong>{ref.name}</strong> ({ref.type}) — {ref.symptoms?.[0]}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
                     <button
                       type="button"
                       className="secondary-button"
@@ -315,11 +369,36 @@ export default function DiseaseDetection({ farm }) {
                       </div>
                     )}
 
-                    {prediction.cultural_management && <p style={{ fontSize: "12px" }}><strong>1. Cultural:</strong> {prediction.cultural_management}</p>}
-                    {prediction.biological_control && <p style={{ fontSize: "12px" }}><strong>2. Biological:</strong> {prediction.biological_control}</p>}
-                    {prediction.chemical_control && <p style={{ fontSize: "12px" }}><strong>3. CIBRC Chemical:</strong> {prediction.chemical_control}</p>}
+                    {Array.isArray(prediction.symptoms || result?.symptoms) && (prediction.symptoms || result?.symptoms).length > 0 && (
+                      <p style={{ fontSize: "12px" }}>
+                        <strong>Observed Pattern:</strong> {(prediction.symptoms || result?.symptoms).join(" · ")}
+                      </p>
+                    )}
+
+                    {(prediction.cultural_management || result?.verifiedIcarAdvisory?.culturalManagement) && (
+                      <p style={{ fontSize: "12px" }}>
+                        <strong>1. Cultural:</strong> {prediction.cultural_management || result?.verifiedIcarAdvisory?.culturalManagement}
+                      </p>
+                    )}
+                    {(prediction.biological_control || result?.verifiedIcarAdvisory?.biologicalControl) && (
+                      <p style={{ fontSize: "12px" }}>
+                        <strong>2. Biological:</strong> {prediction.biological_control || result?.verifiedIcarAdvisory?.biologicalControl}
+                      </p>
+                    )}
+                    {(prediction.chemical_control || result?.verifiedIcarAdvisory?.chemicalControl) && (
+                      <p style={{ fontSize: "12px" }}>
+                        <strong>3. CIBRC Chemical:</strong> {prediction.chemical_control || result?.verifiedIcarAdvisory?.chemicalControl}
+                      </p>
+                    )}
                     {prediction.recommendation && !prediction.cultural_management && (
                       <p style={{ fontSize: "12px" }}><strong>Recommendation:</strong> {prediction.recommendation}</p>
+                    )}
+
+                    {Array.isArray(result?.results) && result.results.length > 1 && (
+                      <div style={{ marginTop: "8px", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px", fontSize: "11.5px", color: "#475569" }}>
+                        <strong>Top Model Matches: </strong>
+                        {result.results.slice(0, 3).map((m) => `${m.name} (${m.score_percent ?? Math.round((m.score || 0) * 100)}%)`).join(" · ")}
+                      </div>
                     )}
                   </div>
                 )

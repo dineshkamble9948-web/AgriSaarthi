@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analyzeDisease } from "../controllers/diseaseController.js";
+import { analyzeDisease, diagnoseGovernmentDisease } from "../controllers/diseaseController.js";
+import { diagnoseBySymptoms } from "../services/governmentDiseaseDiagnosisService.js";
 
 const VALID_PNG_BUFFER = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
@@ -177,4 +178,49 @@ test("analyzeDisease rejects non-leaf bottle images without fake diagnosis or co
   } finally {
     globalThis.fetch = prevFetch;
   }
+});
+
+test("diagnoseBySymptoms tokenizes UI symptom chips accurately for Rice and Chilli", () => {
+  const riceResult = diagnoseBySymptoms({
+    crop: "Rice",
+    symptoms: ["Spindle / diamond-shaped spots with grey center"],
+    plantPart: "Leaf",
+    district: "Raichur"
+  });
+  assert.equal(riceResult.success, true);
+  assert.ok(riceResult.matches.length >= 1);
+  assert.match(riceResult.matches[0].name, /Rice Blast/i);
+  assert.ok(riceResult.matches[0].match_score > 0);
+
+  const chilliResult = diagnoseBySymptoms({
+    crop: "Chilli",
+    symptoms: ["Upward curling and cupping of leaflets"],
+    plantPart: "Leaf",
+    district: "Raichur"
+  });
+  assert.equal(chilliResult.success, true);
+  assert.ok(chilliResult.matches.length >= 1);
+  assert.match(chilliResult.matches[0].name, /Chilli Leaf Curl/i);
+  assert.ok(chilliResult.matches[0].match_score > 0);
+});
+
+test("diagnoseGovernmentDisease returns ICAR crop pathology reference without fake AI confidence", async () => {
+  const req = {
+    user: { id: "user-gov-test" },
+    body: { crop: "Rice", district: "Raichur" },
+    file: {
+      buffer: VALID_PNG_BUFFER,
+      mimetype: "image/png",
+      originalname: "rice-leaf.png"
+    }
+  };
+  const res = createResponse();
+  await diagnoseGovernmentDisease(req, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.mode, "heuristic");
+  assert.equal(res.body.is_diagnosis, false);
+  assert.equal(res.body.prediction.confidence_percent, null);
+  assert.ok(Array.isArray(res.body.cropPathologyReference));
+  assert.ok(res.body.cropPathologyReference.some((item) => /Rice Blast/i.test(item.name)));
 });

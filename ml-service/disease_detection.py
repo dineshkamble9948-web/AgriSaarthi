@@ -258,7 +258,7 @@ def assess_plant_leaf_likelihood(image: Image.Image) -> Dict[str, Any]:
     elif cool_ratio > 0.20 and cool_ratio > green_ratio * 1.1:
         is_plant_leaf = False
         reason = "Image is dominated by non-plant cool/blue colours."
-    elif neutral_ratio > 0.78 and center_green_ratio < 0.14:
+    elif neutral_ratio > 0.78 and center_leaf_ratio < 0.12:
         is_plant_leaf = False
         reason = "Image appears mostly neutral/plain background or glare with little centered leaf area."
 

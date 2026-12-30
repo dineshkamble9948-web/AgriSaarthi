@@ -936,4 +936,79 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
     renderWithProviders(<WhatIfSimulator farm={sampleFarm} />);
     expect(screen.getByLabelText(/Area \(acres\)/i)).toHaveValue(4.5);
   });
+
+  it("falls back to ICAR government screening when /api/disease/analyze returns 503 and runs Symptom Diagnostic Matrix", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(/\/api\/disease\/history/, () => HttpResponse.json({ success: true, history: [] })),
+      http.post(/\/api\/disease\/analyze/, () =>
+        HttpResponse.json(
+          { success: false, message: "Disease detection is not configured." },
+          { status: 503 }
+        )
+      ),
+      http.post(/\/api\/disease\/diagnose-government/, () =>
+        HttpResponse.json({
+          success: true,
+          mode: "heuristic",
+          is_diagnosis: false,
+          source: "fallback",
+          warning: "Model unavailable: this is a rough colour check, not a diagnosis. Consult the nearest RSK/KVK officer.",
+          crop: "Rice",
+          prediction: {
+            mode: "heuristic",
+            is_diagnosis: false,
+            prediction: null,
+            confidence: null,
+            confidence_percent: null,
+            warning: "Model unavailable: this is a rough colour check, not a diagnosis. Consult the nearest RSK/KVK officer."
+          },
+          cropPathologyReference: [
+            { name: "Rice Blast (Pyricularia oryzae)", type: "Fungal", symptoms: ["Spindle-shaped lesions with grey center"] }
+          ],
+          results: []
+        })
+      ),
+      http.post(/\/api\/disease\/diagnose-symptoms/, () =>
+        HttpResponse.json({
+          success: true,
+          source: "ICAR National Integrated Pest & Disease Management Protocols / CIBRC Standards",
+          matches: [
+            {
+              name: "Rice Blast (Pyricularia oryzae)",
+              scientific_name: "Magnaporthe oryzae",
+              type: "Fungal",
+              confidence_percent: 82,
+              matched_keywords: ["spindle", "diamond"],
+              symptoms: ["Spindle-shaped / diamond-shaped lesions with grey center"],
+              cultural_management: "Avoid excess nitrogen fertilizer.",
+              biological_control: "Pseudomonas fluorescens @ 10 g/L.",
+              chemical_control: "Tricyclazole 75% WP @ 0.6 g/L.",
+              official_source: "ICAR-NRRI"
+            }
+          ]
+        })
+      )
+    );
+
+    const { container } = renderWithProviders(<DiseaseDetection farm={{ ...sampleFarm, currentCrop: "Rice" }} />);
+    const fileInput = container.querySelector('input[type="file"]');
+    const mockFile = new File(["fake-png-bytes"], "paddy-leaf.png", { type: "image/png" });
+    await user.upload(fileInput, mockFile);
+    await user.click(screen.getByRole("button", { name: /Analyze Disease & Get Treatment/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Common ICAR Pathologies to Visually Check for Rice/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Rice Blast \(Pyricularia oryzae\)/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Switch to Symptom Diagnostic Matrix/i }));
+    await user.click(screen.getByRole("button", { name: /Spindle \/ diamond-shaped spots with grey center/i }));
+    await user.click(screen.getByRole("button", { name: /Run Multi-Factor Symptom Diagnosis/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/#1: Rice Blast \(Pyricularia oryzae\)/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Tricyclazole 75% WP/i)).toBeInTheDocument();
+  });
 });
