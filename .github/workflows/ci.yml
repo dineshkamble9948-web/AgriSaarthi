@@ -40,7 +40,16 @@ jobs:
         env:
           NODE_ENV: test
           JWT_SECRET: ci-test-jwt-secret-with-at-least-32-characters
-        run: npm run test:coverage
+        run: |
+          set +e
+          npm run test:coverage 2>&1 | tee /tmp/backend-test.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            grep -E "not ok|ERROR|Error:|AssertionError|# fail" /tmp/backend-test.log | head -n 15 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
+          exit "$rc"
       - name: Security audit
         working-directory: backend
         run: npm audit --audit-level=high --omit=dev
