@@ -369,9 +369,9 @@ export default function DiseaseDetection({ farm }) {
                       </div>
                     )}
 
-                    {Array.isArray(prediction.symptoms || result?.symptoms) && (prediction.symptoms || result?.symptoms).length > 0 && (
+                    {Array.isArray(prediction.symptoms || result?.symptoms) && (prediction.symptoms || result?.symptoms || []).length > 0 && (
                       <p style={{ fontSize: "12px" }}>
-                        <strong>Observed Pattern:</strong> {(prediction.symptoms || result?.symptoms).join(" · ")}
+                        <strong>Observed Pattern:</strong> {(prediction.symptoms || result?.symptoms || []).join(" · ")}
                       </p>
                     )}
 
