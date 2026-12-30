@@ -15,7 +15,8 @@ const GOV_DATA_DIR = path.resolve(__dirname, "../../data/government");
 test("Government Integration: Centralized directory structure exists with required domains", () => {
   const domains = [
     "soil",
-    "crops",
+    "crop_production",
+    "market",
     "rainfall",
     "fertilizer",
     "irrigation",
