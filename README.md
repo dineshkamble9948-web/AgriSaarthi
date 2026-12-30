@@ -2,7 +2,13 @@
 
 [![AgriSaarthi CI](https://github.com/dineshkamble9948-web/AgriSaarthi/actions/workflows/ci.yml/badge.svg)](https://github.com/dineshkamble9948-web/AgriSaarthi/actions/workflows/ci.yml)
 
+🌐 **Live Website:** [https://dinesh-agrisaarthi.netlify.app](https://dinesh-agrisaarthi.netlify.app)
+
 **AgriSaarthi** is a full-stack agricultural intelligence and farm management platform built with **React 19 + Vite (PWA)**, **Express 5 + MongoDB**, and a **FastAPI ML microservice**, tailored for Karnataka farming workflows and multi-language farmer accessibility (`English`, `ಕನ್ನಡ`, `हिन्दी`).
+
+### Quick Overview
+- **Live Demo:** Hosted on Netlify at [https://dinesh-agrisaarthi.netlify.app](https://dinesh-agrisaarthi.netlify.app) for instant browser access to the smart farmer dashboard.
+- **Full-Stack Capabilities:** Combines a Next-Best-Action engine, 3-crop What-If Simulator, Farm Digital Twin (GeoJSON + NDVI), Random Forest crop recommendations (39 Karnataka crops), MobileNetV2 plant disease screening, live weather/market/soil integrations, and offline-ready PWA support.
 
 **Automated Test & Coverage Gates:** Backend `>= 70%` lines via `c8` across `controllers/`, `services/`, `middleware/`, `validators/`, and `routes/` | Frontend `>= 50%` lines across tested core/module UI via Vitest `@vitest/coverage-v8` | ML Service validated with `pytest` | Production dependency audit via `npm audit --audit-level=high --omit=dev`.
 
