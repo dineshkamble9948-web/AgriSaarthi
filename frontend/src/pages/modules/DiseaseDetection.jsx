@@ -6,25 +6,31 @@ import SourceBadge from "../../components/SourceBadge";
 import SymptomDiagnosisPanel from "../../components/SymptomDiagnosisPanel";
 import VoiceInputButton from "../../components/VoiceInputButton";
 import { useLanguage } from "../../utils/LanguageContext";
-import { getActiveCropName, matchCropFromOptions } from "../../utils/activeCrop";
+import { getActiveCropName, hasExplicitActiveCrop, matchCropFromOptions } from "../../utils/activeCrop";
+import { getSavedModulePrefs, persistModuleChanges } from "../../utils/userPreferences";
 
 const DISEASE_CROPS = ["Rice", "Cotton", "Maize", "Tomato", "Potato", "Chilli", "Wheat", "Other"];
 
 export default function DiseaseDetection({ farm }) {
   const { tx } = useLanguage();
-  const [activeTab, setActiveTab] = useState("image");
+  const [savedDiseasePrefs] = useState(() => getSavedModulePrefs("diseaseDetection"));
+  const [activeTab, setActiveTab] = useState(() => savedDiseasePrefs?.activeTab || "image");
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState("");
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState([]);
-  const [crop, setCrop] = useState(() => (
-    matchCropFromOptions(DISEASE_CROPS, getActiveCropName(farm), "Rice")
-  ));
+  const [crop, setCrop] = useState(() => {
+    const baseCrop = savedDiseasePrefs?.crop || matchCropFromOptions(DISEASE_CROPS, getActiveCropName(farm), "Rice");
+    return hasExplicitActiveCrop(farm)
+      ? matchCropFromOptions(DISEASE_CROPS, getActiveCropName(farm), baseCrop)
+      : baseCrop;
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const [selectedSymptoms, setSelectedSymptoms] = useState([]);
-  const [plantPart, setPlantPart] = useState("Leaf");
+  const [plantPart, setPlantPart] = useState(() => savedDiseasePrefs?.plantPart || "Leaf");
+  const [initialPrefSnapshot] = useState(() => JSON.stringify({ crop, plantPart, activeTab }));
   const [symptomLoading, setSymptomLoading] = useState(false);
   const [symptomResults, setSymptomResults] = useState(null);
   const [symptomError, setSymptomError] = useState("");
@@ -38,6 +44,10 @@ export default function DiseaseDetection({ farm }) {
   useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview);
   }, [preview]);
+
+  useEffect(() => {
+    persistModuleChanges("diseaseDetection", { crop, plantPart, activeTab }, initialPrefSnapshot);
+  }, [crop, plantPart, activeTab, initialPrefSnapshot]);
 
   const toggleSymptom = (symptom) => {
     setSelectedSymptoms((prev) =>

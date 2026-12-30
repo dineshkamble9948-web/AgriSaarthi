@@ -105,6 +105,17 @@ const userSchema = new mongoose.Schema(
       default: 0
     },
 
+    activeCrop: {
+      type: String,
+      trim: true,
+      default: ""
+    },
+
+    modulePreferences: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {}
+    },
+
     farmingHistory: {
       type: [Object],
       default: []

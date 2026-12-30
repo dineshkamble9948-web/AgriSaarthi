@@ -138,6 +138,18 @@ const farmSchema = new mongoose.Schema(
       type: String,
       enum: ["Drip", "Sprinkler", "Flood", "Rainfed", "Other", "Unknown"],
       default: "Unknown"
+    },
+
+    currentCrop: {
+      type: String,
+      trim: true,
+      default: ""
+    },
+
+    primaryCrop: {
+      type: String,
+      trim: true,
+      default: ""
     }
   },
   {

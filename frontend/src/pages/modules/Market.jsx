@@ -7,6 +7,7 @@ import MarketTickerBar from "../../components/MarketTickerBar";
 import MarketChartsSection from "../../components/MarketChartsSection";
 import { useLanguage } from "../../utils/LanguageContext";
 import { formatCropDisplay, getActiveCropName, hasExplicitActiveCrop } from "../../utils/activeCrop";
+import { getSavedModulePrefs, persistModuleChanges } from "../../utils/userPreferences";
 
 const MARKET_PAGE_SIZE = 20;
 const EMPTY_MARKET_FILTERS = { state: "", district: "", commodity: "", market: "", date: "" };
@@ -40,20 +41,24 @@ const normalizeMarketRecord = (record) => ({
 
 export default function Market({ farm }) {
   const { tx } = useLanguage();
+  const [savedMarketPrefs] = useState(() => getSavedModulePrefs("market"));
   const initialCommodity = hasExplicitActiveCrop(farm)
     ? formatCropDisplay(getActiveCropName(farm)).replace(/\s*\(.*?\)/g, "").trim()
-    : "";
-  const [draftFilters, setDraftFilters] = useState(() => ({
+    : (savedMarketPrefs?.commodity ?? "");
+  const initialFilters = {
     ...EMPTY_MARKET_FILTERS,
-    state: farm?.state || "Karnataka",
-    district: farm?.district || "",
+    state: savedMarketPrefs?.state || farm?.state || "Karnataka",
+    district: savedMarketPrefs?.district !== undefined ? savedMarketPrefs.district : (farm?.district || ""),
+    market: savedMarketPrefs?.market || "",
     commodity: initialCommodity
-  }));
-  const [activeFilters, setActiveFilters] = useState(() => ({
-    ...EMPTY_MARKET_FILTERS,
-    state: farm?.state || "Karnataka",
-    district: farm?.district || "",
-    commodity: initialCommodity
+  };
+  const [draftFilters, setDraftFilters] = useState(() => initialFilters);
+  const [activeFilters, setActiveFilters] = useState(() => initialFilters);
+  const [initialPrefSnapshot] = useState(() => JSON.stringify({
+    state: initialFilters.state,
+    district: initialFilters.district,
+    market: initialFilters.market,
+    commodity: initialFilters.commodity
   }));
   const [states, setStates] = useState(["Karnataka", "Maharashtra", "Uttar Pradesh", "Punjab", "Madhya Pradesh"]);
   const [districts, setDistricts] = useState([]);
@@ -121,6 +126,15 @@ export default function Market({ farm }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    persistModuleChanges("market", {
+      state: activeFilters.state,
+      district: activeFilters.district,
+      market: activeFilters.market,
+      commodity: activeFilters.commodity
+    }, initialPrefSnapshot);
+  }, [activeFilters.state, activeFilters.district, activeFilters.market, activeFilters.commodity, initialPrefSnapshot]);
 
   useEffect(() => {
     let cancelled = false;

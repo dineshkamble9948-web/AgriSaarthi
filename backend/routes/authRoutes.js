@@ -1,4 +1,3 @@
-
 import express from "express";
 
 import {
@@ -9,7 +8,8 @@ import {
   getMe,
   updateLocation,
   updateProfile,
-  reverseGeocodeEndpoint
+  reverseGeocodeEndpoint,
+  updateUserPreferencesEndpoint
 } from "../controllers/authController.js";
 
 import protect from "../middleware/authMiddleware.js";
@@ -30,6 +30,8 @@ router.get("/me", protect, getMe);
 router.post("/location", protect, updateLocation);
 router.put("/profile", protect, updateProfile);
 router.patch("/profile", protect, updateProfile);
+router.put("/preferences", protect, updateUserPreferencesEndpoint);
+router.patch("/preferences", protect, updateUserPreferencesEndpoint);
 
 router.get("/reverse-geocode", reverseGeocodeEndpoint);
 

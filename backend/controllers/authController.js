@@ -6,9 +6,11 @@ import Farm from "../models/Farm.js";
 import {
   createUser,
   findUserByEmail,
+  findUserById,
   isFallbackMode,
   updateUserLocation,
   updateUserProfile,
+  updateUserModulePreferences,
   getFarmByOwner,
   createFarmEntry
 } from "../config/fallbackStore.js";
@@ -200,7 +202,9 @@ export const demoLogin = async (req, res) => {
         city: user.city || "Raichur",
         pincode: user.pincode || "584101",
         latitude: user.latitude ?? null,
-        longitude: user.longitude ?? null
+        longitude: user.longitude ?? null,
+        activeCrop: user.activeCrop || "",
+        modulePreferences: user.modulePreferences || {}
       }
     });
   } catch (error) {
@@ -274,7 +278,9 @@ export const registerUser = async (req, res) => {
         city: user.city || "",
         pincode: user.pincode || "",
         latitude: user.latitude ?? null,
-        longitude: user.longitude ?? null
+        longitude: user.longitude ?? null,
+        activeCrop: user.activeCrop || "",
+        modulePreferences: user.modulePreferences || {}
       }
     });
   } catch (error) {
@@ -345,7 +351,9 @@ export const loginUser = async (req, res) => {
         city: user.city || "",
         pincode: user.pincode || "",
         latitude: user.latitude ?? null,
-        longitude: user.longitude ?? null
+        longitude: user.longitude ?? null,
+        activeCrop: user.activeCrop || "",
+        modulePreferences: user.modulePreferences || {}
       }
     });
   } catch (error) {
@@ -359,7 +367,10 @@ export const loginUser = async (req, res) => {
 
 export const getMe = async (req, res) => {
   try {
-    const user = req.user;
+    const freshUser = isFallbackMode()
+      ? findUserById(req.user._id)
+      : await User.findById(req.user._id);
+    const user = freshUser || req.user;
     return res.json({
       success: true,
       user: {
@@ -379,6 +390,8 @@ export const getMe = async (req, res) => {
         latitude: user.latitude ?? null,
         longitude: user.longitude ?? null,
         totalLandArea: user.totalLandArea ?? 0,
+        activeCrop: user.activeCrop || "",
+        modulePreferences: user.modulePreferences || {},
         farmingHistory: user.farmingHistory || []
       }
     });
@@ -567,6 +580,90 @@ export const reverseGeocodeEndpoint = async (req, res) => {
     return res.status(400).json({
       success: false,
       message: error.message
+    });
+  }
+};
+
+
+export const updateUserPreferencesEndpoint = async (req, res) => {
+  try {
+    const body = req.body || {};
+    const activeCrop = body.activeCrop !== undefined ? String(body.activeCrop || "").trim().slice(0, 80) : undefined;
+    const farmId = body.farmId ? String(body.farmId).trim() : "";
+    const moduleKey = body.module !== undefined ? String(body.module || "").trim() : "";
+    const data = body.data;
+
+    if (moduleKey && !/^[a-zA-Z0-9_-]{1,40}$/.test(moduleKey)) {
+      return res.status(400).json({ success: false, message: "Invalid module preference key." });
+    }
+    if (moduleKey && (data === null || typeof data !== "object" || Array.isArray(data))) {
+      return res.status(400).json({ success: false, message: "Preference data must be a plain object." });
+    }
+    if (data && JSON.stringify(data).length > 25000) {
+      return res.status(400).json({ success: false, message: "Preference payload exceeds allowed size." });
+    }
+
+    let updatedUser = null;
+    let updatedFarm = null;
+
+    if (isFallbackMode()) {
+      const result = updateUserModulePreferences(req.user._id, {
+        ...(activeCrop !== undefined ? { activeCrop } : {}),
+        ...(farmId ? { farmId } : {}),
+        ...(moduleKey ? { module: moduleKey, data } : {})
+      });
+      updatedUser = result.user;
+      updatedFarm = result.farm;
+    } else {
+      const setFields = {};
+      if (activeCrop !== undefined) setFields.activeCrop = activeCrop;
+      if (moduleKey && data) setFields[`modulePreferences.${moduleKey}`] = data;
+
+      if (Object.keys(setFields).length > 0) {
+        updatedUser = await User.findByIdAndUpdate(
+          req.user._id,
+          { $set: setFields },
+          { new: true }
+        );
+      } else {
+        updatedUser = await User.findById(req.user._id);
+      }
+
+      if (activeCrop !== undefined) {
+        const filter = farmId && /^[a-f\d]{24}$/i.test(farmId)
+          ? { _id: farmId, owner: req.user._id }
+          : { owner: req.user._id };
+        const targetFarm = await Farm.findOne(filter).sort({ createdAt: 1 });
+        if (targetFarm) {
+          targetFarm.currentCrop = activeCrop;
+          targetFarm.primaryCrop = activeCrop;
+          updatedFarm = await targetFarm.save();
+        }
+      }
+    }
+
+    if (!updatedUser) {
+      return res.status(404).json({ success: false, message: "User not found." });
+    }
+
+    return res.status(200).json({
+      success: true,
+      activeCrop: updatedUser.activeCrop || "",
+      modulePreferences: updatedUser.modulePreferences || {},
+      user: {
+        id: updatedUser._id || updatedUser.id,
+        name: updatedUser.name,
+        email: updatedUser.email,
+        activeCrop: updatedUser.activeCrop || "",
+        modulePreferences: updatedUser.modulePreferences || {}
+      },
+      ...(updatedFarm ? { farm: updatedFarm } : {})
+    });
+  } catch (error) {
+    logger.error({ err: error?.message || String(error) }, "Update preferences error:");
+    return res.status(500).json({
+      success: false,
+      message: "Could not save user preferences."
     });
   }
 };

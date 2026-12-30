@@ -22,7 +22,8 @@ import {
 import api from "../../services/api";
 import SourceBadge from "../../components/SourceBadge";
 import { useLanguage } from "../../utils/LanguageContext";
-import { formatCropDisplay, getActiveCropName, matchCropFromOptions } from "../../utils/activeCrop";
+import { formatCropDisplay, getActiveCropName, hasExplicitActiveCrop, matchCropFromOptions } from "../../utils/activeCrop";
+import { getSavedModulePrefs, persistModuleChanges } from "../../utils/userPreferences";
 
 const EMPTY_COORDINATES = { latitude: "", longitude: "" };
 const NUTRIENTS = [
@@ -86,29 +87,57 @@ function SoilIntelligence({ farm = null }) {
   const [recommendation, setRecommendation] = useState(null);
   const [recommendationLoading, setRecommendationLoading] = useState(false);
   const [recommendationError, setRecommendationError] = useState("");
-  const [crop, setCrop] = useState(() => (
-    matchCropFromOptions(CROPS, getActiveCropName(farm), "Rice")
-  ));
+  const [savedSoilPrefs] = useState(() => getSavedModulePrefs("soil"));
+  const [crop, setCrop] = useState(() => {
+    const baseCrop = savedSoilPrefs?.crop || matchCropFromOptions(CROPS, getActiveCropName(farm), "Rice");
+    return hasExplicitActiveCrop(farm)
+      ? matchCropFromOptions(CROPS, getActiveCropName(farm), baseCrop)
+      : baseCrop;
+  });
   const [otherCrop, setOtherCrop] = useState(() => {
+    if (hasExplicitActiveCrop(farm)) {
+      const activeName = getActiveCropName(farm);
+      return matchCropFromOptions(CROPS, activeName, "Rice") === "Other" ? formatCropDisplay(activeName) : "";
+    }
+    if (savedSoilPrefs?.otherCrop !== undefined) return savedSoilPrefs.otherCrop;
     const activeName = getActiveCropName(farm);
     return matchCropFromOptions(CROPS, activeName, "Rice") === "Other" ? formatCropDisplay(activeName) : "";
   });
-  const [soilPh, setSoilPh] = useState(() => (farm?.ph != null ? String(farm.ph) : ""));
-  const [npkUnit, setNpkUnit] = useState("kg/ha");
-  const [npkValues, setNpkValues] = useState(() => ({
-    nitrogen: farm?.nitrogen != null ? String(farm.nitrogen) : "",
-    phosphorus: farm?.phosphorus != null ? String(farm.phosphorus) : "",
-    potassium: farm?.potassium != null ? String(farm.potassium) : ""
-  }));
+  const [soilPh, setSoilPh] = useState(() => (
+    savedSoilPrefs?.soilPh !== undefined
+      ? savedSoilPrefs.soilPh
+      : (farm?.ph != null ? String(farm.ph) : "")
+  ));
+  const [npkUnit, setNpkUnit] = useState(() => savedSoilPrefs?.npkUnit || "kg/ha");
+  const [npkValues, setNpkValues] = useState(() => (
+    savedSoilPrefs?.npkValues && typeof savedSoilPrefs.npkValues === "object"
+      ? savedSoilPrefs.npkValues
+      : {
+          nitrogen: farm?.nitrogen != null ? String(farm.nitrogen) : "",
+          phosphorus: farm?.phosphorus != null ? String(farm.phosphorus) : "",
+          potassium: farm?.potassium != null ? String(farm.potassium) : ""
+        }
+  ));
   const [npkStatuses, setNpkStatuses] = useState({
     nitrogen: "unknown",
     phosphorus: "unknown",
     potassium: "unknown"
   });
-  const [targetYield, setTargetYield] = useState("22");
-  const [soilEC, setSoilEC] = useState("0.45");
-  const [organicCarbon, setOrganicCarbon] = useState("0.55");
-  const [zinc, setZinc] = useState("0.55");
+  const [targetYield, setTargetYield] = useState(() => savedSoilPrefs?.targetYield || "22");
+  const [soilEC, setSoilEC] = useState(() => savedSoilPrefs?.soilEC || "0.45");
+  const [organicCarbon, setOrganicCarbon] = useState(() => savedSoilPrefs?.organicCarbon || "0.55");
+  const [zinc, setZinc] = useState(() => savedSoilPrefs?.zinc || "0.55");
+  const [initialPrefSnapshot] = useState(() => JSON.stringify({
+    crop,
+    otherCrop,
+    soilPh,
+    npkUnit,
+    npkValues,
+    targetYield,
+    soilEC,
+    organicCarbon,
+    zinc
+  }));
 
   useEffect(() => {
     let active = true;
@@ -166,13 +195,25 @@ function SoilIntelligence({ farm = null }) {
           potassium: prev.potassium || (s.potassium != null ? String(s.potassium) : "")
         }));
         if (s.ph != null) setSoilPh((prev) => prev || String(s.ph));
-        if (s.organic_carbon_percent != null) setOrganicCarbon(String(s.organic_carbon_percent));
-        if (s.zinc_ppm != null) setZinc(String(s.zinc_ppm));
+        if (s.organic_carbon_percent != null) {
+          setOrganicCarbon((prev) => (savedSoilPrefs?.organicCarbon ? prev : String(s.organic_carbon_percent)));
+        }
+        if (s.zinc_ppm != null) {
+          setZinc((prev) => (savedSoilPrefs?.zinc ? prev : String(s.zinc_ppm)));
+        }
       })
       .catch(() => {});
 
     return () => { active = false; };
-  }, [farm?.district, farm?.taluk, farm?.nitrogen, farm?.phosphorus, farm?.potassium]);
+  }, [farm?.district, farm?.taluk, farm?.nitrogen, farm?.phosphorus, farm?.potassium, savedSoilPrefs]);
+
+  useEffect(() => {
+    persistModuleChanges(
+      "soil",
+      { crop, otherCrop, soilPh, npkUnit, npkValues, targetYield, soilEC, organicCarbon, zinc },
+      initialPrefSnapshot
+    );
+  }, [crop, otherCrop, soilPh, npkUnit, npkValues, targetYield, soilEC, organicCarbon, zinc, initialPrefSnapshot]);
 
   const compositionData = useMemo(() => (
     ["clay", "sand", "silt"].map((key) => ({

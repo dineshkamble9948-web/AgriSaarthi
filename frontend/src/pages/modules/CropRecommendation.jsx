@@ -7,6 +7,7 @@ import CropResultCards from "../../components/CropResultCards";
 import { useLanguage } from "../../utils/LanguageContext";
 import { formatCropDisplay, getActiveCropName, setActiveRecommendedCrop } from "../../utils/activeCrop";
 import { getCurrentKharifRabiSummerSeason } from "../../utils/agroSeason";
+import { getSavedModulePrefs, persistActiveCropSelection, saveModulePrefs } from "../../utils/userPreferences";
 
 const KARNATAKA_DISTRICTS_LIST = [
   "Raichur", "Bengaluru Urban", "Bengaluru Rural", "Mysuru", "Belagavi",
@@ -16,18 +17,21 @@ const KARNATAKA_DISTRICTS_LIST = [
 
 export default function CropRecommendation({ farm }) {
   const { tx } = useLanguage();
+  const savedCropRec = getSavedModulePrefs("cropRecommendation");
   const [districts, setDistricts] = useState(KARNATAKA_DISTRICTS_LIST);
   const [selectedDistrict, setSelectedDistrict] = useState(() => (
-    farm?.district && KARNATAKA_DISTRICTS_LIST.includes(farm.district) ? farm.district : "Raichur"
+    savedCropRec?.selectedDistrict || (farm?.district && KARNATAKA_DISTRICTS_LIST.includes(farm.district) ? farm.district : "Raichur")
   ));
   const [taluks, setTaluks] = useState(["Raichur", "Manvi", "Sindhanur", "Devadurga", "Lingsugur"]);
-  const [selectedTaluk, setSelectedTaluk] = useState(() => farm?.taluk || "Raichur");
-  const [season, setSeason] = useState(() => getCurrentKharifRabiSummerSeason());
-  const [dataSource, setDataSource] = useState("benchmark");
+  const [selectedTaluk, setSelectedTaluk] = useState(() => savedCropRec?.selectedTaluk || farm?.taluk || "Raichur");
+  const [season, setSeason] = useState(() => savedCropRec?.season || getCurrentKharifRabiSummerSeason());
+  const [dataSource, setDataSource] = useState(() => savedCropRec?.dataSource || "benchmark");
   const [micronutrients, setMicronutrients] = useState({ organic_carbon: "0.42", zinc: "0.52", boron: "0.45", sulphur: "12.0" });
-  const [form, setForm] = useState({ N: "210", P: "18.5", K: "310", temperature: "27", humidity: "72", ph: "8.2", rainfall: "618" });
-  const [recommendations, setRecommendations] = useState([]);
-  const [enhancedResult, setEnhancedResult] = useState(null);
+  const [form, setForm] = useState(() => (
+    savedCropRec?.form || { N: "210", P: "18.5", K: "310", temperature: "27", humidity: "72", ph: "8.2", rainfall: "618" }
+  ));
+  const [recommendations, setRecommendations] = useState(() => (Array.isArray(savedCropRec?.recommendations) ? savedCropRec.recommendations : []));
+  const [enhancedResult, setEnhancedResult] = useState(() => savedCropRec?.enhancedResult || null);
   const [loading, setLoading] = useState(false);
   const [detectingLocation, setDetectingLocation] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
@@ -41,18 +45,19 @@ export default function CropRecommendation({ farm }) {
   const [selectedActiveCrop, setSelectedActiveCrop] = useState(() => getActiveCropName(farm));
   const [selectionMessage, setSelectionMessage] = useState("");
 
-  const handleSelectRecommendedCrop = (cropName) => {
+  const handleSelectRecommendedCrop = async (cropName) => {
     const saved = setActiveRecommendedCrop(cropName, farm?._id);
     if (saved) {
       setSelectedActiveCrop(saved.displayName || saved.crop);
       setSelectionMessage(
         tx(
-          `${saved.displayName} is now your default active crop across Dashboard, Crop Farming Process, Fertilizer, Soil, Disease Detection, Simulator, and Health Report.`,
-          `${saved.displayName} ಈಗ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಮತ್ತು ಎಲ್ಲಾ ಮಾಡ್ಯೂಲ್‌ಗಳಲ್ಲಿ ನಿಮ್ಮ ಡೀಫಾಲ್ಟ್ ಬೆಳೆಯಾಗಿದೆ.`,
-          `${saved.displayName} अब डैशबोर्ड और सभी मॉड्यूल में आपकी डिफ़ॉल्ट सक्रिय फसल है।`
+          `${saved.displayName} is now your default active crop across Dashboard, Crop Farming Process, Fertilizer, Soil, Disease Detection, Simulator, and Health Report — saved to your account.`,
+          `${saved.displayName} ಈಗ ನಿಮ್ಮ ಖಾತೆಯಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ ಮತ್ತು ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಮತ್ತು ಎಲ್ಲಾ ಮಾಡ್ಯೂಲ್‌ಗಳಲ್ಲಿ ಡೀಫಾಲ್ಟ್ ಬೆಳೆಯಾಗಿದೆ.`,
+          `${saved.displayName} अब आपके खाते में सहेजी गई है और डैशबोर्ड व सभी मॉड्यूल में डिफ़ॉल्ट सक्रिय फसल है।`
         )
       );
     }
+    await persistActiveCropSelection(cropName, farm?._id);
   };
 
   const fetchBenchmarkForDistrict = async (districtName, talukName) => {
@@ -163,6 +168,15 @@ export default function CropRecommendation({ farm }) {
       setRecSource(data.source || "ml_model");
       setIsOffline(false);
       localStorage.setItem("agrisaarthi_cached_crop_rec", JSON.stringify({ recommendations: data.recommendations || [], enhancedResult: data, timestamp: new Date().toISOString() }));
+      saveModulePrefs("cropRecommendation", {
+        selectedDistrict,
+        selectedTaluk,
+        season,
+        dataSource,
+        form,
+        recommendations: data.recommendations || [],
+        enhancedResult: data
+      }, { immediate: true });
     } catch (requestError) {
       const cached = localStorage.getItem("agrisaarthi_cached_crop_rec");
       if (cached) {

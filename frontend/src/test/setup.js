@@ -16,8 +16,16 @@ export const handlers = [
   http.get(/\/api\/health/, () => HttpResponse.json({ success: true, database: "fallback" })),
   http.get(/\/api\/auth\/me/, () => HttpResponse.json({
     success: true,
-    user: { _id: "u1", name: "Ramesh Patil", email: "ramesh@example.com" }
+    user: { _id: "u1", name: "Ramesh Patil", email: "ramesh@example.com", activeCrop: "", modulePreferences: {} }
   })),
+  http.patch(/\/api\/auth\/preferences/, async ({ request }) => {
+    const body = await request.json().catch(() => ({}));
+    return HttpResponse.json({
+      success: true,
+      activeCrop: body.activeCrop || "",
+      modulePreferences: body.module && body.data ? { [body.module]: body.data } : {}
+    });
+  }),
   http.get(/\/api\/farms\/me/, () => HttpResponse.json({
     success: true,
     farm: {

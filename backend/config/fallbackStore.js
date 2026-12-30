@@ -35,7 +35,7 @@ export const findUserById = (id) => {
   return fallbackStore.users.find((user) => normalizeId(user.id || user._id) === target);
 };
 
-export const createUser = ({ name, email, password, state = "", district = "", village = "", city = "", pincode = "", latitude = null, longitude = null }) => {
+export const createUser = ({ name, email, password, activeCrop = "", modulePreferences = {}, state = "", district = "", village = "", city = "", pincode = "", latitude = null, longitude = null }) => {
   const user = {
     id: `user_${Date.now()}_${fallbackStore.users.length + 1}`,
     _id: `user_${Date.now()}_${fallbackStore.users.length + 1}`,
@@ -43,6 +43,8 @@ export const createUser = ({ name, email, password, state = "", district = "", v
     email: String(email || "").trim().toLowerCase(),
     password,
     role: "farmer",
+    activeCrop: String(activeCrop || "").trim(),
+    modulePreferences: modulePreferences && typeof modulePreferences === "object" ? { ...modulePreferences } : {},
     state: String(state || "").trim(),
     district: String(district || "").trim(),
     village: String(village || "").trim(),
@@ -96,11 +98,49 @@ export const updateUserProfile = (userId, profileData) => {
     if (profileData.latitude !== undefined) user.latitude = profileData.latitude == null ? null : Number(profileData.latitude);
     if (profileData.longitude !== undefined) user.longitude = profileData.longitude == null ? null : Number(profileData.longitude);
     if (profileData.totalLandArea !== undefined) user.totalLandArea = profileData.totalLandArea == null ? 0 : Number(profileData.totalLandArea);
+    if (profileData.activeCrop !== undefined) user.activeCrop = String(profileData.activeCrop || "").trim();
+    if (profileData.modulePreferences !== undefined && profileData.modulePreferences && typeof profileData.modulePreferences === "object") {
+      user.modulePreferences = { ...(user.modulePreferences || {}), ...profileData.modulePreferences };
+    }
     if (Array.isArray(profileData.farmingHistory)) user.farmingHistory = profileData.farmingHistory;
     user.updatedAt = new Date().toISOString();
   }
 
   return user || null;
+};
+
+export const updateUserModulePreferences = (userId, { activeCrop, farmId, module, data } = {}) => {
+  const target = normalizeId(userId);
+  const user = fallbackStore.users.find((u) => normalizeId(u.id || u._id) === target);
+  if (!user) return { user: null, farm: null };
+
+  if (activeCrop !== undefined) {
+    user.activeCrop = String(activeCrop || "").trim();
+  }
+  if (module && data && typeof data === "object" && !Array.isArray(data)) {
+    user.modulePreferences = {
+      ...(user.modulePreferences || {}),
+      [String(module).trim()]: data
+    };
+  }
+  user.updatedAt = new Date().toISOString();
+
+  let farm = null;
+  if (activeCrop !== undefined) {
+    const cleanCrop = String(activeCrop || "").trim();
+    farm = farmId
+      ? findFarmByIdAndOwner(farmId, target)
+      : getFarmByOwner(target);
+    if (farm) {
+      farm.currentCrop = cleanCrop;
+      farm.primaryCrop = cleanCrop;
+      farm.updatedAt = new Date().toISOString();
+    }
+  } else {
+    farm = farmId ? findFarmByIdAndOwner(farmId, target) : getFarmByOwner(target);
+  }
+
+  return { user, farm };
 };
 
 export const getFarmByOwner = (ownerId) => {

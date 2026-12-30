@@ -3,6 +3,7 @@ import { useMemo, useState, useEffect } from "react";
 import api from "../../services/api";
 import { useLanguage } from "../../utils/LanguageContext";
 import SourceBadge from "../../components/SourceBadge";
+import { getSavedModulePrefs, persistModuleChanges } from "../../utils/userPreferences";
 import {
   PhoneCall,
   MapPin,
@@ -134,10 +135,14 @@ function buildClientFallbackShopsData(district, taluk, coords, officersList = []
 
 function AgriculturalOfficersPanel({ farm }) {
   const { lang, tx } = useLanguage();
-  const [district, setDistrict] = useState(farm?.district || "Raichur");
-  const [taluk, setTaluk] = useState(farm?.taluk || farm?.village || "");
-  const [category, setCategory] = useState("All");
-  const [activeTab, setActiveTab] = useState("all");
+  const [savedOfficerPrefs] = useState(() => getSavedModulePrefs("officers"));
+  const [district, setDistrict] = useState(() => savedOfficerPrefs?.district || farm?.district || "Raichur");
+  const [taluk, setTaluk] = useState(() => (
+    savedOfficerPrefs?.taluk !== undefined ? savedOfficerPrefs.taluk : (farm?.taluk || farm?.village || "")
+  ));
+  const [category, setCategory] = useState(() => savedOfficerPrefs?.category || "All");
+  const [activeTab, setActiveTab] = useState(() => savedOfficerPrefs?.activeTab || "all");
+  const [initialPrefSnapshot] = useState(() => JSON.stringify({ district, taluk, category, activeTab }));
   const [gpsCoords, setGpsCoords] = useState(() => (
     Number.isFinite(Number(farm?.latitude)) && Number.isFinite(Number(farm?.longitude))
       ? { lat: Number(farm.latitude), lng: Number(farm.longitude) }
@@ -158,6 +163,10 @@ function AgriculturalOfficersPanel({ farm }) {
     }
     return list;
   }, [farm?.district]);
+
+  useEffect(() => {
+    persistModuleChanges("officers", { district, taluk, category, activeTab }, initialPrefSnapshot);
+  }, [district, taluk, category, activeTab, initialPrefSnapshot]);
 
   useEffect(() => {
     let active = true;

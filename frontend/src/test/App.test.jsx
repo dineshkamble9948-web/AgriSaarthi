@@ -22,6 +22,8 @@ import CropRecommendation from "../pages/modules/CropRecommendation";
 import Fertilizer from "../pages/modules/Fertilizer";
 import Soil from "../pages/modules/Soil";
 import { getCurrentKharifRabiSummerSeason, getCurrentMonthName, getSeasonForMonth } from "../utils/agroSeason";
+import { clearSessionClientPrefs, hydrateUserPreferences, persistActiveCropSelection } from "../utils/userPreferences";
+import { getActiveCropName } from "../utils/activeCrop";
 import navigation from "../components/navigation";
 import SourceBadge from "../components/SourceBadge";
 import Header from "../components/Header";
@@ -893,5 +895,45 @@ describe("AgriSaarthi Frontend Tests & Accessibility", () => {
 
     renderWithProviders(<CropRecommendation farm={sampleFarm} />);
     expect(screen.getByLabelText(/Season \(Auto-Detected\)/i)).toHaveValue(getCurrentKharifRabiSummerSeason());
+  });
+
+  it("persists selected active crop and module settings to the account and restores them after re-login", async () => {
+    const preferenceUpdates = [];
+    server.use(
+      http.patch(/\/api\/auth\/preferences/, async ({ request }) => {
+        const body = await request.json();
+        preferenceUpdates.push(body);
+        return HttpResponse.json({
+          success: true,
+          activeCrop: body.activeCrop || "Paddy (Rice)",
+          modulePreferences: body.module ? { [body.module]: body.data } : {}
+        });
+      })
+    );
+
+    await persistActiveCropSelection("Paddy (Rice)", "f1");
+    expect(preferenceUpdates.some((u) => u.activeCrop === "Paddy (Rice)" && u.farmId === "f1")).toBe(true);
+    expect(getActiveCropName(sampleFarm)).toBe("Paddy (Rice)");
+
+    // Sign-out clears client storage so another user cannot see stale state
+    clearSessionClientPrefs();
+    expect(window.localStorage.getItem("agrisaarthi_active_crop")).toBeNull();
+    expect(window.localStorage.getItem("agrisaarthi_module_prefs_v1")).toBeNull();
+
+    // Sign-in hydrates activeCrop & saved module preferences from backend user/farm payload
+    hydrateUserPreferences(
+      {
+        id: "user_99",
+        activeCrop: "Paddy (Rice)",
+        modulePreferences: {
+          whatIfSimulator: { area: "4.5" }
+        }
+      },
+      sampleFarm
+    );
+
+    expect(getActiveCropName(sampleFarm)).toBe("Paddy (Rice)");
+    renderWithProviders(<WhatIfSimulator farm={sampleFarm} />);
+    expect(screen.getByLabelText(/Area \(acres\)/i)).toHaveValue(4.5);
   });
 });

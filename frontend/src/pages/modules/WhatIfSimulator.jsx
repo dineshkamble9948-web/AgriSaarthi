@@ -5,8 +5,9 @@ import api from "../../services/api";
 import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
 import { useLanguage } from "../../utils/LanguageContext";
-import { getActiveCropName, matchCropFromOptions, normalizeCropKey } from "../../utils/activeCrop";
+import { getActiveCropName, hasExplicitActiveCrop, matchCropFromOptions, normalizeCropKey } from "../../utils/activeCrop";
 import { getCurrentMonthName, getSeasonForMonth } from "../../utils/agroSeason";
+import { getSavedModulePrefs, saveModulePrefs } from "../../utils/userPreferences";
 import districtCropYieldBenchmarks from "../../data/districtCropYieldBenchmarks.json";
 
 const WHAT_IF_CROPS = [
@@ -290,17 +291,28 @@ export default function WhatIfSimulator({ farm }) {
     return merged;
   }, [farm?.district]);
 
-  const [area, setArea] = useState(String(initialAreaAcres));
-  const [irrigationMethod, setIrrigationMethod] = useState(IRRIGATION_METHODS.includes(farm?.irrigationType) ? farm.irrigationType : "Drip");
-  const [sowingMonth, setSowingMonth] = useState(() => getCurrentMonthName());
-  const [district, setDistrict] = useState(farm?.district || "Raichur");
+  const savedSim = getSavedModulePrefs("whatIfSimulator");
+  const [area, setArea] = useState(() => String(savedSim?.area || initialAreaAcres));
+  const [irrigationMethod, setIrrigationMethod] = useState(() => (
+    IRRIGATION_METHODS.includes(savedSim?.irrigationMethod)
+      ? savedSim.irrigationMethod
+      : (IRRIGATION_METHODS.includes(farm?.irrigationType) ? farm.irrigationType : "Drip")
+  ));
+  const [sowingMonth, setSowingMonth] = useState(() => savedSim?.sowingMonth || getCurrentMonthName());
+  const [district, setDistrict] = useState(() => savedSim?.district || farm?.district || "Raichur");
   const [liveMandiPrices, setLiveMandiPrices] = useState({});
   const [mandiSyncLabel, setMandiSyncLabel] = useState("");
-  const [priceShockPercent, setPriceShockPercent] = useState("0");
-  const [yieldFactorPercent, setYieldFactorPercent] = useState("100");
+  const [priceShockPercent, setPriceShockPercent] = useState(() => (savedSim?.priceShockPercent != null ? String(savedSim.priceShockPercent) : "0"));
+  const [yieldFactorPercent, setYieldFactorPercent] = useState(() => (savedSim?.yieldFactorPercent != null ? String(savedSim.yieldFactorPercent) : "100"));
   const [showUseGuide, setShowUseGuide] = useState(true);
   const [options, setOptions] = useState(() => {
+    const explicitActive = hasExplicitActiveCrop(farm);
     const preferred = matchCropFromOptions(WHAT_IF_CROPS, getActiveCropName(farm), "Cotton");
+    if (Array.isArray(savedSim?.options) && savedSim.options.length > 0) {
+      return savedSim.options.map((opt, idx) => (
+        idx === 0 && explicitActive ? { ...opt, crop: preferred } : opt
+      ));
+    }
     const secondaryPool = ["Groundnut", "Chickpea", "Cotton", "Maize"].filter((c) => c !== preferred);
     return [
       { crop: preferred, costPerAcre: "", priceOverride: "" },
@@ -421,6 +433,15 @@ export default function WhatIfSimulator({ farm }) {
       return undefined;
     }
     const timer = setTimeout(() => {
+      saveModulePrefs("whatIfSimulator", {
+        area,
+        irrigationMethod,
+        sowingMonth,
+        district,
+        priceShockPercent,
+        yieldFactorPercent,
+        options
+      });
       runSimulation();
     }, 450);
     return () => clearTimeout(timer);

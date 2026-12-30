@@ -5,18 +5,31 @@ import ModuleLayout from "../../components/ModuleLayout";
 import SourceBadge from "../../components/SourceBadge";
 import { CardSkeleton } from "../../components/SkeletonLoader";
 import { useLanguage } from "../../utils/LanguageContext";
-import { getActiveCropName, matchCropFromOptions } from "../../utils/activeCrop";
+import { getActiveCropName, hasExplicitActiveCrop, matchCropFromOptions } from "../../utils/activeCrop";
+import { getSavedModulePrefs, persistModuleChanges } from "../../utils/userPreferences";
 
 const CROPS = ["", "Rice", "Cotton", "Maize", "Chickpea", "Groundnut", "Sugarcane", "Soybean", "Pigeonpea"];
 const SOIL_TYPES = ["", "Black Soil", "Red Loamy Soil", "Alluvial Soil", "Sandy Loam"];
 
 export default function Fertilizer({ farm }) {
   const { tx } = useLanguage();
-  const [crop, setCrop] = useState(() => (
-    matchCropFromOptions(CROPS.filter(Boolean), getActiveCropName(farm), "Rice")
+  const [savedFertilizerPrefs] = useState(() => getSavedModulePrefs("fertilizer"));
+  const [crop, setCrop] = useState(() => {
+    const savedCrop = savedFertilizerPrefs?.crop;
+    const baseCrop = savedCrop !== undefined
+      ? savedCrop
+      : matchCropFromOptions(CROPS.filter(Boolean), getActiveCropName(farm), "Rice");
+    return hasExplicitActiveCrop(farm)
+      ? matchCropFromOptions(CROPS.filter(Boolean), getActiveCropName(farm), baseCrop)
+      : baseCrop;
+  });
+  const [soilType, setSoilType] = useState(() => (
+    savedFertilizerPrefs?.soilType !== undefined ? savedFertilizerPrefs.soilType : (farm?.soilType || "")
   ));
-  const [soilType, setSoilType] = useState(farm?.soilType || "");
-  const [district, setDistrict] = useState(farm?.district || "Raichur");
+  const [district, setDistrict] = useState(() => (
+    savedFertilizerPrefs?.district !== undefined ? savedFertilizerPrefs.district : (farm?.district || "Raichur")
+  ));
+  const [initialPrefSnapshot] = useState(() => JSON.stringify({ crop, soilType, district }));
   const [rows, setRows] = useState([]);
   const [source, setSource] = useState("official_dataset");
   const [loading, setLoading] = useState(true);
@@ -45,6 +58,10 @@ export default function Fertilizer({ farm }) {
       });
     return () => { active = false; };
   }, [crop, soilType, district]);
+
+  useEffect(() => {
+    persistModuleChanges("fertilizer", { crop, soilType, district }, initialPrefSnapshot);
+  }, [crop, soilType, district, initialPrefSnapshot]);
 
   return (
     <ModuleLayout

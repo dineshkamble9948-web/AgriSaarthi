@@ -11,6 +11,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import { CardSkeleton, FarmAppSkeleton } from "./components/SkeletonLoader";
 import { useLanguage } from "./utils/LanguageContext";
 import { ACTIVE_CROP_EVENT, getActiveCropName } from "./utils/activeCrop";
+import { clearSessionClientPrefs, hydrateUserPreferences } from "./utils/userPreferences";
 import api, { setSessionAuthToken } from "./services/api";
 
 const AuthPage = lazy(() => import("./pages/AuthPage"));
@@ -106,6 +107,7 @@ export function AppRoutes() {
       // Clear local session state even if logout request fails
     }
     setSessionAuthToken(null);
+    clearSessionClientPrefs();
     setUser(null);
     setFarm(null);
     navigate("/login", { replace: true });
@@ -114,6 +116,7 @@ export function AppRoutes() {
   useEffect(() => {
     const onUnauthorized = () => {
       setSessionAuthToken(null);
+      clearSessionClientPrefs();
       setUser(null);
       setFarm(null);
       navigate("/login", { replace: true });
@@ -140,6 +143,7 @@ export function AppRoutes() {
             loadedFarm = null;
           }
           if (active) {
+            hydrateUserPreferences(me, loadedFarm);
             setFarm(loadedFarm);
             setUser(me);
           }
@@ -188,6 +192,7 @@ export function AppRoutes() {
       loadedFarm = null;
     }
 
+    hydrateUserPreferences(authenticatedUser, loadedFarm);
     setFarm(loadedFarm);
     setUser(authenticatedUser);
   }, []);

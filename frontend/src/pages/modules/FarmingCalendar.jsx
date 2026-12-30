@@ -8,7 +8,8 @@ import {
   getFallbackStepsForCrop,
   MAJOR_PROCESS_CROPS as MAJOR_CROPS
 } from "../../utils/cropProcessFallback";
-import { getActiveCropName, matchCropProcessId } from "../../utils/activeCrop";
+import { getActiveCropName, hasExplicitActiveCrop, matchCropProcessId } from "../../utils/activeCrop";
+import { getSavedModulePrefs, saveModulePrefs } from "../../utils/userPreferences";
 import {
   CalendarDays,
   CheckCircle2,
@@ -22,15 +23,22 @@ import {
 
 function FarmingCalendarPanel({ farm }) {
   const { lang, tx } = useLanguage();
+  const savedCalendar = getSavedModulePrefs("farmingCalendar");
   const activeCropName = getActiveCropName(farm);
-  const initialCrop = activeCropName
-    ? matchCropProcessId(activeCropName, "cotton")
-    : (MAJOR_CROPS.find(
-        (c) => c.id === String(farm?.currentCrop || "").toLowerCase() || c.name.toLowerCase().includes(String(farm?.currentCrop || "").toLowerCase())
-      )?.id || "cotton");
+  const initialCrop = (hasExplicitActiveCrop(farm) || !savedCalendar?.selectedCrop)
+    ? (activeCropName
+        ? matchCropProcessId(activeCropName, "cotton")
+        : (MAJOR_CROPS.find(
+            (c) => c.id === String(farm?.currentCrop || "").toLowerCase() || c.name.toLowerCase().includes(String(farm?.currentCrop || "").toLowerCase())
+          )?.id || "cotton"))
+    : savedCalendar.selectedCrop;
 
   const [selectedCrop, setSelectedCrop] = useState(initialCrop);
-  const [sowingDate, setSowingDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [sowingDate, setSowingDate] = useState(() => savedCalendar?.sowingDate || new Date().toISOString().split("T")[0]);
+
+  useEffect(() => {
+    saveModulePrefs("farmingCalendar", { selectedCrop, sowingDate });
+  }, [selectedCrop, sowingDate]);
 
   useEffect(() => {
     if (!farm?._id) return undefined;
